@@ -1,0 +1,394 @@
+/**
+ * Demo data for Viraj Agro Products (DEMO_COMPANY=viraj): a dealer of agricultural machinery with
+ * 4 firms, each its own legal firm with its own GSTIN. Everything goes through the real writers
+ * (purchases, interfirm sales, customer sales, expenses), so the demo behaves like real use.
+ *
+ * A fixed random seed makes every reset tell the same story. Dates are relative to today, except
+ * their own worked example (RT-101 and RT-102), which keeps 10 Jan 2026.
+ */
+import { and, eq } from "drizzle-orm";
+import type { DB, Tx } from "../db/client";
+import { createItem, createSupplier } from "../db/inv-master-writer";
+import { createSupplierPurchase } from "../db/purchase-writer";
+import { finaliseInterfirmSale, receiveShipment } from "../db/interfirm-writer";
+import { recordSalePayment, saveAndDeliverSale } from "../db/sale-writer";
+import { addExpense, decideExpense } from "../db/expense-writer";
+import { saveCountLine, startCount } from "../db/count-writer";
+import { completeCount } from "../db/stock-writer";
+import * as s from "../db/schema";
+import { addDays, todayInIndia } from "../lib/tickets";
+import { EMPTY_ITEM_FORM, EMPTY_SUPPLIER_FORM } from "../lib/validation/inventory";
+
+export const VIRAJ_FIRMS = [
+  { code: "MB", shortName: "Main Branch", legalName: "Viraj Agro Products, Main Branch", ownerName: "Sample owner", gstin: "27AAKFV1001A1Z5", address: "Sample address: Market Yard Road, Baramati 413 102, Maharashtra", phone: "+91 98220 00001", email: "mainbranch@viraj-agro.example" },
+  { code: "B2", shortName: "Branch 2", legalName: "Viraj Agro Products, Branch 2", ownerName: "Sample owner", gstin: "27AAKFV2002B1Z3", address: "Sample address: Station Road, Indapur 413 106, Maharashtra", phone: "+91 98220 00002", email: "branch2@viraj-agro.example" },
+  { code: "B3", shortName: "Branch 3", legalName: "Viraj Agro Products, Branch 3", ownerName: "Sample owner", gstin: "27AAKFV3003C1Z1", address: "Sample address: Bhigwan Road, Daund 413 801, Maharashtra", phone: "+91 98220 00003", email: "branch3@viraj-agro.example" },
+  { code: "B4", shortName: "Branch 4", legalName: "Viraj Agro Products, Branch 4", ownerName: "Sample owner", gstin: "27AAKFV4004D1ZX", address: "Sample address: Pune-Solapur Highway, Phaltan 415 523, Maharashtra", phone: "+91 98220 00004", email: "branch4@viraj-agro.example" },
+] as const;
+
+/** Sample GST rates and HSN codes: confirm with the CA. */
+const ROTAVATOR_WARRANTY = [
+  { part: "Gearbox", months: "24", covers: "Manufacturing defects in gears, shafts and bearings", excludes: "Oil not changed on time, damage from stones or overloading" },
+  { part: "Frame", months: "12", covers: "Cracks and weld failures in normal use", excludes: "Accident damage, changes made outside the workshop" },
+  { part: "Blades", months: "6", covers: "Breakage in normal soil", excludes: "Normal wear, stones and rocky soil" },
+];
+const CULTIVATOR_WARRANTY = [{ part: "Frame", months: "12", covers: "Cracks and weld failures in normal use", excludes: "Accident damage, bent tynes from stones" }];
+
+export const VIRAJ_PRODUCTS = [
+  { key: "RT5", name: "Rotavator 5 ft", model: "VR-5", hsn: "8432", gst: "12", sell: "78000", buy: 60_000_00, unit: "nos", cat: "Machines", serial: true, warranty: ROTAVATOR_WARRANTY, prefix: "RT-" },
+  { key: "RT6", name: "Rotavator 6 ft", model: "VR-6", hsn: "8432", gst: "12", sell: "84000", buy: 65_500_00, unit: "nos", cat: "Machines", serial: true, warranty: ROTAVATOR_WARRANTY, prefix: "RS-" },
+  { key: "RT7", name: "Rotavator 7 ft", model: "VR-7", hsn: "8432", gst: "12", sell: "92000", buy: 72_000_00, unit: "nos", cat: "Machines", serial: true, warranty: ROTAVATOR_WARRANTY, prefix: "RX-" },
+  { key: "CV9", name: "Cultivator 9 tyne", model: "VC-9", hsn: "8432", gst: "12", sell: "32000", buy: 24_500_00, unit: "nos", cat: "Machines", serial: true, warranty: CULTIVATOR_WARRANTY, prefix: "CV-" },
+  { key: "BLD", name: "Rotavator blades (set of 36)", model: "L-type", hsn: "8432", gst: "12", sell: "4800", buy: 3_600_00, unit: "set", cat: "Spare parts", serial: false, warranty: [], prefix: "" },
+  { key: "OIL", name: "Gearbox oil 5 L", model: "EP 90", hsn: "2710", gst: "18", sell: "1450", buy: 1_050_00, unit: "can", cat: "Oil & lubricants", serial: false, warranty: [], prefix: "" },
+  { key: "BLT", name: "Bolt kit", model: "Blade bolts and nuts (36)", hsn: "7318", gst: "18", sell: "350", buy: 220_00, unit: "set", cat: "Spare parts", serial: false, warranty: [], prefix: "" },
+] as const;
+export type ProductKey = (typeof VIRAJ_PRODUCTS)[number]["key"];
+
+/** A tiny fixed-seed random number generator (the same demo after every reset). */
+export function seeded(seed = 20260110) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export interface VirajContext {
+  firms: Record<string, s.Firm>;
+  products: Record<ProductKey, s.InvItem>;
+  suppliers: { machines: s.InvSupplier; spares: s.InvSupplier };
+  today: string;
+  log: (m: string) => void;
+}
+
+/** Firms, lists, suppliers and products. */
+export async function loadVirajMasters(db: DB | Tx, log: (m: string) => void): Promise<VirajContext> {
+  const today = todayInIndia();
+  log("Adding the 4 firms (sample GSTINs and addresses, all editable)...");
+  const firms: Record<string, s.Firm> = {};
+  for (const [i, f] of VIRAJ_FIRMS.entries()) {
+    const [row] = await db
+      .insert(s.firms)
+      .values({
+        ...(i === 0 ? { id: s.DEFAULT_FIRM_ID, isPrimary: true } : {}),
+        ...f,
+        stateCode: "27",
+        salesPrefix: f.code,
+        purchasePrefix: `${f.code}/PUR`,
+        deliveryPrefix: `${f.code}/DN`,
+        expensePrefix: `${f.code}/EXP`,
+        sortOrder: i,
+      })
+      .returning();
+    firms[f.code] = row;
+  }
+
+  // Their own lists (the general defaults then fill only the lists that are still empty).
+  await db.insert(s.invCategories).values(["Machines", "Spare parts", "Oil & lubricants"].map((name, i) => ({ name, sortOrder: i + 1 })));
+  await db.insert(s.invUnits).values(["nos", "set", "can", "pcs", "litre"].map((name, i) => ({ name, sortOrder: i + 1 })));
+  await db.insert(s.invPurposes).values(["Demo machine", "Workshop use", "Other"].map((name, i) => ({ name, sortOrder: i + 1 })));
+
+  log("Adding suppliers and 7 products (sample GST rates and HSN codes: confirm with the CA)...");
+  const machines = await createSupplier(db, { ...EMPTY_SUPPLIER_FORM, name: "Kisan Implements Pvt Ltd (sample supplier)", contactName: "Sales desk", phone: "9814000001", email: "sales@kisan-implements.example", gstin: "03AABCK1234F1Z2", address: "Sample address: Focal Point, Ludhiana, Punjab" });
+  const spares = await createSupplier(db, { ...EMPTY_SUPPLIER_FORM, name: "Deccan Spares & Lubricants (sample supplier)", contactName: "Counter", phone: "9822000011", email: "orders@deccan-spares.example", gstin: "27AADFD5678G1Z9", address: "Sample address: Gultekdi, Pune, Maharashtra" });
+  const cats = new Map((await db.select().from(s.invCategories)).map((c) => [c.name, c.id]));
+  const units = new Map((await db.select().from(s.invUnits)).map((u) => [u.name, u.id]));
+  const products = {} as Record<ProductKey, s.InvItem>;
+  for (const p of VIRAJ_PRODUCTS) {
+    products[p.key] = await createItem(db, {
+      ...EMPTY_ITEM_FORM,
+      name: p.name,
+      categoryId: cats.get(p.cat)!,
+      unitId: units.get(p.unit)!,
+      reorderLevel: p.serial ? "2" : "10",
+      reorderQty: p.serial ? "5" : "40",
+      preferredSupplierId: p.serial || p.key === "BLD" ? machines.id : spares.id,
+      hsnCode: p.hsn,
+      model: p.model,
+      gstPct: p.gst,
+      hasSerials: p.serial,
+      sellingPrice: p.sell,
+      warrantyParts: [...p.warranty],
+      storagePlace: p.serial ? "Yard" : "Spares rack",
+    });
+  }
+  return { firms, products, suppliers: { machines, spares }, today, log };
+}
+
+/** Serial numbers RT-101, RT-102, ... from a counter per product prefix. */
+export function serialMaker() {
+  const next: Record<string, number> = { "RT-": 103, "RS-": 201, "RX-": 301, "CV-": 401 };
+  return (prefix: string, n: number) => Array.from({ length: n }, () => `${prefix}${next[prefix]++}`);
+}
+
+/** 10 farmers in different villages (sample names and mobiles). Customer A is from their own worked example. */
+export const VIRAJ_FARMERS = [
+  { name: "Customer A", mobile: "9876500001", village: "Nimgaon", taluka: "Indapur", district: "Pune" },
+  { name: "Sanjay Patil", mobile: "9876500002", village: "Lasurne", taluka: "Indapur", district: "Pune" },
+  { name: "Sanjay Patil", mobile: "9876500003", village: "Kalas", taluka: "Indapur", district: "Pune" },
+  { name: "Vitthal Jagtap", mobile: "9876500004", village: "Malegaon", taluka: "Baramati", district: "Pune" },
+  { name: "Suresh Kale", mobile: "9876500005", village: "Pandare", taluka: "Baramati", district: "Pune" },
+  { name: "Balasaheb Shinde", mobile: "9876500006", village: "Kedgaon", taluka: "Daund", district: "Pune" },
+  { name: "Dattatray Gaikwad", mobile: "9876500007", village: "Yavat", taluka: "Daund", district: "Pune" },
+  { name: "Mahadev Nimbalkar", mobile: "9876500008", village: "Tardgaon", taluka: "Phaltan", district: "Satara" },
+  { name: "Ashok Bhosale", mobile: "9876500009", village: "Sakharwadi", taluka: "Phaltan", district: "Satara" },
+  { name: "Shree Ganesh Farms LLP", mobile: "9876500010", village: "Bhigwan", taluka: "Indapur", district: "Pune", gstin: "27AAJFS4321K1Z8", business: true },
+] as const;
+
+/** Customers are shared by all firms. Retail fields: type, mobile (the main search key), village, taluka, district. */
+export async function loadVirajCustomers(db: DB | Tx) {
+  const out: s.Customer[] = [];
+  for (const f of VIRAJ_FARMERS) {
+    const business = "business" in f && f.business;
+    const [row] = await db
+      .insert(s.customers)
+      .values({
+        companyName: f.name,
+        customerType: business ? "BUSINESS" : "FARMER",
+        mobile: f.mobile,
+        village: f.village,
+        taluka: f.taluka,
+        district: f.district,
+        category: "MSME",
+        addressLine1: `At post ${f.village}`,
+        city: f.village,
+        state: "Maharashtra",
+        stateCode: "27",
+        pincode: "",
+        gstRegistered: business,
+        gstin: "gstin" in f ? f.gstin : null,
+        pan: "gstin" in f ? f.gstin.slice(2, 12) : "",
+        pocName: f.name,
+        pocPhone: f.mobile,
+        pocEmail: "",
+        status: "ACTIVE",
+        creditDays: 0,
+      })
+      .returning();
+    out.push(row);
+  }
+  return out;
+}
+
+/** Their worked example, step 1: Main Branch buys RT-101 and RT-102 at ₹60,000 each. */
+export async function workedExamplePurchase(db: DB | Tx, x: VirajContext) {
+  return createSupplierPurchase(
+    db,
+    {
+      firmId: x.firms.MB.id,
+      supplierId: x.suppliers.machines.id,
+      supplierInvoiceNo: "KI/2025-26/1187",
+      supplierInvoiceDate: "2026-01-02",
+      purchaseDate: "2026-01-03",
+      lines: [{ itemId: x.products.RT5.id, qty: "2", ratePaise: 60_000_00, serials: ["RT-101", "RT-102"] }],
+      by: { name: "Sneha Kulkarni" },
+    },
+    { today: x.today },
+  );
+}
+
+/** Opening purchases so every firm has machines and spares (about 40 units in all). */
+export async function stockUpFirms(db: DB | Tx, x: VirajContext, rnd: () => number) {
+  const serial = serialMaker();
+  const plan: [string, ProductKey, number][] = [
+    ["MB", "RT5", 6], ["MB", "RT6", 4], ["MB", "RT7", 3], ["MB", "CV9", 4],
+    ["B2", "RT5", 3], ["B2", "CV9", 3],
+    ["B3", "RT6", 3], ["B3", "RT5", 2], ["B3", "CV9", 2],
+    ["B4", "RT7", 2], ["B4", "RT5", 2], ["B4", "CV9", 2],
+  ];
+  let bill = 1201;
+  for (const code of ["MB", "B2", "B3", "B4"]) {
+    const lines = plan.filter((p) => p[0] === code);
+    const date = addDays(x.today, -175 + Math.floor(rnd() * 6));
+    await createSupplierPurchase(
+      db,
+      {
+        firmId: x.firms[code].id,
+        supplierId: x.suppliers.machines.id,
+        supplierInvoiceNo: `KI/${date.slice(0, 4)}/${bill++}`,
+        supplierInvoiceDate: date,
+        purchaseDate: date,
+        lines: lines.map(([, key, n]) => {
+          const p = VIRAJ_PRODUCTS.find((v) => v.key === key)!;
+          return { itemId: x.products[key].id, qty: String(n), ratePaise: p.buy, serials: serial(p.prefix, n) };
+        }),
+        by: { name: "Sneha Kulkarni" },
+      },
+      { today: x.today },
+    );
+    await createSupplierPurchase(
+      db,
+      {
+        firmId: x.firms[code].id,
+        supplierId: x.suppliers.spares.id,
+        supplierInvoiceNo: `DSL/${bill++}`,
+        supplierInvoiceDate: date,
+        purchaseDate: date,
+        lines: (["BLD", "OIL", "BLT"] as const).map((key) => ({ itemId: x.products[key].id, qty: String(code === "MB" ? 60 : 25), ratePaise: VIRAJ_PRODUCTS.find((v) => v.key === key)!.buy })),
+        by: { name: "Sneha Kulkarni" },
+      },
+      { today: x.today },
+    );
+  }
+  return serial;
+}
+
+/** India time on a day, e.g. ist("2026-01-08", 11, 30). */
+export const ist = (day: string, hh = 11, mm = 0) => new Date(`${day}T${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:00+05:30`);
+
+/**
+ * Their worked example, steps 2 and 3: Main Branch sells RT-101 and RT-102 to Branch 2 at ₹65,000
+ * each (finalised and dispatched on 5 Jan 2026); Branch 2 received RT-101 on 8 Jan. RT-102 stays
+ * In transit, so the demo can scan it live.
+ */
+export async function workedExampleInterfirm(db: DB | Tx, x: VirajContext) {
+  const sale = await finaliseInterfirmSale(
+    db,
+    {
+      sellerFirmId: x.firms.MB.id,
+      buyerFirmId: x.firms.B2.id,
+      invoiceDate: "2026-01-05",
+      lines: [{ itemId: x.products.RT5.id, serials: ["RT-101", "RT-102"], ratePaise: 65_000_00 }],
+      dispatch: { vehicleNo: "MH 42 T 7781", driverName: "Ramesh Jadhav" },
+      by: { name: "Kiran Deshmukh" },
+    },
+    { today: "2026-01-05", at: ist("2026-01-05", 10, 15), dispatchAt: ist("2026-01-05", 16, 40) },
+  );
+  await receiveShipment(db, { saleId: sale.id, firmId: x.firms.B2.id, serials: ["RT-101"], by: { name: "Santosh Gaikwad" } }, { today: "2026-01-08", at: ist("2026-01-08", 11, 5) });
+  return sale;
+}
+
+/** Their worked example, step 4: Branch 2 delivers RT-101 to Customer A on 10 Jan 2026 at ₹78,000 before tax (DEL-042). */
+export async function workedExampleSale(db: DB | Tx, x: VirajContext, customerA: s.Customer) {
+  return saveAndDeliverSale(
+    db,
+    {
+      firmId: x.firms.B2.id,
+      customerId: customerA.id,
+      invoiceDate: "2026-01-10",
+      lines: [{ itemId: x.products.RT5.id, serials: ["RT-101"], ratePaise: 78_000_00 }],
+      delivery: { deliveryNo: "DEL-042", deliveryDate: "2026-01-10", deliveredBy: "Priya Shinde" },
+      payment: { mode: "UPI", amountPaise: 87_360_00, reference: "UPI 6011 2245 8890", receivedOn: "2026-01-10" },
+      by: { name: "Priya Shinde" },
+    },
+    { today: "2026-01-10", at: ist("2026-01-10", 12, 20) },
+  );
+}
+
+/**
+ * About 6 months of business, day by day (so stock always exists when it is used): customer sales
+ * in every firm, Main Branch supplying the branches (interfirm, dispatched and received), restocking,
+ * and expenses. Fixed random seed: the same story after every reset.
+ */
+export async function loadVirajVolume(db: DB | Tx, x: VirajContext, farmers: s.Customer[], rnd: () => number, serial: (prefix: string, n: number) => string[]) {
+  const pick = <T,>(list: readonly T[]) => list[Math.floor(rnd() * list.length)];
+  const people: Record<string, string> = { MB: "Rahul More", B2: "Priya Shinde", B3: "Ganesh Jadhav", B4: "Vitthal Kadam" };
+  const codes = ["MB", "B2", "B3", "B4"] as const;
+  const available = async (firmId: string, itemId?: string) =>
+    db.select().from(s.serialUnits).where(and(eq(s.serialUnits.firmId, firmId), eq(s.serialUnits.status, "AVAILABLE"), itemId ? eq(s.serialUnits.itemId, itemId) : undefined));
+  const qtyIn = async (firmId: string, itemId: string) => Number((await db.select().from(s.invStock).where(and(eq(s.invStock.firmId, firmId), eq(s.invStock.itemId, itemId))))[0]?.qtyOnHand ?? 0);
+  const machine = (key: string) => VIRAJ_PRODUCTS.find((p) => x.products[p.key].id === key);
+  let bill = 3001;
+  let counts = { retail: 0, interfirm: 0, expenses: 0 };
+  for (let d = -168; d <= -1; d++) {
+    const day = addDays(x.today, d);
+    const at = (h: number) => ist(day, h, Math.floor(rnd() * 59));
+    // Main Branch restocks machines every 4 weeks.
+    if ((d + 168) % 28 === 0) {
+      const lines = (["RT5", "RT6", "RT7", "CV9"] as const).map((k) => {
+        const p = VIRAJ_PRODUCTS.find((v) => v.key === k)!;
+        const n = k === "RT5" ? 4 : k === "CV9" ? 3 : 2;
+        return { itemId: x.products[k].id, qty: String(n), ratePaise: p.buy + Math.round(rnd() * 4) * 250_00, serials: serial(p.prefix, n) };
+      });
+      await createSupplierPurchase(db, { firmId: x.firms.MB.id, supplierId: x.suppliers.machines.id, supplierInvoiceNo: `KI/${day.slice(0, 4)}/${bill++}`, supplierInvoiceDate: day, purchaseDate: day, lines, by: { name: "Sneha Kulkarni" } }, { today: day });
+      for (const c of codes)
+        await createSupplierPurchase(db, { firmId: x.firms[c].id, supplierId: x.suppliers.spares.id, supplierInvoiceNo: `DSL/${bill++}`, supplierInvoiceDate: day, purchaseDate: day, lines: (["BLD", "OIL", "BLT"] as const).map((k) => ({ itemId: x.products[k].id, qty: String(c === "MB" ? 20 : 10), ratePaise: VIRAJ_PRODUCTS.find((v) => v.key === k)!.buy })), by: { name: "Sneha Kulkarni" } }, { today: day });
+    }
+    // Every 9 days Main Branch sends machines to a branch; it arrives 2 days later.
+    if ((d + 168) % 9 === 4) {
+      const to = codes[1 + (Math.floor((d + 168) / 9) % 3)];
+      const units = (await available(x.firms.MB.id)).slice(0, 2 + Math.floor(rnd() * 2));
+      if (units.length) {
+        const byItem = new Map<string, string[]>();
+        for (const u of units) byItem.set(u.itemId, [...(byItem.get(u.itemId) ?? []), u.serialNo]);
+        const sale = await finaliseInterfirmSale(
+          db,
+          {
+            sellerFirmId: x.firms.MB.id,
+            buyerFirmId: x.firms[to].id,
+            invoiceDate: day,
+            lines: [...byItem].map(([itemId, serials]) => ({ itemId, serials, ratePaise: Math.round((machine(itemId)!.buy * 1.08) / 100_00) * 100_00 })),
+            dispatch: { vehicleNo: pick(["MH 42 T 7781", "MH 42 AQ 2210", "MH 12 KR 9081"]), driverName: pick(["Ramesh Jadhav", "Sunil Mane"]) },
+            by: { name: "Kiran Deshmukh" },
+          },
+          { today: day, at: at(10), dispatchAt: at(15) },
+        );
+        counts.interfirm++;
+        const arrive = addDays(day, 2);
+        if (arrive < x.today)
+          await receiveShipment(db, { saleId: sale.id, firmId: x.firms[to].id, serials: units.map((u) => u.serialNo), by: { name: to === "B2" ? "Santosh Gaikwad" : people[to] } }, { today: arrive, at: ist(arrive, 11, 20) });
+      }
+    }
+    // Customer sales: each firm sells now and then (busier in Main Branch).
+    for (const c of codes) {
+      if (rnd() > (c === "MB" ? 0.16 : 0.1)) continue;
+      const firm = x.firms[c];
+      const farmer = farmers[Math.floor(rnd() * farmers.length)];
+      const lines: { itemId: string; serials?: string[]; qty?: string; ratePaise: number; discountPaise?: number }[] = [];
+      if (rnd() < 0.6) {
+        const u = pick(await available(firm.id));
+        if (u) {
+          const p = machine(u.itemId)!;
+          lines.push({ itemId: u.itemId, serials: [u.serialNo], ratePaise: Number(p.sell) * 100, discountPaise: rnd() < 0.3 ? 1_000_00 : 0 });
+        }
+      }
+      for (const k of ["BLD", "OIL", "BLT"] as const) {
+        if (rnd() < 0.35 && (await qtyIn(firm.id, x.products[k].id)) >= 4) lines.push({ itemId: x.products[k].id, qty: String(1 + Math.floor(rnd() * 3)), ratePaise: Number(VIRAJ_PRODUCTS.find((v) => v.key === k)!.sell) * 100 });
+      }
+      if (!lines.length) continue;
+      const r = await saveAndDeliverSale(db, { firmId: firm.id, customerId: farmer.id, invoiceDate: day, lines, delivery: { deliveryDate: day, deliveredBy: people[c] }, by: { name: people[c] } }, { today: day, at: at(12) });
+      counts.retail++;
+      const pay = rnd();
+      if (pay < 0.85) await recordSalePayment(db, r.id, { mode: pay < 0.4 ? "CASH" : pay < 0.75 ? "UPI" : "BANK", amountPaise: pay < 0.7 ? r.totalPaise : Math.round(r.totalPaise / 2 / 100) * 100, reference: pay < 0.4 ? null : `REF${Math.floor(rnd() * 900000 + 100000)}`, receivedOn: day }, { byName: people[c], today: day });
+    }
+    // Expenses: a few a week across the firms; the last 10 days still wait for approval.
+    if (rnd() < 0.45) {
+      const c = pick(codes);
+      const cat = pick(["Fuel", "Fuel", "Travel", "Repairs", "Office", "Other"] as const);
+      const amount = cat === "Fuel" ? 400 + Math.floor(rnd() * 12) * 100 : cat === "Repairs" ? 1500 + Math.floor(rnd() * 20) * 250 : 200 + Math.floor(rnd() * 15) * 50;
+      const e = await addExpense(db, { firmId: x.firms[c].id, expenseDate: day, category: cat, amountPaise: amount * 100, note: cat === "Other" ? "Tea and snacks for the farmers' meet" : cat === "Fuel" ? "Delivery tempo" : null, by: { name: people[c] } }, { today: day, at: at(17) });
+      counts.expenses++;
+      if (d < -10) await decideExpense(db, e.id, { approve: !(cat === "Other" && rnd() < 0.5), reason: "Not a business expense", byName: "Sneha Kulkarni", at: ist(addDays(day, 1), 10) });
+    }
+  }
+  x.log(`  ${counts.retail} customer sales, ${counts.interfirm} interfirm sales, ${counts.expenses} expenses over 6 months.`);
+}
+
+export async function loadVirajDemo(db: DB | Tx, opts: { log?: (m: string) => void } = {}) {
+  const log = opts.log ?? (() => {});
+  const rnd = seeded();
+  const x = await loadVirajMasters(db, log);
+  log("Their worked example: Main Branch buys RT-101 and RT-102 at ₹60,000 each...");
+  await workedExamplePurchase(db, x);
+  log("Their worked example: Main Branch sells both to Branch 2 at ₹65,000 (dispatched); Branch 2 has received RT-101, RT-102 is In transit...");
+  await workedExampleInterfirm(db, x);
+  log("Stocking up every firm...");
+  const serial = await stockUpFirms(db, x, rnd);
+  log("Adding 10 farmers in different villages...");
+  const farmers = await loadVirajCustomers(db);
+  log("Their worked example: Branch 2 delivered RT-101 to Customer A on 10 Jan 2026 at ₹78,000 (DEL-042)...");
+  await workedExampleSale(db, x, farmers[0]);
+  log("Six months of sales, interfirm supplies, restocking and expenses...");
+  await loadVirajVolume(db, x, farmers.slice(1), rnd, serial);
+  // A stock count done at Branch 3 last month (the spares shelf).
+  const c = await startCount(db, { firmId: x.firms.B3.id, categoryId: (await db.select().from(s.invCategories).where(eq(s.invCategories.name, "Spare parts")))[0].id }, { today: addDays(x.today, -30) });
+  for (const l of await db.select().from(s.invCountLines).where(eq(s.invCountLines.countId, c.id))) await saveCountLine(db, l.id, l.systemQty);
+  await completeCount(db, c.id, { today: addDays(x.today, -30) });
+  const [{ n }] = await db.select({ n: s.serialUnits.id }).from(s.serialUnits).where(eq(s.serialUnits.serialNo, "RT-101"));
+  if (!n) throw new Error("RT-101 is missing after the demo load.");
+  return x;
+}

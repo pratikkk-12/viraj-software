@@ -1,0 +1,80 @@
+import type { Metadata } from "next";
+import { Plus, ShoppingBag } from "lucide-react";
+import Link from "next/link";
+import { Suspense } from "react";
+import { Can } from "@/components/auth/permissions-provider";
+import { EmptyState } from "@/components/common/empty-state";
+import { PageHeader } from "@/components/common/page-header";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { formatDate } from "@/lib/format";
+import { formatINR } from "@/lib/pricing";
+import { listSales } from "@/lib/sales-data";
+
+/** Reads who is signed in (and stops with forbidden() when they may not see it), so it blocks on the server: no instant-navigation validation. */
+export const instant = false;
+
+export const metadata: Metadata = { title: "Sales" };
+
+type Sp = Promise<Record<string, string | string[] | undefined>>;
+
+export default function SalesPage({ searchParams }: { searchParams: Sp }) {
+  return (
+    <div>
+      <PageHeader
+        title="Sales"
+        description="Customer sales of the firm on screen: GST invoices, delivery, warranty and payments."
+        actions={
+          <Can perm="sales.create">
+            <Button asChild size="lg">
+              <Link href="/sales/new">
+                <Plus aria-hidden /> New sale
+              </Link>
+            </Button>
+          </Can>
+        }
+      />
+      <Suspense fallback={<Skeleton className="h-96 rounded-2xl" />}>
+        <Body searchParams={searchParams} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function Body({ searchParams }: { searchParams: Sp }) {
+  const sp = await searchParams;
+  const q = typeof sp.q === "string" ? sp.q : "";
+  const rows = await listSales(q);
+  return (
+    <div className="flex flex-col gap-4">
+      <form action="/sales">
+        <input name="q" defaultValue={q} placeholder="Search bill number, customer, mobile or serial number" aria-label="Search sales" className="h-11 w-full rounded-xl border bg-card px-3" />
+      </form>
+      {!rows.length ? (
+        <EmptyState icon={ShoppingBag} title={q ? "No sale found" : "No sales yet"} description="Scan the unit, pick the customer, then Save and deliver." />
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {rows.map((r) => (
+            <li key={r.id}>
+              <Link href={`/sales/${r.id}`} className="flex flex-col gap-1 rounded-2xl border bg-card p-4 hover:border-primary sm:flex-row sm:items-center sm:gap-4">
+                <span className="min-w-0 flex-1">
+                  <span className="block font-mono font-semibold">{r.invoiceNo}</span>
+                  <span className="block text-sm text-muted-foreground">
+                    {formatDate(r.date)} · {r.customer}
+                    {r.village ? ` (${r.village})` : ""}
+                    {r.mobile ? ` · ${r.mobile}` : ""}
+                  </span>
+                </span>
+                <span className="text-sm text-muted-foreground">
+                  {r.units ? `${r.units} unit${r.units === 1 ? "" : "s"} · ` : ""}
+                  {r.paidPaise >= r.totalPaise ? "Paid" : r.paidPaise ? "Part paid" : "Not paid"} · {r.firm}
+                </span>
+                <span className="font-semibold sm:w-32 sm:text-right">{formatINR(r.totalPaise)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
