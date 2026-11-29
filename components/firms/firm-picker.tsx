@@ -35,7 +35,9 @@ export function FirmPicker({ firms, currentId, canGroup }: FirmPickerProps) {
     <>
       {current ? <Building2 className="size-4 shrink-0 text-primary" aria-hidden /> : <Layers className="size-4 shrink-0 text-primary" aria-hidden />}
       <span className="hidden text-muted-foreground sm:inline">Firm:</span>
-      <span className="max-w-[7.5rem] truncate font-semibold text-foreground sm:max-w-[12rem]">{label}</span>
+      {/* Phones: the firm's short code (MB, B2) so the header fits on one line. */}
+      <span className="font-semibold text-foreground sm:hidden">{current ? current.code : "All"}</span>
+      <span className="hidden max-w-[12rem] truncate font-semibold text-foreground sm:inline">{label}</span>
     </>
   );
 

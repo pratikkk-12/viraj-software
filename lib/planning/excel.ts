@@ -1,4 +1,5 @@
 /** Planning Excel files. Server only (exceljs). */
+import { APP_NAME } from "@/lib/brand";
 import "server-only";
 import ExcelJS from "exceljs";
 import type { JobRow } from "@/lib/planning-data";
@@ -10,7 +11,8 @@ const dt = (d: Date | null) => (d ? `${istDate(d).split("-").reverse().join("/")
 /** The jobs list as shown (with its filters). */
 export async function jobsWorkbook(rows: JobRow[], note: string): Promise<Uint8Array> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = "ERPOne";
+  wb.creator = APP_NAME;
+  wb.company = APP_NAME;
   const ws = wb.addWorksheet("Jobs");
   ws.addRow(["Jobs"]).font = { bold: true, size: 13 };
   ws.addRow([note]).font = { color: { argb: "FF6B7280" } };

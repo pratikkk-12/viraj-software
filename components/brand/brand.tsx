@@ -1,38 +1,34 @@
 /**
- * The ERPOne product brand. The product name lives here only; the organisation using ERPOne
- * (Settings > Organisation profile) is shown separately and never replaced by it.
+ * The app's brand: the name comes from lib/brand.ts only. The firms (Settings > Firms) keep their
+ * own legal names on invoices and records; the app name never replaces them.
  */
+import { APP_DESCRIPTION, APP_NAME, APP_SHORT_NAME } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 
-export const PRODUCT_NAME = "ERPOne";
-export const PRODUCT_TAGLINE = "Simple tools. Big results.";
+export const PRODUCT_NAME = APP_NAME;
+export const PRODUCT_TAGLINE = APP_DESCRIPTION;
 
-/** "ERP" in navy, "One" in the logo's green-teal-blue gradient; Outfit 800. */
-export function Wordmark({ className }: { className?: string }) {
-  return (
-    <span className={cn("font-sans font-extrabold tracking-tight whitespace-nowrap", className)}>
-      <span className="text-[#0B1F3A]">ERP</span>
-      <span className="bg-linear-to-r from-[#2E8B57] via-[#14B8A6] to-[#3B82F6] bg-clip-text text-transparent">One</span>
-    </span>
-  );
+/** The app name in the theme navy. `short` uses "Viraj Agro" (phones, tight spaces). */
+export function Wordmark({ className, short = false }: { className?: string; short?: boolean }) {
+  return <span className={cn("font-sans font-extrabold tracking-tight whitespace-nowrap text-[#0B1F3A]", className)}>{short ? APP_SHORT_NAME : APP_NAME}</span>;
 }
 
-/** The logo mark (for light backgrounds). Decorative: the wordmark beside it carries the name. */
+/** The logo mark: the "VA" placeholder until Viraj's real logo arrives. Decorative: the name beside it carries it. */
 export function LogoMark({ size = 40, className }: { size?: number; className?: string }) {
   return (
     // An SVG file: next/image adds nothing here and the file loads before sign-in.
     // eslint-disable-next-line @next/next/no-img-element
-    <img src="/brand/erpone-mark.svg" alt="" aria-hidden width={size} height={size} className={cn("shrink-0", className)} />
+    <img src="/brand/viraj-mark.svg" alt="" aria-hidden width={size} height={size} className={cn("shrink-0", className)} />
   );
 }
 
-/** Logo, name and tagline above the sign-in and password cards. */
+/** Logo, name and description above the sign-in and password cards. */
 export function BrandHero() {
   return (
     <div className="mb-8 flex flex-col items-center text-center">
       <LogoMark size={80} className="mb-3" />
       <h1>
-        <Wordmark className="text-4xl md:text-5xl" />
+        <Wordmark className="text-3xl md:text-4xl" />
       </h1>
       <p className="mt-2 text-muted-foreground">{PRODUCT_TAGLINE}</p>
     </div>

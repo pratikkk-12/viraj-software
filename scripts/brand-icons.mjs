@@ -1,12 +1,12 @@
-// Builds the ERPOne icons from the SVGs in public/brand/ (run: node scripts/brand-icons.mjs).
-// App icons (home screen) come from erpone-app-icon.svg; 48px and smaller from erpone-favicon.svg.
+// Builds the app icons (the "VA" placeholder until Viraj's real logo) from the SVGs in public/brand/
+// (run: node scripts/brand-icons.mjs). Home-screen icons from viraj-app-icon.svg; 48px and smaller from viraj-favicon.svg.
 import fs from "node:fs";
 import sharp from "sharp";
 
 const brand = "public/brand";
 const icons = "public/icons";
-const appIcon = fs.readFileSync(`${brand}/erpone-app-icon.svg`, "utf8");
-const favicon = fs.readFileSync(`${brand}/erpone-favicon.svg`, "utf8");
+const appIcon = fs.readFileSync(`${brand}/viraj-app-icon.svg`, "utf8");
+const favicon = fs.readFileSync(`${brand}/viraj-favicon.svg`, "utf8");
 // Square corners for iPhone (it rounds them itself) and the maskable icon (the phone crops it).
 const square = appIcon.replace('rx="14"', 'rx="0"');
 
@@ -26,7 +26,7 @@ for (const [name, [svg, size]] of Object.entries(out)) {
   made[name] = await png(svg, size);
   fs.writeFileSync(`${icons}/${name}`, made[name]);
 }
-fs.copyFileSync(`${brand}/erpone-favicon.svg`, `${icons}/favicon.svg`);
+fs.copyFileSync(`${brand}/viraj-favicon.svg`, `${icons}/favicon.svg`);
 
 // favicon.ico holding the 16, 32 and 48 PNGs.
 const imgs = [16, 32, 48].map((s) => [s, made[`favicon-${s}.png`]]);

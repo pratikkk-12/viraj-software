@@ -53,14 +53,16 @@ export function DemoChip({ label, roles }: { label: string; roles: Role[] }) {
       <DropdownMenuTrigger asChild>
         <button type="button" className="flex max-w-[34vw] items-center sm:max-w-[55vw] gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-900 hover:bg-amber-100" aria-label={`Demo: signed in as ${label}. Switch role`}>
           {pending ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Repeat2 className="size-3.5 shrink-0" aria-hidden />}
-          <span className="truncate">
-            <span className="hidden sm:inline">Demo: signed in as </span>
+          {/* Phones: just the icon (the role is in the menu), so the header stays on one line. */}
+          <span className="hidden truncate sm:inline">
+            <span className="hidden md:inline">Demo: signed in as </span>
             {label}
           </span>
-          <ChevronDown className="size-3.5 shrink-0" aria-hidden />
+          <ChevronDown className="hidden size-3.5 shrink-0 sm:block" aria-hidden />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">
+        <DropdownMenuLabel className="font-normal text-muted-foreground">Demo: signed in as {label}</DropdownMenuLabel>
         <DropdownMenuLabel>Switch role</DropdownMenuLabel>
         <DropdownMenuSeparator />
         {roles.map((r) => (

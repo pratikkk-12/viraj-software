@@ -1,12 +1,13 @@
+import { APP_DESCRIPTION, APP_NAME, APP_SHORT_NAME } from "@/lib/brand";
 import type { MetadataRoute } from "next";
 
 /** "Add to Home Screen": opens full screen; on a shared shop-floor device it goes to the names (proxy.ts). */
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "ERPOne",
-    short_name: "ERPOne",
-    description: "ERPOne: enquiries, quotations, orders, planning and stock in one place.",
+    name: APP_NAME,
+    short_name: APP_SHORT_NAME,
+    description: APP_DESCRIPTION,
     start_url: "/?source=home-screen",
     scope: "/",
     display: "standalone",

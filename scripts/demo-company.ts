@@ -1,7 +1,7 @@
 /**
  * Which company the demo data shows (db:reset and db:seed): DEMO_COMPANY=generic (the default) or acdri.
  * - generic: "Demo Manufacturing Co., Pune" with DMC/ numbers and the company line hidden under the logo,
- *   for showing ERPOne to any manufacturing company.
+ *   for showing the app to any manufacturing company.
  * - acdri: the AutoCluster (ACDRI) profile and numbers, for showing AutoCluster itself.
  * Machines, rate card and stories are the same for both.
  */
@@ -22,7 +22,7 @@ export interface CompanyProfile {
   invAdjPrefix: string;
 }
 
-/** Prefix of the sample tax invoices (they are uploaded documents, not numbered by ERPOne). */
+/** Prefix of the sample tax invoices (they are uploaded documents, not numbered by the app). */
 export const INVOICE_PREFIX: Record<DemoCompany, string> = { generic: "DMC/INV", acdri: "MCCIA", viraj: "MB" };
 
 /** The invoice prefix for the company already saved in Settings (found by its quotation prefix). */

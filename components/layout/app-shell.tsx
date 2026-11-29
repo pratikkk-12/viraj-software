@@ -12,17 +12,23 @@ import { tryAsRoles } from "@/db/demo-users";
 import { isDemoMode } from "@/lib/auth/demo-mode";
 import { LogoMark, Wordmark } from "@/components/brand/brand";
 import { getOrgName } from "@/lib/data";
+import { APP_NAME } from "@/lib/brand";
 import { FirmPicker } from "@/components/firms/firm-picker";
 import { getFirmPicker, getModulesOn } from "@/lib/firms-data";
 import { visibleComingSoon } from "@/lib/coming-soon";
 
-/** The product (ERPOne) with the organisation using it underneath, so the two stay clearly separate. */
+/**
+ * The app name: in full on wide screens, "Viraj Agro" on phones (no logo mark there, so the firm
+ * picker, Scan and the account menu fit on one line at 360 px). The organisation name from Settings
+ * shows underneath only when it differs from the app name.
+ */
 function Logo() {
   return (
-    <Link href="/" className="flex min-w-0 shrink-0 items-center gap-2.5 rounded-lg" aria-label="ERPOne, go to Home">
-      <LogoMark size={40} />
-      <span className="hidden min-w-0 leading-tight min-[480px]:block">
-        <Wordmark className="block text-lg" />
+    <Link href="/" className="flex min-w-0 shrink-0 items-center gap-2.5 rounded-lg" aria-label={`${APP_NAME}, go to Home`}>
+      <LogoMark size={40} className="hidden sm:block" />
+      <span className="min-w-0 leading-tight">
+        <Wordmark short className="block text-base sm:text-lg lg:hidden" />
+        <Wordmark className="hidden text-lg lg:block" />
         <Suspense fallback={null}>
           <OrgName />
         </Suspense>
@@ -33,10 +39,10 @@ function Logo() {
 
 async function OrgName() {
   const { name, show } = await getOrgName();
-  // Settings > "Show company name under the logo" off: only ERPOne shows.
-  if (!show || !name) return null;
+  // Settings > "Show company name under the logo" off, or the same as the app name: nothing more.
+  if (!show || !name || name.trim().toLowerCase() === APP_NAME.toLowerCase()) return null;
   return (
-    <span className="block h-4 max-w-[9rem] truncate text-xs text-muted-foreground sm:max-w-[16rem] md:max-w-xs" title={name || undefined}>
+    <span className="hidden h-4 max-w-[9rem] truncate text-xs text-muted-foreground sm:block sm:max-w-[16rem] md:max-w-xs" title={name || undefined}>
       {name}
     </span>
   );

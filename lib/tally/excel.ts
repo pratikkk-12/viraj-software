@@ -1,4 +1,5 @@
 /** Manual version: an Excel file with everything needed to type the invoice into TallyPrime. */
+import { APP_NAME } from "@/lib/brand";
 import ExcelJS from "exceljs";
 import { formatDate } from "../format";
 import type { BillingDocument, BillingExporter } from "./types";
@@ -14,7 +15,8 @@ export function billingFileName(doc: BillingDocument): string {
 
 export async function billingWorkbook(doc: BillingDocument): Promise<Uint8Array> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = "ERPOne";
+  wb.creator = APP_NAME;
+  wb.company = APP_NAME;
   wb.created = new Date();
   const ws = wb.addWorksheet("Billing details", { pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
 

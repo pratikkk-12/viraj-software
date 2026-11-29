@@ -1,4 +1,5 @@
 /** Holidays from Excel (Settings > Planning). Server only (exceljs). */
+import { APP_NAME } from "@/lib/brand";
 import "server-only";
 import ExcelJS from "exceljs";
 import { UserFacingError } from "@/db/quote-writer";
@@ -6,7 +7,8 @@ import { parseImportDate } from "@/lib/crm/import";
 
 export async function holidaysTemplate(): Promise<Uint8Array> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = "ERPOne";
+  wb.creator = APP_NAME;
+  wb.company = APP_NAME;
   const ws = wb.addWorksheet("Holidays");
   ws.columns = [
     { header: "Date", key: "date", width: 14 },

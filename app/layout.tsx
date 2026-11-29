@@ -1,3 +1,4 @@
+import { APP_DESCRIPTION, APP_NAME, APP_SHORT_NAME } from "@/lib/brand";
 import type { Metadata, Viewport } from "next";
 import { DM_Serif_Display, Outfit } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
@@ -8,12 +9,12 @@ const outfit = Outfit({ variable: "--font-outfit", subsets: ["latin"], display: 
 const dmSerif = DM_Serif_Display({ variable: "--font-dm-serif", subsets: ["latin"], weight: "400", display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: "ERPOne", template: "%s · ERPOne" },
-  description: "ERPOne: enquiries, quotations, orders, planning and stock in one place.",
+  title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
+  description: APP_DESCRIPTION,
   robots: { index: false, follow: false },
-  applicationName: "ERPOne",
+  applicationName: APP_NAME,
   // iPhone / iPad "Add to Home Screen"
-  appleWebApp: { capable: true, title: "ERPOne", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: APP_SHORT_NAME, statusBarStyle: "default" },
   // favicon.ico (16, 32, 48) is picked up from app/; the SVG is sharper where browsers support it.
   icons: {
     icon: [

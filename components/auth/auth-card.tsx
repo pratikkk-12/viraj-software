@@ -1,6 +1,6 @@
 import { BrandHero } from "@/components/brand/brand";
 
-/** The centred card used by the sign-in pages, under the ERPOne logo and name. */
+/** The centred card used by the sign-in pages, under the app logo and name. */
 export function AuthCard({ title, intro, children }: { title: string; intro?: React.ReactNode; children: React.ReactNode }) {
   return (
     <main className="flex min-h-dvh items-center justify-center px-4 py-10">

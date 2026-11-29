@@ -9,6 +9,7 @@
  * - Who may do what is decided by our own permissions (lib/auth/permissions.ts), not by
  *   Better Auth's admin roles, so its admin endpoints are only called from our server code.
  */
+import { APP_NAME } from "../brand";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { betterAuth } from "better-auth";
 import { admin } from "better-auth/plugins";
@@ -20,7 +21,7 @@ export const MIN_PASSWORD = 10;
 
 export function createAuth(db: DB | Tx, opts: { nextCookies?: unknown } = {}) {
   return betterAuth({
-    appName: "ERPOne",
+    appName: APP_NAME,
     baseURL: {
       // Live, every Preview and local development.
       allowedHosts: ["*.vercel.app", "localhost:*", "127.0.0.1:*", ...(process.env.APP_HOSTS ?? "").split(",").filter(Boolean)],

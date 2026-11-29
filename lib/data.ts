@@ -31,7 +31,7 @@ export async function getSettings() {
   return row;
 }
 
-/** The organisation using ERPOne (Settings > Organisation profile), shown under the product name. */
+/** The organisation using the app (Settings > Organisation profile), shown under the product name. */
 export async function getOrgName() {
   await connection();
   await need();

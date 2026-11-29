@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_NAME } from "@/lib/brand";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { BellRing, Building2, CalendarClock, Handshake, History, Package, FileText, ImageIcon, Loader2, Percent, Save, SquareKanban } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -126,7 +127,7 @@ export function SettingsForm({ initial, stages, modulesOn }: { initial: Settings
               <span>{showOrg ? "Yes" : "No"}</span>
             </label>
             <p className="text-sm text-muted-foreground">
-              {showOrg ? `The top bar shows ERPOne with "${orgName}" underneath.` : "The top bar shows only the ERPOne logo and name. Quotations and PDFs still show your organisation."}
+              {showOrg ? `The top bar shows ${APP_NAME} with "${orgName}" underneath.` : `The top bar shows only the ${APP_NAME} logo and name. Quotations and PDFs still show your organisation.`}
             </p>
           </div>
           <Field label="Address" required error={e.orgAddress?.message} className="md:col-span-2">

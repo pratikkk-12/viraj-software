@@ -2,6 +2,7 @@
  * A faded, static sketch of what a coming-soon module's main screen could look like: grey shapes
  * and a few labels only, never numbers, names or anything that could pass for real data.
  */
+import { APP_SHORT_NAME } from "@/lib/brand";
 import type { SketchKind } from "@/lib/coming-soon";
 import { cn } from "@/lib/utils";
 
@@ -107,7 +108,7 @@ export function Sketch({ kind }: { kind: SketchKind }) {
         return (
           <div className="grid items-center gap-3 sm:grid-cols-[1fr_auto_1fr]">
             <Box className="flex flex-col gap-2">
-              <Head>ERPOne</Head>
+              <Head>{APP_SHORT_NAME}</Head>
               <Bar w="w-3/4" />
               <Bar w="w-1/2" />
               <Bar w="w-2/3" />

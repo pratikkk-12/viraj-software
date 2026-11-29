@@ -68,7 +68,7 @@ export const MODULES: Record<ModuleKey, ModuleInfo> = {
   settings: { label: "Settings", description: "Organisation, users, roles and lists.", locked: true, perms: () => false, paths: ["/settings"] },
 };
 
-/** The modules an existing ERPOne site had before module switches (all of them stay on). */
+/** The modules an existing site had before module switches (all of them stay on). */
 export const LEGACY_MODULES: ModuleKey[] = ["crm", "customers", "quotations", "orders", "planning", "inventory", "ratecard"];
 
 /** Is this module on? Home and Settings always are. */
