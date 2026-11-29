@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/brand";
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { formatDate } from "@/lib/format";
 import { registerFonts } from "./quotation-pdf";
@@ -41,7 +42,7 @@ export function LabelsPdf({ label, count, size = "a4" }: { label: LabelData; cou
   registerFonts();
   if (size === "thermal") {
     return (
-      <Document title={`Labels ${label.code}`}>
+      <Document title={`Labels ${label.code}`} author={APP_NAME} creator={APP_NAME} producer={APP_NAME}>
         {Array.from({ length: count }, (_, n) => (
           <Page key={n} size={[50 * MM, 25 * MM]} style={t.page}>
             {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt */}
@@ -59,7 +60,7 @@ export function LabelsPdf({ label, count, size = "a4" }: { label: LabelData; cou
     );
   }
   return (
-    <Document title={`Labels ${label.code}`}>
+    <Document title={`Labels ${label.code}`} author={APP_NAME} creator={APP_NAME} producer={APP_NAME}>
       <Page size="A4" style={s.page}>
         {Array.from({ length: count }, (_, n) => (
           <View key={n} style={[s.label, label.outline ? { borderWidth: 0.4, borderColor: "#CBD5E1", borderStyle: "dashed" } : {}]} wrap={false}>

@@ -1,6 +1,6 @@
-# ERPOne for Viraj Agro Products (demo)
+# Viraj Agro Products (demo)
 
-ERPOne set up for a dealer of agricultural machinery (rotavators, cultivators and spare parts) with **4 firms**, each its own legal firm with its own GSTIN.
+Sales, stock and warranty software for a dealer of agricultural machinery (rotavators, cultivators and spare parts) with **4 firms**, each its own legal firm with its own GSTIN.
 
 **Working now**
 - **Firms:** a firm picker and a group view for owners. Each firm has its own stock, number series and documents.
@@ -92,9 +92,9 @@ npm run db:reset    # wipes and reloads the demo (demo databases only)
 
 **Fixed seed:** every reset tells the same story, with dates relative to today.
 
-## Deployment (separate from any other ERPOne site)
+## Deployment
 
-Its own **Neon project** (`erpone-viraj`), **Vercel project** (`erpone-viraj`, from this repository) and **Blob store**. Set these on Vercel:
+Its own **Neon project**, **Vercel project** (`viraj-software`, from this repository) and **Blob store**. Live demo: https://viraj-software.vercel.app Set these on Vercel:
 - `DEMO_MODE=true`
 - `DEMO_COMPANY=viraj`
 - `AUTH_SECRET`
@@ -103,6 +103,14 @@ Its own **Neon project** (`erpone-viraj`), **Vercel project** (`erpone-viraj`, f
 - `BLOB_READ_WRITE_TOKEN`
 
 Then run `npm run db:push` and `npm run db:reset` against the Neon database.
+
+## Brand
+
+The app name lives in `lib/brand.ts` (Viraj Agro Products / Viraj Agro). The "VA" icon is a placeholder until Viraj's real logo arrives: replace the SVGs in `public/brand/`, then run `node scripts/brand-icons.mjs`. Internal names (database `erpone_viraj`, cookie and package names) are left as they are on purpose: renaming them would sign everyone out or break the live database.
+
+## History
+
+This project started from the ERPOne codebase.
 
 ## Assumptions to confirm with Viraj's owner or CA
 

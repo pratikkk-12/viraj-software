@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/brand";
 import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { formatDate } from "@/lib/format";
 import { amountInWords } from "@/lib/pricing";
@@ -41,7 +42,7 @@ export function InvoicePdf({ v, copyLabel }: { v: InvoiceView; copyLabel?: strin
   else rows.push(["IGST", v.totals.igst]);
   if (v.totals.roundOff) rows.push(["Round off", v.totals.roundOff]);
   return (
-    <Document title={`Invoice ${v.invoiceNo}`}>
+    <Document title={`Invoice ${v.invoiceNo}`} author={APP_NAME} creator={APP_NAME} producer={APP_NAME}>
       <Page size="A4" style={s.page}>
         <View style={s.header}>
           <View>

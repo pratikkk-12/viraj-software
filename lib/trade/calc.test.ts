@@ -52,7 +52,7 @@ describe("serial numbers", () => {
     expect(generateSerials("RT-1", "CV-9")).toMatchObject({ error: expect.stringMatching(/start the same way/) });
   });
   it("a scan of a QR label (the unit's link) or a barcode gives the serial", () => {
-    expect(serialFromScan("https://erpone-viraj.vercel.app/u/RT-102")).toBe("RT-102");
+    expect(serialFromScan("https://viraj-software.vercel.app/u/RT-102")).toBe("RT-102");
     expect(serialFromScan("rt-102\n")).toBe("RT-102");
     expect(unitPath("rt-102")).toBe("/u/RT-102");
   });

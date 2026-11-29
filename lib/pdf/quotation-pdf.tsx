@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/brand";
 import { Document, Font, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { orgInitials } from "@/lib/org";
 import { formatDate } from "@/lib/format";
@@ -82,7 +83,7 @@ export function QuotationPdf({ view }: { view: QuoteView }) {
   const c = view.customer;
   const half = t.gstPct / 2;
   return (
-    <Document title={`Quotation ${view.quoteNo}`} author={view.org.name} subject={view.subject} creator={view.org.name}>
+    <Document title={`Quotation ${view.quoteNo}`} author={APP_NAME} subject={view.subject} creator={APP_NAME} producer={APP_NAME}>
       <Page size="A4" style={s.page}>
         {/* Header */}
         <View style={s.header}>

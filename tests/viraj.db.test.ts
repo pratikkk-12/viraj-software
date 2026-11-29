@@ -296,7 +296,7 @@ describe.skipIf(skip)("Viraj Agro: scanning", () => {
     current = dealerUser("Salesperson", [F.B2.id], VIRAJ_MODULES);
     firmCookie = F.B2.id;
     const [b2unit] = await db.select().from(s.serialUnits).where(and(eq(s.serialUnits.firmId, F.B2.id), eq(s.serialUnits.status, "AVAILABLE")));
-    expect(await checkUnitForSaleAction(`https://erpone-viraj.vercel.app/u/${b2unit.serialNo}`, "sale")).toMatchObject({ ok: true, unit: { serialNo: b2unit.serialNo } });
+    expect(await checkUnitForSaleAction(`https://viraj-software.vercel.app/u/${b2unit.serialNo}`, "sale")).toMatchObject({ ok: true, unit: { serialNo: b2unit.serialNo } });
     expect(await checkUnitForSaleAction("RT-101", "sale")).toEqual({ ok: false, message: "RT-101 is already sold (invoice B2/2025-26/0001)." });
     expect(await checkUnitForSaleAction("RT-102", "sale")).toEqual({ ok: false, message: "RT-102 is in transit to Branch 2." });
     const mbUnit = await availableUnit(F.MB.id);
@@ -500,5 +500,63 @@ describe.skipIf(skip)("Viraj Agro: warranty lookup, expenses and the Firm dashbo
     expect(b3).toMatchObject({ group: false, firmName: "Branch 3" });
     expect(b3.cards.stockValuePaise).toBeNull();
     expect(b3.stockByFirm.every((x) => x.valuePaise === null)).toBe(true);
+  });
+});
+
+describe.skipIf(skip)("Viraj Agro: the app name on files (PDF, labels, Excel)", () => {
+  const OLD = /erp[\s-]?one/i;
+  beforeAll(async () => {
+    delete process.env.BLOB_READ_WRITE_TOKEN;
+    await freshVirajData(db);
+  }, 180_000);
+
+  const pdfInfo = async (buf: Uint8Array | Buffer) => {
+    const { PDFDocument } = await import("pdf-lib");
+    const d = await PDFDocument.load(buf, { updateMetadata: false });
+    return { title: d.getTitle(), author: d.getAuthor(), creator: d.getCreator(), producer: d.getProducer() };
+  };
+
+  it("a Branch 2 invoice PDF says Viraj Agro Products in its file details, but prints Branch 2's own legal name and GSTIN", async () => {
+    const F = await firmsByCode(db);
+    const data = await import("@/lib/sales-data");
+    const { InvoicePdf } = await import("@/lib/pdf/invoice-pdf");
+    const { renderToBuffer } = await import("@react-pdf/renderer");
+    const [sale] = await db.select().from(s.sales).where(eq(s.sales.deliveryNo, "DEL-042"));
+    current = dealerUser("Owner", "all", VIRAJ_MODULES);
+    const v = (await data.getInvoiceView(sale.id))!;
+    expect(v.seller).toMatchObject({ legalName: "Viraj Agro Products, Branch 2", gstin: F.B2.gstin });
+    expect(JSON.stringify(v)).not.toMatch(OLD);
+    const info = await pdfInfo(await renderToBuffer(InvoicePdf({ v })));
+    expect(info).toMatchObject({ title: "Invoice B2/2025-26/0001", author: "Viraj Agro Products", creator: "Viraj Agro Products", producer: "Viraj Agro Products" });
+    expect(JSON.stringify(info)).not.toMatch(OLD);
+  });
+
+  it("a label sheet (A4 and 50 x 25 mm) says Viraj Agro Products in its file details; the QR still opens /u/<serial>", async () => {
+    const { UnitLabelsPdf } = await import("@/lib/pdf/unit-labels-pdf");
+    const { renderToBuffer } = await import("@react-pdf/renderer");
+    const { unitPath } = await import("@/lib/serials");
+    const QRCode = (await import("qrcode")).default;
+    const qr = await QRCode.toDataURL(`https://viraj-software.vercel.app${unitPath("RT-102")}`);
+    for (const size of ["a4", "thermal"] as const) {
+      const info = await pdfInfo(await renderToBuffer(UnitLabelsPdf({ size, labels: [{ serialNo: "RT-102", itemName: "Rotavator 5 ft", model: "VR-5", firm: "Main Branch", qrDataUrl: qr }] })));
+      expect(info).toMatchObject({ author: "Viraj Agro Products", creator: "Viraj Agro Products" });
+      expect(JSON.stringify(info)).not.toMatch(OLD);
+    }
+    expect(unitPath("rt-102")).toBe("/u/RT-102");
+  });
+
+  it("the expenses Excel download has Viraj Agro Products as creator and company, and no old name anywhere", async () => {
+    const { expensesWorkbook } = await import("@/lib/expenses-excel");
+    const ExcelJS = (await import("exceljs")).default;
+    const rows = (await db.select().from(s.expenses).limit(20)).map((e) => ({ expenseNo: e.expenseNo, date: e.expenseDate, firm: "Main Branch", category: e.category, amountPaise: e.amountPaise, note: e.note, by: e.createdByName, status: e.status, decidedBy: e.decidedByName, rejectReason: e.rejectReason }));
+    const buf = await expensesWorkbook(rows).xlsx.writeBuffer();
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(buf as ArrayBuffer);
+    expect(wb.creator).toBe("Viraj Agro Products");
+    expect(wb.company).toBe("Viraj Agro Products");
+    const cells: string[] = [];
+    wb.eachSheet((ws) => ws.eachRow((r) => r.eachCell((c) => cells.push(String(c.value ?? "")))));
+    expect(cells.length).toBeGreaterThan(10);
+    expect(cells.join(" ")).not.toMatch(OLD);
   });
 });

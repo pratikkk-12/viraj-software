@@ -1,6 +1,6 @@
 /**
  * npm run firms:migrate
- * Moves an existing single-firm ERPOne database to firms, without losing anything:
+ * Moves an existing single-firm database to firms, without losing anything:
  * 1. Creates the firms table and the primary firm (from Settings > Organisation profile).
  * 2. Applies the new tables and columns (drizzle-kit push). Every existing stock record, batch,
  *    count and movement gets the primary firm.

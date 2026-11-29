@@ -30,6 +30,18 @@ import { scriptDb } from "./demo-data";
 
 const PORT = Number(process.env.PAGES_PORT ?? 3107);
 const FORBID = process.env.PAGES_FORBID ? new RegExp(process.env.PAGES_FORBID, "i") : null;
+/** The old product name, in any spelling (ERPOne, ERP One, ERP-One, erpone). */
+export const OLD_NAME = /erp[\s-]?one/i;
+
+/** A page's text without this project's folder path (it shows in dev-server debug info, never in production). */
+export function stripProjectPath(body: string) {
+  const roots = [path.resolve("."), path.resolve("..")];
+  let out = body;
+  for (const r of roots) for (const v of [r, encodeURI(r), r.replaceAll(" ", "%20"), r.replaceAll("/", "\\/")]) out = out.replaceAll(v, "");
+  // Internal names that are kept on purpose (never shown as text): the firm picker cookie and the project folder.
+  return out.replaceAll("erpone_firm", "").replaceAll("erpone-viraj", "");
+}
+
 const ERROR_LINE = /(^|\s)(Error:|⨯|Unhandled|TypeError|ReferenceError)|unstable value|while prerendering|Hydration failed/;
 
 /** Every page in app/, as a URL pattern ("/crm/enquiries/[id]"). Route groups like (app) don't count. */
@@ -194,10 +206,17 @@ async function main() {
         // Purchases and suppliers are refused inside Stock for people who may not see suppliers (sales, receipt staff);
         // in Interfirm, billing staff can't receive and receipt staff can't open the invoice (it has rates).
         if (refused && area !== "/" && body.includes(`href="${area}"`) && !/\/(new|edit|import)(\/|$)|\/insights|\/inventory\/(purchases|suppliers)|\/interfirm\/(receive|[0-9a-f-]{36})/.test(u)) problems.push(`${st.name}: ${u} showed "no access" although their menu offers ${area}`);
-        // PAGES_FORBID="acdri|auto ?cluster": words that must not appear anywhere in a page (its HTML and the data streamed with it).
-        // (The dev server's debug info carries this project's folder path; production pages don't, so it is left out.)
-        const hit = FORBID ? body.replaceAll(path.resolve(".."), "").match(FORBID) : null;
-        if (hit) problems.push(`${st.name}: ${u} contains "${hit[0]}" (…${body.slice(Math.max(0, hit.index! - 60), hit.index! + 60).replace(/\s+/g, " ")}…)`);
+        // Words that must not appear anywhere in a page (its HTML and the data streamed with it): the old
+        // product name always (the app is "Viraj Agro Products"), plus PAGES_FORBID="acdri|auto ?cluster".
+        // The dev server's debug info carries this project's folder path (which has the old name in it);
+        // production pages don't, so the path is left out before checking.
+        const visible = stripProjectPath(body);
+        for (const re of [OLD_NAME, FORBID]) {
+          const hit = re ? visible.match(re) : null;
+          if (hit) problems.push(`${st.name}: ${u} contains "${hit[0]}" (…${visible.slice(Math.max(0, hit.index! - 60), hit.index! + 60).replace(/\s+/g, " ")}…)`);
+        }
+        const title = body.match(/<title>([^<]*)<\/title>/)?.[1] ?? "";
+        if (OLD_NAME.test(title)) problems.push(`${st.name}: ${u} has the old name in its browser tab title ("${title}")`);
         if (logged.length) problems.push(`${st.name}: ${u} printed in the server console:\n      ${logged.slice(0, 3).map((l) => l.trim().slice(0, 220)).join("\n      ")}`);
       }
       console.log(`  ${st.name}: ${urls.length} pages opened`);

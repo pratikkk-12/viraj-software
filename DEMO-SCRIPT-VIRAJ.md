@@ -1,4 +1,4 @@
-# ERPOne for Viraj Agro Products: 15-minute demo
+# Viraj Agro Products: 15-minute demo
 
 Follows their own worked example: RT-101 and RT-102 (Rotavator 5 ft).
 

@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/brand";
 import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { orgInitials } from "@/lib/org";
 import { formatDate } from "@/lib/format";
@@ -29,7 +30,7 @@ export function OrderListPdf({ data }: { data: OrderListData }) {
   registerFonts();
   const { org, supplier, items, today } = data;
   return (
-    <Document title={`Order list ${formatDate(today)}`} author={org.name} creator={org.name}>
+    <Document title={`Order list ${formatDate(today)}`} author={APP_NAME} creator={APP_NAME} producer={APP_NAME}>
       <Page size="A4" style={s.page}>
         <View style={s.header}>
           <View style={{ flexDirection: "row", gap: 8, width: "62%" }}>

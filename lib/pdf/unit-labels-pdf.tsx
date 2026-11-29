@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/brand";
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { registerFonts } from "./quotation-pdf";
 
@@ -39,7 +40,7 @@ export function UnitLabelsPdf({ labels, size, outline }: { labels: UnitLabel[]; 
   registerFonts();
   if (size === "thermal") {
     return (
-      <Document title="Unit labels">
+      <Document title="Unit labels" author={APP_NAME} creator={APP_NAME} producer={APP_NAME}>
         {labels.map((l) => (
           <Page key={l.serialNo} size={[50 * MM, 25 * MM]} style={t.page}>
             {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt */}
@@ -58,7 +59,7 @@ export function UnitLabelsPdf({ labels, size, outline }: { labels: UnitLabel[]; 
   const pages: UnitLabel[][] = [];
   for (let i = 0; i < labels.length; i += UNIT_LABELS_PER_SHEET) pages.push(labels.slice(i, i + UNIT_LABELS_PER_SHEET));
   return (
-    <Document title="Unit labels">
+    <Document title="Unit labels" author={APP_NAME} creator={APP_NAME} producer={APP_NAME}>
       {pages.map((list, n) => (
         <Page key={n} size="A4" style={a.page}>
           {list.map((l) => (
