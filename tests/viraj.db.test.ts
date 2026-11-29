@@ -12,6 +12,11 @@ import { dealerUser, firmsByCode, freshVirajData, isForbidden, productByName } f
 import { VIRAJ_MODULES } from "@/scripts/demo-data";
 
 const skip = !!process.env.SKIP_DB_TESTS;
+/** An Available unit of a firm (the demo story moves and sells units, so tests pick one). */
+async function availableUnit(firmId: string) {
+  const [u] = await db.select().from(s.serialUnits).where(and(eq(s.serialUnits.firmId, firmId), eq(s.serialUnits.status, "AVAILABLE"))).orderBy(s.serialUnits.serialNo).limit(1);
+  return u;
+}
 const { db, pool } = testDb();
 let current: CurrentUser | null = null;
 let firmCookie: string | undefined;
@@ -98,17 +103,18 @@ describe.skipIf(skip)("Viraj Agro: products, serial numbers and supplier purchas
   it("the unit page: sales staff never get the purchase rate, supplier or supplier invoice; Owner and Accounts do", async () => {
     const { getUnitPage } = await import("@/lib/units-data");
     as("Salesperson", ["MB"]);
-    const sp = (await getUnitPage("rt-103")).units[0];
-    expect(sp).toMatchObject({ serialNo: "RT-103", costPaise: null, purchaseId: null });
+    const mbUnit = await availableUnit(F.MB.id);
+    const sp = (await getUnitPage(mbUnit.serialNo.toLowerCase())).units[0];
+    expect(sp).toMatchObject({ serialNo: mbUnit.serialNo, costPaise: null, purchaseId: null });
     expect(sp.actions).toMatchObject({ sell: true, interfirm: false, receive: false });
     const bought = sp.timeline.find((e) => e.kind === "PURCHASED")!;
     expect(bought).toMatchObject({ restricted: null, refNo: null, refId: null });
-    expect(JSON.stringify(sp)).not.toMatch(/Kisan|KI\/20|6000000/);
+    expect(JSON.stringify(sp)).not.toMatch(new RegExp(`Kisan|KI\\/20|${mbUnit.costPaise}`));
 
     as("Owner", "all");
-    const ow = (await getUnitPage("RT-103")).units[0];
-    expect(ow.costPaise).toBe(60_000_00);
-    expect(ow.timeline.find((e) => e.kind === "PURCHASED")!.restricted).toMatchObject({ supplier: expect.stringMatching(/Kisan/), ratePaise: 60_000_00 });
+    const ow = (await getUnitPage(mbUnit.serialNo)).units[0];
+    expect(ow.costPaise).toBe(mbUnit.costPaise);
+    expect(ow.timeline.find((e) => e.kind === "PURCHASED")!.restricted).toMatchObject({ supplier: expect.stringMatching(/Kisan/), ratePaise: mbUnit.costPaise });
 
     as("Stock receipt", ["B2"]);
     const rc = (await getUnitPage("RT-101")).units[0];
@@ -293,7 +299,8 @@ describe.skipIf(skip)("Viraj Agro: scanning", () => {
     expect(await checkUnitForSaleAction(`https://erpone-viraj.vercel.app/u/${b2unit.serialNo}`, "sale")).toMatchObject({ ok: true, unit: { serialNo: b2unit.serialNo } });
     expect(await checkUnitForSaleAction("RT-101", "sale")).toEqual({ ok: false, message: "RT-101 is already sold (invoice B2/2025-26/0001)." });
     expect(await checkUnitForSaleAction("RT-102", "sale")).toEqual({ ok: false, message: "RT-102 is in transit to Branch 2." });
-    expect(await checkUnitForSaleAction("rt-103", "sale")).toEqual({ ok: false, message: "RT-103 is in Main Branch, not this firm." });
+    const mbUnit = await availableUnit(F.MB.id);
+    expect(await checkUnitForSaleAction(mbUnit.serialNo.toLowerCase(), "sale")).toEqual({ ok: false, message: `${mbUnit.serialNo} is in Main Branch, not this firm.` });
     expect(await checkUnitForSaleAction("NOPE-1", "sale")).toEqual({ ok: false, message: "No unit has the serial number NOPE-1." });
     // A salesperson can't scan into an interfirm sale.
     expect((await checkUnitForSaleAction(b2unit.serialNo, "interfirm")).ok).toBe(false);
@@ -308,7 +315,8 @@ describe.skipIf(skip)("Viraj Agro: scanning", () => {
     expect(await scanUnitForCount(db, c.id, mine)).toMatchObject({ ok: true, message: `${mine} counted (${b2unit.name})` });
     expect(await scanUnitForCount(db, c.id, mine.toLowerCase())).toEqual({ ok: false, duplicate: true, message: `${mine}: Already scanned` });
     expect(await scanUnitForCount(db, c.id, "RT-101")).toEqual({ ok: false, message: "RT-101 is recorded as sold (invoice B2/2025-26/0001): unexpected here" });
-    expect(await scanUnitForCount(db, c.id, "RT-103")).toEqual({ ok: false, message: "RT-103 is recorded at Main Branch: unexpected here" });
+    const mbUnit = await availableUnit(F.MB.id);
+    expect(await scanUnitForCount(db, c.id, mbUnit.serialNo)).toEqual({ ok: false, message: `${mbUnit.serialNo} is recorded at Main Branch: unexpected here` });
     expect(await scanUnitForCount(db, c.id, "GHOST-9")).toEqual({ ok: false, message: "GHOST-9: no unit has this serial number (unexpected)" });
 
     const inv = await import("@/lib/inventory-data");
@@ -320,7 +328,7 @@ describe.skipIf(skip)("Viraj Agro: scanning", () => {
     expect(d.scan!.missing.map((m) => m.serialNo).sort()).toEqual(b2Units.map((u) => u.serialNo).filter((x) => x !== mine).sort());
     expect(d.scan!.unexpected.map((m) => [m.serialNo, m.why])).toEqual([
       ["RT-101", "Recorded as sold"],
-      ["RT-103", "Recorded at Main Branch"],
+      [mbUnit.serialNo, "Recorded at Main Branch"],
       ["GHOST-9", "No unit has this serial number"],
     ]);
     // Completing changes no serial item's quantity.
@@ -364,13 +372,14 @@ describe.skipIf(skip)("Viraj Agro: customer sale, GST invoice and warranty", () 
     const { saveAndDeliverSale } = await import("@/db/sale-writer");
     const [u] = await db.select().from(s.serialUnits).where(and(eq(s.serialUnits.firmId, F.B2.id), eq(s.serialUnits.status, "AVAILABLE"), eq(s.serialUnits.itemId, rt5.id)));
     const before = await outDocs(F.B2.id);
+    const salesBefore = (await db.select().from(s.sales).where(eq(s.sales.customerId, farmer.id))).length;
     const input = { firmId: F.B2.id, customerId: farmer.id, requestKey: "test-sale-deliver-0001", lines: [{ itemId: rt5.id, serials: [u.serialNo], ratePaise: 78_000_00, discountPaise: 2_000_00 }], by: { name: "Priya Shinde" } };
     const [a, b] = await Promise.all([saveAndDeliverSale(db, input, opts), saveAndDeliverSale(db, input, opts)]);
     expect(a.id).toBe(b.id);
     expect(a.invoiceNo).toMatch(/^B2\/2026-27\/\d{4}$/);
     expect(a.deliveryNo).toMatch(/^B2\/DN\/2026-27\/\d{4}$/);
     expect(await outDocs(F.B2.id)).toBe(before + 1);
-    expect((await db.select().from(s.sales).where(eq(s.sales.customerId, farmer.id))).length).toBe(1);
+    expect((await db.select().from(s.sales).where(eq(s.sales.customerId, farmer.id))).length).toBe(salesBefore + 1);
     expect((await db.select().from(s.serialUnits).where(eq(s.serialUnits.id, u.id)))[0]).toMatchObject({ status: "SOLD", saleId: a.id });
     const ws = await db.select().from(s.warranties).where(eq(s.warranties.saleId, a.id));
     expect(ws.length).toBe(1);
@@ -436,5 +445,60 @@ describe.skipIf(skip)("Viraj Agro: customer sale, GST invoice and warranty", () 
     const r = f.items.find((i) => i.name === "Rotavator 6 ft" || i.name === "Rotavator 5 ft")!;
     expect(r).toHaveProperty("sellingPricePaise");
     expect(JSON.stringify(f)).not.toMatch(/avgCost|cost|lastPurchaseRate|Kisan|supplier/i);
+  });
+});
+
+describe.skipIf(skip)("Viraj Agro: warranty lookup, expenses and the Firm dashboard", () => {
+  let F: Awaited<ReturnType<typeof firmsByCode>>;
+  beforeAll(async () => {
+    delete process.env.BLOB_READ_WRITE_TOKEN;
+    await freshVirajData(db);
+  }, 180_000);
+  beforeEach(async () => {
+    F = await firmsByCode(db);
+    firmCookie = undefined;
+  });
+
+  it("Warranty desk: Customer A's mobile shows RT-101 with each part's status", async () => {
+    const { searchWarranty } = await import("@/lib/dealer-data");
+    current = dealerUser("Warranty desk", "all", VIRAJ_MODULES);
+    const { results } = await searchWarranty("98765 00001");
+    const r = results.find((x) => x.serialNo === "RT-101")!;
+    expect(r).toMatchObject({ customer: "Customer A", village: "Nimgaon", firm: "Branch 2", invoiceNo: "B2/2025-26/0001", deliveryDate: "2026-01-10", saleId: null });
+    const gear = r.parts.find((p) => p.part === "Gearbox")!.status;
+    const blades = r.parts.find((p) => p.part === "Blades")!.status;
+    expect(gear.text).toBe("Active (until 10 Jan 2028)");
+    expect(blades.state).toBe("EXPIRED");
+    expect(blades.text).toBe("Expired (on 10 Jul 2026)");
+    expect((await searchWarranty("RT-101")).results.map((x) => x.serialNo)).toEqual(["RT-101"]);
+  });
+
+  it("expenses: added per firm; Accounts approve, or reject with a reason; decided ones can't change", async () => {
+    const { addExpense, decideExpense } = await import("@/db/expense-writer");
+    const e = await addExpense(db, { firmId: F.B3.id, expenseDate: TODAY, category: "Fuel", amountPaise: 650_00, requestKey: "test-expense-key-0001" }, opts);
+    expect(e.expenseNo).toMatch(/^B3\/EXP\/2026-27\/\d{4}$/);
+    expect((await addExpense(db, { firmId: F.B3.id, expenseDate: TODAY, category: "Fuel", amountPaise: 650_00, requestKey: "test-expense-key-0001" }, opts)).repeat).toBe(true);
+    await expect(addExpense(db, { firmId: F.B3.id, expenseDate: TODAY, category: "Other", amountPaise: 100_00 }, opts)).rejects.toThrow(/note for “Other”/);
+    await expect(decideExpense(db, e.id, { approve: false, reason: "" })).rejects.toThrow(/reason/);
+    await decideExpense(db, e.id, { approve: true, byName: "Sneha Kulkarni" });
+    await expect(decideExpense(db, e.id, { approve: false, reason: "Changed my mind" })).rejects.toThrow(/already approved/);
+  });
+
+  it("Firm dashboard: retail and interfirm separately, interfirm balances, and no stock value without stock costs", async () => {
+    const { getDashboard } = await import("@/lib/dealer-data");
+    current = dealerUser("Owner", "all", VIRAJ_MODULES);
+    firmCookie = "all";
+    const all = await getDashboard({ from: "2026-01-01", to: TODAY });
+    expect(all.group).toBe(true);
+    expect(all.cards.retailPaise).toBeGreaterThan(0);
+    expect(all.cards.interfirmPaise).toBeGreaterThan(0);
+    expect(all.owed.some((o) => o.creditor === "Main Branch" && o.debtor === "Branch 2")).toBe(true);
+    expect(all.cards.stockValuePaise).toBeGreaterThan(0);
+    current = dealerUser("Branch manager", [F.B3.id], VIRAJ_MODULES);
+    firmCookie = undefined;
+    const b3 = await getDashboard({ from: "2026-01-01", to: TODAY });
+    expect(b3).toMatchObject({ group: false, firmName: "Branch 3" });
+    expect(b3.cards.stockValuePaise).toBeNull();
+    expect(b3.stockByFirm.every((x) => x.valuePaise === null)).toBe(true);
   });
 });

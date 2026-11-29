@@ -198,3 +198,29 @@ export async function getDashboard(f: { from: string; to: string }) {
   };
 }
 export type Dashboard = Awaited<ReturnType<typeof getDashboard>>;
+
+/** Home for dealers: a few numbers for the firm on screen (no costs). */
+export async function getDealerHome() {
+  await connection();
+  const me = await need();
+  const ctx = await getFirmContext();
+  const ids = ctx.inView;
+  const month = todayInIndia().slice(0, 7);
+  const r = await db.execute<{ available: string; incoming: string; shipments: string; sales: string; pending: string }>(sql`
+    select
+      (select count(*) from serial_units where status = 'AVAILABLE' and ${inFirms("firm_id", ids)}) as available,
+      (select count(*) from serial_units where status = 'IN_TRANSIT' and ${inFirms("to_firm_id", ids)}) as incoming,
+      (select count(distinct sale_id) from serial_units where status = 'IN_TRANSIT' and ${inFirms("to_firm_id", ids)}) as shipments,
+      (select count(*) from sales where kind = 'RETAIL' and status = 'FINAL' and ${inFirms("firm_id", ids)} and to_char(invoice_date, 'YYYY-MM') = ${month}) as sales,
+      (select count(*) from expenses where status = 'PENDING' and ${inFirms("firm_id", ids)}) as pending`);
+  const x = r.rows[0];
+  return {
+    firm: ctx.current?.shortName ?? "All firms",
+    name: me.name,
+    available: Number(x.available),
+    incoming: Number(x.incoming),
+    shipments: Number(x.shipments),
+    salesThisMonth: Number(x.sales),
+    expensesPending: Number(x.pending),
+  };
+}

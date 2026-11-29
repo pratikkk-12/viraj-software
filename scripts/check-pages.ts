@@ -191,8 +191,9 @@ async function main() {
         const area = `/${u.split("/")[1] ?? ""}`;
         // The friendly page is drawn in the browser when the refusal comes after streaming starts: look for Next's marker too.
         const refused = /You don(&#x27;|')t have access to/.test(body) || body.includes("NEXT_HTTP_ERROR_FALLBACK;403");
-        // Purchases and suppliers are refused inside Stock for people who may not see suppliers (sales, receipt staff).
-        if (refused && area !== "/" && body.includes(`href="${area}"`) && !/\/(new|edit|import)(\/|$)|\/insights|\/inventory\/(purchases|suppliers)/.test(u)) problems.push(`${st.name}: ${u} showed "no access" although their menu offers ${area}`);
+        // Purchases and suppliers are refused inside Stock for people who may not see suppliers (sales, receipt staff);
+        // in Interfirm, billing staff can't receive and receipt staff can't open the invoice (it has rates).
+        if (refused && area !== "/" && body.includes(`href="${area}"`) && !/\/(new|edit|import)(\/|$)|\/insights|\/inventory\/(purchases|suppliers)|\/interfirm\/(receive|[0-9a-f-]{36})/.test(u)) problems.push(`${st.name}: ${u} showed "no access" although their menu offers ${area}`);
         // PAGES_FORBID="acdri|auto ?cluster": words that must not appear anywhere in a page (its HTML and the data streamed with it).
         // (The dev server's debug info carries this project's folder path; production pages don't, so it is left out.)
         const hit = FORBID ? body.replaceAll(path.resolve(".."), "").match(FORBID) : null;

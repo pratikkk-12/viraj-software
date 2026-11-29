@@ -293,7 +293,7 @@ export async function loadVirajVolume(db: DB | Tx, x: VirajContext, farmers: s.C
   const qtyIn = async (firmId: string, itemId: string) => Number((await db.select().from(s.invStock).where(and(eq(s.invStock.firmId, firmId), eq(s.invStock.itemId, itemId))))[0]?.qtyOnHand ?? 0);
   const machine = (key: string) => VIRAJ_PRODUCTS.find((p) => x.products[p.key].id === key);
   let bill = 3001;
-  let counts = { retail: 0, interfirm: 0, expenses: 0 };
+  const counts = { retail: 0, interfirm: 0, expenses: 0 };
   for (let d = -168; d <= -1; d++) {
     const day = addDays(x.today, d);
     const at = (h: number) => ist(day, h, Math.floor(rnd() * 59));

@@ -1,0 +1,58 @@
+import { ArrowLeftRight, ArrowRight, LayoutDashboard, PackageCheck, ReceiptIndianRupee, ScanLine, ShieldCheck, ShoppingBag, type LucideIcon } from "lucide-react";
+import Link from "next/link";
+import { can, type Grants } from "@/lib/auth/can";
+import { getDealerHome } from "@/lib/dealer-data";
+
+function Tile({ href, icon: Icon, title, text, primary }: { href: string; icon: LucideIcon; title: string; text: string; primary?: boolean }) {
+  return (
+    <Link href={href} className={`group flex items-center gap-4 rounded-2xl p-5 shadow-sm transition ${primary ? "bg-primary text-primary-foreground hover:bg-primary/90" : "border-2 border-primary/15 bg-card text-foreground hover:border-primary"}`}>
+      <span className={`grid size-12 shrink-0 place-items-center rounded-xl ${primary ? "bg-white/10" : "bg-secondary text-primary"}`}>
+        <Icon className="size-6" aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-lg font-semibold">{title}</span>
+        <span className={`block text-sm ${primary ? "text-white/75" : "text-muted-foreground"}`}>{text}</span>
+      </span>
+      <ArrowRight className="size-5 shrink-0 transition group-hover:translate-x-1" aria-hidden />
+    </Link>
+  );
+}
+
+/** Home for a dealer: what this person does, and a few numbers for the firm on screen. */
+export async function DealerHome({ grants }: { grants: Grants }) {
+  const h = await getDealerHome();
+  const c = (p: Parameters<typeof can>[1]) => can({ grants }, p);
+  const tiles: React.ReactNode[] = [];
+  if (c("sales.create")) tiles.push(<Tile key="sale" href="/sales/new" icon={ShoppingBag} title="New sale" text="Scan the unit, pick the customer, save and deliver" primary />);
+  tiles.push(<Tile key="scan" href="/scan" icon={ScanLine} title="Scan a label" text="See where a unit is and what you can do" primary={!c("sales.create")} />);
+  if (c("stock.receive")) tiles.push(<Tile key="rec" href="/interfirm/receive" icon={PackageCheck} title="Receive stock" text={h.incoming ? `${h.incoming} unit${h.incoming === 1 ? "" : "s"} on the way to ${h.firm}` : "Nothing on the way right now"} />);
+  if (c("interfirm.bill")) tiles.push(<Tile key="if" href="/interfirm/new" icon={ArrowLeftRight} title="New interfirm sale" text="Sell to another firm: its purchase is made for you" />);
+  if (c("warranty.view")) tiles.push(<Tile key="w" href="/warranty" icon={ShieldCheck} title="Warranty lookup" text="By name, mobile, bill number or serial" />);
+  if (c("expenses.create") || c("expenses.approve")) tiles.push(<Tile key="e" href="/expenses" icon={ReceiptIndianRupee} title={c("expenses.approve") ? "Expenses to approve" : "Add expense"} text={c("expenses.approve") ? `${h.expensesPending} waiting for approval` : "Fuel, travel, repairs, office"} />);
+  if (c("dashboard.view")) tiles.push(<Tile key="d" href="/dashboard" icon={LayoutDashboard} title="Firm dashboard" text="Sales, stock, interfirm balances, expenses" />);
+  return (
+    <>
+      <div className="mb-6">
+        <h1 className="font-title text-3xl text-primary md:text-4xl">Welcome, {h.name.split(" ")[0]}</h1>
+        <p className="mt-1.5 text-muted-foreground">{h.firm}: what would you like to do?</p>
+      </div>
+      <div className="mb-8 grid gap-3 sm:grid-cols-2">{tiles}</div>
+      {c("inventory.view") || c("sales.create") ? (
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="rounded-2xl border bg-card p-4">
+            <dt className="text-sm text-muted-foreground">Units available</dt>
+            <dd className="text-2xl font-semibold tabular-nums">{h.available}</dd>
+          </div>
+          <div className="rounded-2xl border bg-card p-4">
+            <dt className="text-sm text-muted-foreground">On the way here</dt>
+            <dd className="text-2xl font-semibold tabular-nums">{h.incoming}</dd>
+          </div>
+          <div className="rounded-2xl border bg-card p-4">
+            <dt className="text-sm text-muted-foreground">Sales this month</dt>
+            <dd className="text-2xl font-semibold tabular-nums">{h.salesThisMonth}</dd>
+          </div>
+        </dl>
+      ) : null}
+    </>
+  );
+}

@@ -1,3 +1,5 @@
+import { DealerHome } from "@/components/dealer/dealer-home";
+import { isDealerProfile } from "@/lib/sales-data";
 import Link from "next/link";
 import { Suspense } from "react";
 import { CalendarClock, Handshake, Inbox, Play, ShoppingCart, Trophy, Wrench } from "lucide-react";
@@ -32,6 +34,8 @@ export default function HomePage() {
 /** Only the shortcuts and sections the signed-in person can use. */
 async function HomeBody() {
   const me = await signedInUser();
+  // A dealer (machinery dealer with firms) gets its own Home.
+  if (me && (await isDealerProfile())) return <DealerHome grants={me.grants} />;
   const c = (p: Parameters<typeof can>[1]) => can(me, p);
   return (
     <>
