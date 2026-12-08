@@ -18,7 +18,7 @@ import { addDays, todayInIndia } from "@/lib/tickets";
 const UUID = /^[0-9a-f-]{36}$/i;
 
 /** Who may pick a bank account on a payment row (receipts now; salary, advances and crane later). */
-export const PAYMENT_ROW_PERMS: Permission[] = ["payments.receive"];
+export const PAYMENT_ROW_PERMS: Permission[] = ["payments.receive", "payroll.manage"];
 
 /** A firm's active bank accounts for the payment rows: nickname and last 4 digits only. */
 export async function bankAccountOptions(firmId: string | null | undefined) {

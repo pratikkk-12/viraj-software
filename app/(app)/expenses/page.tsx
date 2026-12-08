@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Download, ReceiptIndianRupee } from "lucide-react";
+import { Banknote, Download, HandCoins, ReceiptIndianRupee } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { AreaGate } from "@/components/auth/area-gate";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { blobEnv } from "@/lib/blob";
 import { listExpenses } from "@/lib/dealer-data";
+import { ADVANCE, SALARIES_NOT_INCLUDED } from "@/lib/payroll";
 import { formatINR } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 
@@ -41,7 +42,8 @@ async function Body({ searchParams }: { searchParams: Sp }) {
   const sp = await searchParams;
   const status = typeof sp.status === "string" ? sp.status : "";
   const d = await listExpenses(status);
-  const total = d.rows.filter((r) => r.status !== "REJECTED").reduce((a, r) => a + r.amountPaise, 0);
+  // An advance is not an expense (the employee pays it back).
+  const total = d.rows.filter((r) => r.status !== "REJECTED" && r.category !== ADVANCE).reduce((a, r) => a + r.amountPaise, 0);
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
@@ -54,6 +56,20 @@ async function Body({ searchParams }: { searchParams: Sp }) {
                 <Download aria-hidden /> Excel
               </a>
             </Button>
+            {d.canPay ? (
+              <>
+                <Button asChild variant="outline">
+                  <Link href="/expenses/advance">
+                    <HandCoins aria-hidden /> Give advance
+                  </Link>
+                </Button>
+                <Button asChild variant="outline">
+                  <Link href="/expenses/salary">
+                    <Banknote aria-hidden /> Pay salary
+                  </Link>
+                </Button>
+              </>
+            ) : null}
             <Can perm="expenses.create">
               <AddExpense firm={d.firm?.shortName ?? null} uploadEnv={blobEnv()} />
             </Can>
@@ -74,7 +90,7 @@ async function Body({ searchParams }: { searchParams: Sp }) {
       {d.rows.length ? (
         <>
           <p className="text-sm text-muted-foreground">
-            {d.rows.length} expense{d.rows.length === 1 ? "" : "s"} · {formatINR(total)} (not counting rejected)
+            {d.rows.length} expense{d.rows.length === 1 ? "" : "s"} · {formatINR(total)} (not counting rejected{d.payrollHidden ? "" : " or advances"}){d.payrollHidden ? ` · ${SALARIES_NOT_INCLUDED}` : ""}
           </p>
           <ExpenseList rows={d.rows} canApprove={d.canApprove} />
         </>

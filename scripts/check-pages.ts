@@ -73,6 +73,7 @@ async function main() {
   const COMING_SOON = visibleComingSoon(set?.coming_soon_set, set?.modules_on);
   const ids: Record<string, string | undefined> = {
     "/settings/firms/[id]": await one(sql`select id from firms order by sort_order limit 1`),
+    "/settings/employees/[id]": await one(sql`select e.id from employees e where exists (select 1 from expenses x where x.employee_id = e.id and x.advance_back_paise > 0) limit 1`),
     "/inventory/purchases/[id]": await one(sql`select id from purchases order by purchase_date limit 1`),
     "/interfirm/receive/[id]": await one(sql`select id from sales where kind = 'INTERFIRM' and dispatched_at is not null order by invoice_date limit 1`),
     "/interfirm/[id]": await one(sql`select id from sales where kind = 'INTERFIRM' order by invoice_date limit 1`),
@@ -214,10 +215,11 @@ async function main() {
         const refused = /You don(&#x27;|')t have access to/.test(body) || body.includes("NEXT_HTTP_ERROR_FALLBACK;403");
         // Purchases and suppliers are refused inside Stock for people who may not see suppliers (sales, receipt staff);
         // in Interfirm, billing staff can't receive and receipt staff can't open the invoice (it has rates).
+        // In Expenses, paying salaries and giving advances is the owner's (payroll.manage).
         // Settings tabs each have their own permission: a tab the person's role doesn't have may refuse.
         const tab = area === "/settings" ? [...SETTINGS_TABS].sort((a, b) => b.href.length - a.href.length).find((t) => u === t.href || u.startsWith(`${t.href}/`)) : undefined;
         const tabNotTheirs = !!tab && !!st.perms && !tab.perms.some((p) => st.perms!.includes(p));
-        if (refused && area !== "/" && !tabNotTheirs && body.includes(`href="${area}"`) && !/\/(new|edit|import)(\/|$)|\/insights|\/inventory\/(purchases|suppliers)|\/interfirm\/(receive|[0-9a-f-]{36})/.test(u)) problems.push(`${st.name}: ${u} showed "no access" although their menu offers ${area}`);
+        if (refused && area !== "/" && !tabNotTheirs && body.includes(`href="${area}"`) && !/\/(new|edit|import)(\/|$)|\/insights|\/inventory\/(purchases|suppliers)|\/expenses\/(salary|advance)|\/interfirm\/(receive|[0-9a-f-]{36})/.test(u)) problems.push(`${st.name}: ${u} showed "no access" although their menu offers ${area}`);
         // Words that must not appear anywhere in a page (its HTML and the data streamed with it): the old
         // product name always (the app is "Viraj Agro Products"), plus PAGES_FORBID="acdri|auto ?cluster".
         // The dev server's debug info carries this project's folder path (which has the old name in it);

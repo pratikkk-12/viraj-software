@@ -9,6 +9,7 @@ import { db } from "@/db";
 import { can } from "@/lib/auth/can";
 import { need } from "@/lib/auth/guard";
 import { getFirmContext } from "@/lib/firm-context";
+import { ADVANCE, SALARY } from "@/lib/payroll";
 import { inFirms } from "@/lib/inventory/firm-view";
 import { addDays, todayInIndia } from "@/lib/tickets";
 import { moneyReceivedSummary } from "@/lib/receipts-data";
@@ -72,14 +73,19 @@ export async function listExpenses(status?: string) {
   const ctx = await getFirmContext();
   // People who only add expenses see their own; Accounts see every expense of the firms on screen.
   const all = can(me, "expenses.approve");
+  // Salaries and advances only with payroll.view: removed here for everyone else.
+  const pay = can(me, "payroll.view");
   const st = ["PENDING", "APPROVED", "REJECTED"].includes(status ?? "") ? status : null;
   const rows = await db.execute<{ id: string; expense_no: string; expense_date: string; category: string; amount_paise: string; note: string | null; file_id: string | null; status: string; reject_reason: string | null; decided_by_name: string | null; created_by_name: string | null; firm: string }>(sql`
     select e.id, e.expense_no, e.expense_date::text, e.category, e.amount_paise, e.note, e.file_id, e.status, e.reject_reason, e.decided_by_name, e.created_by_name, f.short_name as firm
     from expenses e join firms f on f.id = e.firm_id
-    where ${inFirms("e.firm_id", ctx.inView)} ${all ? sql`` : sql`and e.created_by = ${me.id}`} ${st ? sql`and e.status = ${st}` : sql``}
+    where ${inFirms("e.firm_id", ctx.inView)} ${all ? sql`` : sql`and e.created_by = ${me.id}`} ${st ? sql`and e.status = ${st}` : sql``} ${pay ? sql`` : sql`and e.category not in (${SALARY}, ${ADVANCE})`}
     order by e.expense_date desc, e.created_at desc limit 500`);
   return {
     canApprove: all,
+    /** "Salaries not included" (no payroll.view). */
+    payrollHidden: !pay,
+    canPay: can(me, "payroll.manage"),
     firm: ctx.current ? { id: ctx.current.id, shortName: ctx.current.shortName } : null,
     rows: rows.rows.map((r) => ({ id: r.id, expenseNo: r.expense_no, date: r.expense_date, category: r.category, amountPaise: Number(r.amount_paise), note: r.note, fileId: r.file_id, status: r.status as "PENDING" | "APPROVED" | "REJECTED", rejectReason: r.reject_reason, decidedBy: r.decided_by_name, by: r.created_by_name, firm: r.firm })),
   };
@@ -108,6 +114,7 @@ export async function getDashboard(f: { from: string; to: string }) {
   const ctx = await getFirmContext();
   const ids = ctx.inView;
   const cost = can(me, "money.stock_costs");
+  const pay = can(me, "payroll.view");
   const month = todayInIndia().slice(0, 7);
   const [sales, units, stock, balances, exp, top, firmRows] = await Promise.all([
     db.execute<{ firm_id: string; month: string; kind: string; total: string; taxable: string }>(sql`
@@ -129,9 +136,11 @@ export async function getDashboard(f: { from: string; to: string }) {
       select s.firm_id as seller, s.buyer_firm_id as buyer, sum(s.total_paise) as total from sales s
       where s.kind = 'INTERFIRM' and s.status = 'FINAL' and (${inFirms("s.firm_id", ids)} or ${inFirms("s.buyer_firm_id", ids)})
       group by 1, 2`),
-    db.execute<{ total: string; pending: string; pending_n: string }>(sql`
-      select coalesce(sum(amount_paise) filter (where status <> 'REJECTED'), 0) as total,
-        coalesce(sum(amount_paise) filter (where status = 'PENDING'), 0) as pending, count(*) filter (where status = 'PENDING') as pending_n
+    // An advance is not an expense (the employee owes it back); salaries count only for payroll.view.
+    db.execute<{ total: string; pending: string; pending_n: string; advances: string }>(sql`
+      select coalesce(sum(amount_paise) filter (where status <> 'REJECTED' and category <> ${ADVANCE} ${pay ? sql`` : sql`and category <> ${SALARY}`}), 0) as total,
+        coalesce(sum(amount_paise) filter (where status = 'PENDING'), 0) as pending, count(*) filter (where status = 'PENDING') as pending_n,
+        coalesce(sum(amount_paise) filter (where category = ${ADVANCE} and status <> 'REJECTED'), 0) as advances
       from expenses where ${inFirms("firm_id", ids)} and to_char(expense_date, 'YYYY-MM') = ${month}`),
     db.execute<{ item: string; model: string | null; qty: string; taxable: string }>(sql`
       select l.description as item, l.model, sum(l.qty) as qty, sum(l.taxable_paise) as taxable from sale_lines l join sales s on s.id = l.sale_id
@@ -191,6 +200,9 @@ export async function getDashboard(f: { from: string; to: string }) {
       expensesMonthPaise: Number(exp.rows[0]?.total ?? 0),
       expensesPendingPaise: Number(exp.rows[0]?.pending ?? 0),
       expensesPendingCount: Number(exp.rows[0]?.pending_n ?? 0),
+      /** Advances given this month (payroll.view only; never part of expenses). */
+      advancesMonthPaise: pay ? Number(exp.rows[0]?.advances ?? 0) : null,
+      salariesHidden: !pay,
       receivedCashPaise: received.cashPaise,
       receivedUpiPaise: received.upiPaise,
       receivedBankPaise: received.bankPaise,

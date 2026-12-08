@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ArrowLeftRight, Boxes, Hourglass, IndianRupee, PackageCheck, ReceiptIndianRupee, ShoppingBag, Truck, Wallet } from "lucide-react";
+import { ArrowLeftRight, Boxes, HandCoins, Hourglass, IndianRupee, PackageCheck, ReceiptIndianRupee, ShoppingBag, Truck, Wallet } from "lucide-react";
 import { Suspense } from "react";
 import { AreaGate } from "@/components/auth/area-gate";
 import { PageHeader } from "@/components/common/page-header";
@@ -7,6 +7,7 @@ import { SalesChart, StockChart } from "@/components/dealer/dashboard-charts";
 import { Skeleton } from "@/components/ui/skeleton";
 import { dashboardFilters, getDashboard } from "@/lib/dealer-data";
 import { formatDate } from "@/lib/format";
+import { SALARIES_NOT_INCLUDED } from "@/lib/payroll";
 import { formatINR, formatQty } from "@/lib/pricing";
 
 /** Checks who is signed in and what they may see (forbidden() otherwise), so it blocks on the server: no instant-navigation validation. */
@@ -68,7 +69,13 @@ async function Body({ searchParams }: { searchParams: Sp }) {
         <Card icon={Boxes} label="Stock available" value={`${c.unitsAvailable} units`} note={c.stockValuePaise != null ? `Worth ${formatINR(c.stockValuePaise)} at cost` : "Units with serial numbers"} />
         <Card icon={Truck} label="Stock in transit" value={`${c.unitsInTransit} units`} note="Sent between firms, not yet received" />
         <Card icon={IndianRupee} label="Interfirm balances" value={formatINR(c.interfirmOwedPaise)} note="Owed between firms (from finalised interfirm invoices)" />
-        <Card icon={ReceiptIndianRupee} label="Expenses this month" value={formatINR(c.expensesMonthPaise)} note={c.expensesPendingCount ? `${c.expensesPendingCount} waiting for approval (${formatINR(c.expensesPendingPaise)})` : "None waiting for approval"} />
+        <Card
+          icon={ReceiptIndianRupee}
+          label="Expenses this month"
+          value={formatINR(c.expensesMonthPaise)}
+          note={`${c.expensesPendingCount ? `${c.expensesPendingCount} waiting for approval (${formatINR(c.expensesPendingPaise)})` : "None waiting for approval"}${c.salariesHidden ? `. ${SALARIES_NOT_INCLUDED}` : ""}`}
+        />
+        {c.advancesMonthPaise != null ? <Card icon={HandCoins} label="Advances given this month" value={formatINR(c.advancesMonthPaise)} note="Not an expense: employees pay them back from salary" /> : null}
       </section>
 
       <div className="grid gap-6 lg:grid-cols-2">

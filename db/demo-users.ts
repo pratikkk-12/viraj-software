@@ -10,7 +10,7 @@ import type { Auth } from "../lib/auth/better-auth";
 import type { DB } from "./client";
 import { DEALER_ROLES } from "../lib/auth/permissions";
 import { ensureDefaultRoles, setUserRoles } from "./role-writer";
-import { activityLog, appUsers, crmActivities, firms, invDocuments, jobs, leadEvents, leads, teamMembers, tickets, userDepartments, userFirms } from "./schema";
+import { activityLog, appUsers, crmActivities, employees, firms, invDocuments, jobs, leadEvents, leads, teamMembers, tickets, userDepartments, userFirms } from "./schema";
 import { createSignInUser, ensureAppUsersForTeam } from "./user-writer";
 
 /** Shown on the demo shop-floor screen only (DEMO_MODE=true). */
@@ -84,6 +84,8 @@ export async function setUpDealerDemoUsers(db: DB, auth: Auth, opts: { log?: (m:
     if (u.firms !== "all") await db.insert(userFirms).values(u.firms.map((c) => ({ userId: made.id, firmId: byCode.get(c)! })));
     await setUserRoles(db, made.id, u.roles.map((r) => roles[r]));
   }
+  // Their employee record, when there is one with the same name (My incentives, My visits).
+  for (const [name, u] of Object.entries(ids)) await db.update(employees).set({ userId: u.id }).where(eq(employees.name, name));
   opts.log?.(`Added ${VIRAJ_DEMO_USERS.length} demo users (Owner, Accounts, Salesperson x2, Branch manager, Interfirm billing, Stock receipt, Warranty desk).`);
   return ids;
 }

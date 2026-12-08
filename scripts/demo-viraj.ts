@@ -20,6 +20,8 @@ import { saveTermsSet } from "../db/terms-writer";
 import { receiveSalePayment } from "../db/receipt-writer";
 import type { PaymentLine } from "../lib/payment-modes";
 import { addExpense, decideExpense } from "../db/expense-writer";
+import { giveAdvance, paySalary, saveEmployee } from "../db/payroll-writer";
+import { monthsBefore, type Job } from "../lib/payroll";
 import { saveCountLine, startCount } from "../db/count-writer";
 import { completeCount } from "../db/stock-writer";
 import * as s from "../db/schema";
@@ -347,6 +349,63 @@ export async function virajEwayBills(db: DB | Tx, x: VirajContext) {
   x.log(`  E-way bills: ${older.length - 1} made (1 then cancelled), 1 not needed, ${recent.length} still to make.`);
 }
 
+/** Their people (sample names and pay; the owner sets the real ones). Names that match a demo user are linked to that sign-in. */
+export const VIRAJ_EMPLOYEES: { firm: string; name: string; job: Job; salary: number; mobile: string }[] = [
+  { firm: "MB", name: "Sneha Kulkarni", job: "ACCOUNTS", salary: 24000, mobile: "9822100001" },
+  { firm: "MB", name: "Rahul More", job: "SALESPERSON", salary: 18000, mobile: "9822100002" },
+  { firm: "MB", name: "Kiran Deshmukh", job: "ACCOUNTS", salary: 20000, mobile: "9822100003" },
+  { firm: "MB", name: "Pooja Bhosale", job: "OTHER", salary: 16000, mobile: "9822100004" },
+  { firm: "MB", name: "Mahesh Kamble", job: "SERVICE_MAN", salary: 15000, mobile: "9822100005" },
+  { firm: "MB", name: "Dattatray Lokhande", job: "CRANE_OPERATOR", salary: 17000, mobile: "9822100006" },
+  { firm: "MB", name: "Sachin Waghmare", job: "DRIVER", salary: 14000, mobile: "9822100007" },
+  { firm: "B2", name: "Priya Shinde", job: "SALESPERSON", salary: 17000, mobile: "9822100008" },
+  { firm: "B2", name: "Santosh Gaikwad", job: "HELPER", salary: 12000, mobile: "9822100009" },
+  { firm: "B2", name: "Amol Chavan", job: "SERVICE_MAN", salary: 15000, mobile: "9822100010" },
+  { firm: "B3", name: "Ganesh Jadhav", job: "BRANCH_MANAGER", salary: 26000, mobile: "9822100011" },
+  { firm: "B3", name: "Vijay Kale", job: "SERVICE_MAN", salary: 15000, mobile: "9822100012" },
+  { firm: "B3", name: "Sunil Pawar", job: "SALESPERSON", salary: 16000, mobile: "9822100013" },
+  { firm: "B4", name: "Basavaraj Patil", job: "SALESPERSON", salary: 17000, mobile: "9822100014" },
+  { firm: "B4", name: "Mallikarjun Hiremath", job: "SERVICE_MAN", salary: 15000, mobile: "9822100015" },
+];
+
+/**
+ * Employees, six months of salaries (paid on the 5th of the next month) and a few advances:
+ * Mahesh's ₹10,000 is taken back ₹2,500 a month, Sachin's ₹5,000 has ₹2,000 taken back, Sunil's
+ * ₹3,000 is still to take back.
+ */
+export async function virajPayroll(db: DB | Tx, x: VirajContext) {
+  const by = { name: "Anil Pawar" };
+  const emp: Record<string, s.Employee> = {};
+  for (const [i, e] of VIRAJ_EMPLOYEES.entries()) {
+    emp[e.name] = await saveEmployee(db as DB, null, { firmId: x.firms[e.firm].id, name: e.name, job: e.job, mobile: e.mobile, salaryPaise: e.salary * 100, joinedOn: addDays(x.today, -400 - i * 37) }, { canPay: true });
+  }
+  const opts = (day: string) => ({ by, today: x.today, at: ist(day, 12) });
+  const cash = (amountPaise: number): PaymentLine[] => [{ mode: "CASH", amountPaise }];
+  const advance = (name: string, rupees: number, day: string, reason: string) => giveAdvance(db as DB, { employeeId: emp[name].id, amountPaise: rupees * 100, date: day, reason, payments: cash(rupees * 100) }, opts(day));
+  const takeBack: Record<string, Record<string, number>> = { "Mahesh Kamble": {}, "Sachin Waghmare": {} };
+  let salaries = 0;
+  for (let k = 6; k >= 1; k--) {
+    const month = monthsBefore(x.today, k);
+    const nextFirst = `${monthsBefore(x.today, k - 1)}-01`;
+    const paid = addDays(nextFirst, 4) > x.today ? x.today : addDays(nextFirst, 4);
+    if (k === 4) await advance("Mahesh Kamble", 10000, addDays(nextFirst, -12), "Sample: hospital bill for his mother");
+    if (k === 2) await advance("Sachin Waghmare", 5000, addDays(nextFirst, -20), "Sample: house rent deposit");
+    if (k <= 3) takeBack["Mahesh Kamble"][month] = 2500;
+    if (k === 1) takeBack["Sachin Waghmare"][month] = 2000;
+    for (const e of VIRAJ_EMPLOYEES) {
+      const back = (takeBack[e.name]?.[month] ?? 0) * 100;
+      const net = e.salary * 100 - back;
+      const bank = x.banks[e.firm][0];
+      const payments: PaymentLine[] = e.job === "HELPER" || e.job === "DRIVER" ? cash(net) : [{ mode: "NEFT", amountPaise: net, bankAccountId: bank, reference: `SAL${month.replace("-", "")}${String(salaries).padStart(4, "0")}` }];
+      await paySalary(db as DB, { employeeId: emp[e.name].id, month, date: paid, salaryPaise: e.salary * 100, advanceBackPaise: back, payments }, opts(paid));
+      salaries++;
+    }
+  }
+  await advance("Sunil Pawar", 3000, x.today, "Sample: school fees for his daughter");
+  x.log(`  ${VIRAJ_EMPLOYEES.length} employees, ${salaries} salaries over 6 months, 3 advances (some taken back).`);
+  return emp;
+}
+
 /** India time on a day, e.g. ist("2026-01-08", 11, 30). */
 export const ist = (day: string, hh = 11, mm = 0) => new Date(`${day}T${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:00+05:30`);
 
@@ -515,6 +574,8 @@ export async function loadVirajDemo(db: DB | Tx, opts: { log?: (m: string) => vo
   await loadVirajVolume(db, x, farmers.slice(1), rnd, serial, kaFarmers);
   log("E-way bills in every status...");
   await virajEwayBills(db, x);
+  log("Employees, salaries and advances...");
+  await virajPayroll(db, x);
   // A stock count done at Branch 3 last month (the spares shelf).
   const c = await startCount(db, { firmId: x.firms.B3.id, categoryId: (await db.select().from(s.invCategories).where(eq(s.invCategories.name, "Spare parts")))[0].id }, { today: addDays(x.today, -30) });
   for (const l of await db.select().from(s.invCountLines).where(eq(s.invCountLines.countId, c.id))) await saveCountLine(db, l.id, l.systemQty);

@@ -81,6 +81,7 @@ const NEEDS: Record<string, Need[]> = {
   // E-way bills
   saveEwbDetailsAction: p("ewaybill.manage"), downloadEwbFileAction: p("ewaybill.manage"), enterEwbNumberAction: p("ewaybill.manage"), cancelEwbAction: p("ewaybill.manage"),
   markEwbNotNeededAction: p("ewaybill.not_needed"), saveEwbLimitsAction: p("settings.edit"),
+  saveEmployeeAction: p("employees.manage"), giveAdvanceAction: p("payroll.manage"), paySalaryAction: p("payroll.manage"),
   searchCustomersAction: p("sales.create", "customers.view", "warranty.view"), customerByMobileAction: p("sales.create", "customers.edit"), saveRetailCustomerAction: p("customers.edit", "sales.create"),
   finaliseInterfirmAction: p("interfirm.bill"), dispatchInterfirmAction: p("interfirm.bill"), retryInterfirmLinkAction: p("interfirm.bill"), receiveShipmentAction: p("stock.receive"),
   // Customers and quotations
@@ -153,6 +154,7 @@ const ROUTE_NEEDS: Record<string, Need[]> = {
   "sales/[id]/pdf:GET": p("sales.create", "interfirm.bill", "money.sale_prices"),
   "sales/payments/export:GET": p("payments.receive", "money.sale_prices"),
   "receipts/[id]/pdf:GET": p("payments.receive", "sales.create", "money.sale_prices"),
+  "employees/[id]/export:GET": p("payroll.view"),
   // Who may see a document depends on its kind (filled in with real files below).
   "files/[id]:GET": [],
 };
@@ -172,6 +174,9 @@ const DEALER_NEW: Record<string, string[]> = {
   "terms.edit_on_document": ["Owner", "Accounts", "Branch manager", "Admin"],
   "ewaybill.manage": ["Owner", "Accounts", "Branch manager", "Interfirm billing", "Admin"],
   "ewaybill.not_needed": ["Owner", "Accounts", "Admin"],
+  "employees.manage": ["Owner", "Accounts", "Admin"],
+  "payroll.view": ["Owner", "Admin"],
+  "payroll.manage": ["Owner", "Admin"],
 };
 /** The new actions and routes, and what they need (checked as every dealer role). */
 const DEALER_ACTIONS: Record<string, Need[]> = {
@@ -186,10 +191,14 @@ const DEALER_ACTIONS: Record<string, Need[]> = {
   cancelEwbAction: p("ewaybill.manage"),
   markEwbNotNeededAction: p("ewaybill.not_needed"),
   saveEwbLimitsAction: p("settings.edit"),
+  saveEmployeeAction: p("employees.manage"),
+  giveAdvanceAction: p("payroll.manage"),
+  paySalaryAction: p("payroll.manage"),
 };
 const DEALER_ROUTES: Record<string, Need[]> = {
   "sales/payments/export:GET": p("payments.receive", "money.sale_prices"),
   "receipts/[id]/pdf:GET": p("payments.receive", "sales.create", "money.sale_prices"),
+  "employees/[id]/export:GET": p("payroll.view"),
 };
 
 // ---- Helpers ---------------------------------------------------------------------------------------

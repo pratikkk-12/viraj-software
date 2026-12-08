@@ -1736,6 +1736,29 @@ export type BankAccount = typeof bankAccounts.$inferSelect;
 export type Receipt = typeof receipts.$inferSelect;
 
 /** Expenses per firm, with approval. Approved expenses can't be changed. */
+/** Settings > Employees: the people of each firm (most service men never sign in). Pay needs payroll.view. */
+export const employees = pgTable(
+  "employees",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    firmId: uuid("firm_id")
+      .notNull()
+      .references(() => firms.id),
+    name: text("name").notNull(),
+    mobile: text("mobile"),
+    /** lib/payroll: SALESPERSON, SERVICE_MAN, BRANCH_MANAGER, ACCOUNTS, DRIVER, CRANE_OPERATOR, HELPER, OTHER. */
+    job: text("job").notNull(),
+    salaryPaise: paise("salary_paise").notNull().default(0),
+    joinedOn: date("joined_on"),
+    isActive: boolean("is_active").notNull().default(true),
+    /** The sign-in user who is this employee (optional). */
+    userId: uuid("user_id").references((): AnyPgColumn => appUsers.id),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("employees_user_idx").on(t.userId), index("employees_firm_idx").on(t.firmId)],
+);
+export type Employee = typeof employees.$inferSelect;
+
 export const expenses = pgTable(
   "expenses",
   {
@@ -1756,8 +1779,40 @@ export const expenses = pgTable(
     createdBy: uuid("created_by").references(() => appUsers.id),
     createdByName: text("created_by_name"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    // Salary and "Advance to employee" (payroll.view only). For a salary, amountPaise is salary + incentives
+    // (the expense); the advance taken back is paid from what the employee owes, so net paid = amount - taken back.
+    employeeId: uuid("employee_id").references(() => employees.id),
+    /** "2026-04" for a salary. */
+    salaryMonth: text("salary_month"),
+    salaryPaise: paise("salary_paise"),
+    advanceBackPaise: paise("advance_back_paise").notNull().default(0),
+    incentivesPaise: paise("incentives_paise").notNull().default(0),
+    netPaidPaise: paise("net_paid_paise"),
   },
-  (t) => [uniqueIndex("expenses_firm_no_idx").on(t.firmId, t.expenseNo), index("expenses_firm_date_idx").on(t.firmId, t.expenseDate)],
+  (t) => [
+    uniqueIndex("expenses_firm_no_idx").on(t.firmId, t.expenseNo),
+    index("expenses_firm_date_idx").on(t.firmId, t.expenseDate),
+    index("expenses_employee_idx").on(t.employeeId),
+    // One salary per employee per month.
+    uniqueIndex("expenses_salary_month_idx").on(t.employeeId, t.salaryMonth).where(sql`category = 'Salary'`),
+  ],
+);
+
+/** How a salary or advance was paid: the same payment rows as receipts (Cash, UPI, RTGS, NEFT). */
+export const expensePaymentLines = pgTable(
+  "expense_payment_lines",
+  {
+    id: serial("id").primaryKey(),
+    expenseId: uuid("expense_id")
+      .notNull()
+      .references(() => expenses.id),
+    lineNo: integer("line_no").notNull(),
+    mode: text("mode").notNull(),
+    amountPaise: paise("amount_paise").notNull(),
+    bankAccountId: uuid("bank_account_id").references(() => bankAccounts.id),
+    reference: text("reference"),
+  },
+  (t) => [index("expense_payment_lines_expense_idx").on(t.expenseId)],
 );
 
 export type SerialUnit = typeof serialUnits.$inferSelect;

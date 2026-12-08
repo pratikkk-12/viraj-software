@@ -53,6 +53,7 @@ export function PaymentRows({
   totalPaise,
   bankOptions,
   disabled,
+  paying,
 }: {
   rows: PaymentRow[];
   onChange: (rows: PaymentRow[]) => void;
@@ -60,6 +61,8 @@ export function PaymentRows({
   totalPaise: number | null;
   bankOptions: { id: string; label: string }[];
   disabled?: boolean;
+  /** Money paid out (salary, advance): "Paid ₹X · Left to pay ₹Y" instead of received and balance due. */
+  paying?: boolean;
 }) {
   const set = (k: string, p: Partial<PaymentRow>) => onChange(rows.map((r) => (r.key === k ? { ...r, ...p } : r)));
   const received = rows.reduce((a, r) => a + (rupeesToPaise(r.amount) ?? 0), 0);
@@ -139,7 +142,9 @@ export function PaymentRows({
         </Button>
         {totalPaise != null ? (
           <p className={cn("text-base font-medium", due != null && due < 0 ? "text-destructive" : "")} aria-live="polite">
-            Received {formatINRShort(received)} · {due != null && due <= 0 ? (due === 0 ? "Fully paid" : `${formatINRShort(-due)} more than due`) : `Balance due ${formatINRShort(due ?? 0)}`}
+            {paying
+              ? `Paid ${formatINRShort(received)} · ${due != null && due <= 0 ? (due === 0 ? "All paid" : `${formatINRShort(-due)} too much`) : `Left to pay ${formatINRShort(due ?? 0)}`}`
+              : `Received ${formatINRShort(received)} · ${due != null && due <= 0 ? (due === 0 ? "Fully paid" : `${formatINRShort(-due)} more than due`) : `Balance due ${formatINRShort(due ?? 0)}`}`}
           </p>
         ) : null}
       </div>

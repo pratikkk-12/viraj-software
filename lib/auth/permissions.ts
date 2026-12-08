@@ -56,6 +56,9 @@ export const PERMISSIONS = {
   "terms.edit_on_document": { area: "Sales", label: "Change the terms on one bill (Edit for this bill)" },
   "ewaybill.manage": { area: "Sales", label: "E-way bills: transport details, file download and e-way bill numbers" },
   "ewaybill.not_needed": { area: "Sales", label: "Mark a bill's e-way bill as Not needed (with a reason)" },
+  "employees.manage": { area: "Employees", label: "Add and change employees (names, jobs, firms; pay needs Payroll)" },
+  "payroll.view": { area: "Employees", label: "See salaries, advances and incentives of everyone" },
+  "payroll.manage": { area: "Employees", label: "Pay salaries and give advances (saved as approved)" },
   "interfirm.bill": { area: "Interfirm", label: "Create, finalise and dispatch interfirm sales" },
   "warranty.view": { area: "Warranty", label: "Look up warranties" },
   "expenses.create": { area: "Expenses", label: "Add expenses" },
@@ -156,7 +159,7 @@ export const DEALER_ROLES: DefaultRole[] = [
     name: "Accounts",
     description: "Supplier purchases, costs, suppliers, expense approval and the group view.",
     scopeOwnDepartments: false,
-    permissions: ["firms.group_view", "suppliers.view", "purchases.manage", "stock.receive", "inventory.view", "inventory.receive", "inventory.adjust", "inventory.suppliers", "inventory.items", "insights.inventory", "customers.view", "warranty.view", "expenses.create", "expenses.approve", "dashboard.view", "money.sale_prices", "money.stock_costs", "ca.export", "payments.receive", "bank_accounts.manage", "terms.manage", "terms.edit_on_document", "ewaybill.manage", "ewaybill.not_needed"],
+    permissions: ["firms.group_view", "suppliers.view", "purchases.manage", "stock.receive", "inventory.view", "inventory.receive", "inventory.adjust", "inventory.suppliers", "inventory.items", "insights.inventory", "customers.view", "warranty.view", "expenses.create", "expenses.approve", "dashboard.view", "money.sale_prices", "money.stock_costs", "ca.export", "payments.receive", "bank_accounts.manage", "terms.manage", "terms.edit_on_document", "ewaybill.manage", "ewaybill.not_needed", "employees.manage"],
   },
   {
     name: "Salesperson",
