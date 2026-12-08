@@ -11,6 +11,7 @@ import { appUsers, bankAccounts, employees, expenses, firms } from "@/db/schema"
 import { can } from "@/lib/auth/can";
 import { need } from "@/lib/auth/guard";
 import { firmAllowed, getFirmContext } from "@/lib/firm-context";
+import { unpaidIncentivesOf } from "@/lib/incentives-data";
 import { bankLabel, modeLabel } from "@/lib/payment-modes";
 import { inFirms } from "@/lib/inventory/firm-view";
 import { ADVANCE, JOBS, monthLabel, monthsBefore, SALARY, type Job } from "@/lib/payroll";
@@ -136,6 +137,8 @@ export async function payrollFormData() {
   const firmIds = [...new Set(mine.map((r) => r.e.firmId))];
   const accs = firmIds.length ? await db.select().from(bankAccounts).where(and(inArray(bankAccounts.firmId, firmIds), eq(bankAccounts.isActive, true))).orderBy(asc(bankAccounts.nickname)) : [];
   return {
+    /** Unpaid incentives, to add to a salary. */
+    incentives: await unpaidIncentivesOf(mine.map((r) => r.e.id)),
     employees: mine.map(({ e, firm }) => ({ id: e.id, name: e.name, firm, firmId: e.firmId, job: JOBS[e.job as Job] ?? e.job, salaryPaise: e.salaryPaise, advancePaise: bal.get(e.id) ?? 0 })),
     banks: Object.fromEntries(firmIds.map((f) => [f, accs.filter((a) => a.firmId === f).sort((a, b) => Number(b.printOnInvoice) - Number(a.printOnInvoice)).map((a) => ({ id: a.id, label: bankLabel(a) }))])),
   };

@@ -7,7 +7,7 @@ import type { DB, Tx } from "./client";
 import { UserFacingError } from "./quote-writer";
 import { firms, invItems, serialUnits, unitEvents, type SerialUnit } from "./schema";
 
-export type UnitEventKind = "PURCHASED" | "INTERFIRM_SOLD" | "DISPATCHED" | "RECEIVED" | "SOLD" | "DELIVERED" | "WARRANTY" | "COUNTED";
+export type UnitEventKind = "PURCHASED" | "INTERFIRM_SOLD" | "DISPATCHED" | "RECEIVED" | "SOLD" | "DELIVERED" | "WARRANTY" | "COUNTED" | "SERVICE";
 
 export interface UnitEventInput {
   kind: UnitEventKind;

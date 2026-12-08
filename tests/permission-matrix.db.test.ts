@@ -82,6 +82,8 @@ const NEEDS: Record<string, Need[]> = {
   saveEwbDetailsAction: p("ewaybill.manage"), downloadEwbFileAction: p("ewaybill.manage"), enterEwbNumberAction: p("ewaybill.manage"), cancelEwbAction: p("ewaybill.manage"),
   markEwbNotNeededAction: p("ewaybill.not_needed"), saveEwbLimitsAction: p("settings.edit"),
   saveEmployeeAction: p("employees.manage"), giveAdvanceAction: p("payroll.manage"), paySalaryAction: p("payroll.manage"),
+  saveIncentiveRuleAction: p("incentives.manage"), saveServiceVisitAmountAction: p("incentives.manage"), addIncentiveAction: p("incentives.manage"), payIncentivesNowAction: p("incentives.manage"),
+  visitSerialAction: p("service.manage"), createVisitAction: p("service.manage"), markVisitDoneAction: p("service.manage", "service.do"),
   searchCustomersAction: p("sales.create", "customers.view", "warranty.view"), customerByMobileAction: p("sales.create", "customers.edit"), saveRetailCustomerAction: p("customers.edit", "sales.create"),
   finaliseInterfirmAction: p("interfirm.bill"), dispatchInterfirmAction: p("interfirm.bill"), retryInterfirmLinkAction: p("interfirm.bill"), receiveShipmentAction: p("stock.receive"),
   // Customers and quotations
@@ -98,6 +100,7 @@ const NEEDS: Record<string, Need[]> = {
     { any: ["orders.billing"], args: [{ kind: "INVOICE" }] },
     { any: ["inventory.receive", "purchases.manage"], args: [{ kind: "BILL" }] },
     { any: ["expenses.create"], args: [{ kind: "PHOTO" }] },
+    { any: ["service.do", "service.manage"], args: [{ kind: "VISIT" }] },
     { any: ["planning.book", "planning.operate"], args: [{ kind: "JOB" }] },
   ],
   // Planning
@@ -177,6 +180,10 @@ const DEALER_NEW: Record<string, string[]> = {
   "employees.manage": ["Owner", "Accounts", "Admin"],
   "payroll.view": ["Owner", "Admin"],
   "payroll.manage": ["Owner", "Admin"],
+  "incentives.manage": ["Owner", "Admin"],
+  "incentives.view_own": ["Owner", "Accounts", "Salesperson", "Branch manager", "Interfirm billing", "Stock receipt", "Warranty desk", "Service man", "Admin"],
+  "service.manage": ["Owner", "Branch manager", "Warranty desk", "Admin"],
+  "service.do": ["Owner", "Service man", "Admin"],
 };
 /** The new actions and routes, and what they need (checked as every dealer role). */
 const DEALER_ACTIONS: Record<string, Need[]> = {
@@ -194,6 +201,13 @@ const DEALER_ACTIONS: Record<string, Need[]> = {
   saveEmployeeAction: p("employees.manage"),
   giveAdvanceAction: p("payroll.manage"),
   paySalaryAction: p("payroll.manage"),
+  saveIncentiveRuleAction: p("incentives.manage"),
+  saveServiceVisitAmountAction: p("incentives.manage"),
+  addIncentiveAction: p("incentives.manage"),
+  payIncentivesNowAction: p("incentives.manage"),
+  visitSerialAction: p("service.manage"),
+  createVisitAction: p("service.manage"),
+  markVisitDoneAction: p("service.manage", "service.do"),
 };
 const DEALER_ROUTES: Record<string, Need[]> = {
   "sales/payments/export:GET": p("payments.receive", "money.sale_prices"),

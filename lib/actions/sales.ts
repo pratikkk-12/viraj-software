@@ -30,6 +30,7 @@ const saleSchema = z.object({
   delivery: z.object({ deliveryNo: z.string().max(40).nullish(), deliveryDate: z.string().max(10).nullish(), deliveredBy: z.string().max(60).nullish() }).optional(),
   payments: paymentRowsSchema.max(10).nullish(),
   terms: termsChoiceSchema.nullish(),
+  soldByEmployeeId: z.string().uuid().nullish(),
   lines: z
     .array(
       z.object({

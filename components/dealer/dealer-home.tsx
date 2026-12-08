@@ -1,9 +1,12 @@
-import { ArrowLeftRight, Users, ArrowRight, LayoutDashboard, PackageCheck, ReceiptIndianRupee, ScanLine, ShieldCheck, ShoppingBag, Truck, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, Award, Users, Wrench, ArrowRight, LayoutDashboard, PackageCheck, ReceiptIndianRupee, ScanLine, ShieldCheck, ShoppingBag, Truck, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { can, type Grants } from "@/lib/auth/can";
 import { getDealerHome } from "@/lib/dealer-data";
 import { ewbToMakeCount } from "@/lib/ewaybill-data";
+import { incentivesHomeTile } from "@/lib/incentives-data";
 import { payrollHomeTile } from "@/lib/payroll-data";
+import { formatINRShort } from "@/lib/pricing";
+import { serviceHomeTile } from "@/lib/service-data";
 
 function Tile({ href, icon: Icon, title, text, primary }: { href: string; icon: LucideIcon; title: string; text: string; primary?: boolean }) {
   return (
@@ -22,14 +25,20 @@ function Tile({ href, icon: Icon, title, text, primary }: { href: string; icon: 
 
 /** Home for a dealer: what this person does, and a few numbers for the firm on screen. */
 export async function DealerHome({ grants }: { grants: Grants }) {
-  const [h, ewb, pay] = await Promise.all([getDealerHome(), ewbToMakeCount(), payrollHomeTile()]);
+  const [h, ewb, pay, svc, inc] = await Promise.all([getDealerHome(), ewbToMakeCount(), payrollHomeTile(), serviceHomeTile(), incentivesHomeTile()]);
   const c = (p: Parameters<typeof can>[1]) => can({ grants }, p);
   const tiles: React.ReactNode[] = [];
   if (c("sales.create")) tiles.push(<Tile key="sale" href="/sales/new" icon={ShoppingBag} title="New sale" text="Scan the unit, pick the customer, save and deliver" primary />);
-  tiles.push(<Tile key="scan" href="/scan" icon={ScanLine} title="Scan a label" text="See where a unit is and what you can do" primary={!c("sales.create")} />);
+  const units = (["inventory.view", "warranty.view", "sales.create", "stock.receive", "interfirm.bill"] as const).some((p) => c(p));
+  if (units) tiles.push(<Tile key="scan" href="/scan" icon={ScanLine} title="Scan a label" text="See where a unit is and what you can do" primary={!c("sales.create")} />);
   if (c("stock.receive")) tiles.push(<Tile key="rec" href="/interfirm/receive" icon={PackageCheck} title="Receive stock" text={h.incoming ? `${h.incoming} unit${h.incoming === 1 ? "" : "s"} on the way to ${h.firm}` : "Nothing on the way right now"} />);
   if (c("interfirm.bill")) tiles.push(<Tile key="if" href="/interfirm/new" icon={ArrowLeftRight} title="New interfirm sale" text="Sell to another firm: its purchase is made for you" />);
   if (ewb != null) tiles.push(<Tile key="ewb" href="/ewaybills" icon={Truck} title="E-way bills to make" text={ewb ? `${ewb} bill${ewb === 1 ? "" : "s"} need${ewb === 1 ? "s" : ""} an e-way bill number` : "Every bill has its e-way bill"} />);
+  if (svc)
+    tiles.push(
+      <Tile key="svc" href="/service" icon={Wrench} title={svc.own ? "My visits" : "Service visits"} text={svc.open ? `${svc.open} open${svc.late ? `, ${svc.late} late` : ""}` : "No open visits"} primary={svc.own} />,
+    );
+  if (inc) tiles.push(<Tile key="inc" href="/incentives" icon={Award} title={inc.own ? "My incentives" : "Incentives"} text={inc.count ? `${formatINRShort(inc.unpaidPaise)} earned, not paid yet` : "Nothing waiting to be paid"} />);
   if (pay) tiles.push(<Tile key="emp" href="/settings/employees" icon={Users} title="Employees" text={pay.employees ? `${pay.employees} employees · ${pay.month} salary paid to ${pay.paid}` : "Add your employees"} />);
   if (c("warranty.view")) tiles.push(<Tile key="w" href="/warranty" icon={ShieldCheck} title="Warranty lookup" text="By name, mobile, bill number or serial" />);
   if (c("expenses.create") || c("expenses.approve")) tiles.push(<Tile key="e" href="/expenses" icon={ReceiptIndianRupee} title={c("expenses.approve") ? "Expenses to approve" : "Add expense"} text={c("expenses.approve") ? `${h.expensesPending} waiting for approval` : "Fuel, travel, repairs, office"} />);

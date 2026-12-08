@@ -40,7 +40,7 @@ export const unitTypeEnum = pgEnum("unit_type", ["PER_CC", "PER_HOUR", "PER_SAMP
 export const customerStatusEnum = pgEnum("customer_status", ["DRAFT", "ACTIVE"]);
 export const quotationStatusEnum = pgEnum("quotation_status", ["DRAFT", "SENT", "ACCEPTED", "REJECTED"]);
 export const ticketStageEnum = pgEnum("ticket_stage", ["WAITING_PO", "BILLING", "PAYMENT", "PAID", "CANCELLED"]);
-export const fileKindEnum = pgEnum("file_kind", ["PO", "INVOICE", "BILL", "JOB", "PHOTO"]);
+export const fileKindEnum = pgEnum("file_kind", ["PO", "INVOICE", "BILL", "JOB", "PHOTO", "VISIT"]);
 export const unitStatusEnum = pgEnum("unit_status", ["AVAILABLE", "RESERVED", "IN_TRANSIT", "SOLD"]);
 export const saleKindEnum = pgEnum("sale_kind", ["RETAIL", "INTERFIRM"]);
 export const saleStatusEnum = pgEnum("sale_status", ["DRAFT", "FINAL"]);
@@ -379,6 +379,8 @@ export const settings = pgTable("settings", {
   /** Settings > E-way bill: needed above this goods value between states (paise), and each state's own limit within it. */
   ewbInterStatePaise: bigint("ewb_inter_state_paise", { mode: "number" }).notNull().default(50_000_00),
   ewbStateLimits: jsonb("ewb_state_limits").$type<Record<string, number>>().notNull().default({ "27": 1_00_000_00 }),
+  /** Settings > Incentives: what a service man earns for each completed service visit (paise). */
+  serviceVisitIncentivePaise: bigint("service_visit_incentive_paise", { mode: "number" }).notNull().default(250_00),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .default(sql`now()`)
@@ -1451,6 +1453,8 @@ export const sales = pgTable(
     /** Terms printed on this bill: copied when saved or finalised, never changed afterwards. */
     termsName: text("terms_name"),
     termsLines: jsonb("terms_lines").$type<string[]>(),
+    /** Customer sales: the employee who sold it (earns the incentives). */
+    soldByEmployeeId: uuid("sold_by_employee_id").references((): AnyPgColumn => employees.id),
     createdBy: uuid("created_by").references(() => appUsers.id),
     createdByName: text("created_by_name"),
     finalisedAt: timestamp("finalised_at", { withTimezone: true }),
@@ -1814,6 +1818,105 @@ export const expensePaymentLines = pgTable(
   },
   (t) => [index("expense_payment_lines_expense_idx").on(t.expenseId)],
 );
+
+/** Settings > Incentives: one rule per product. FIXED = amount per unit sold; PCT = % of the line's taxable value. */
+export const incentiveRules = pgTable(
+  "incentive_rules",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => invItems.id),
+    kind: text("kind").notNull(),
+    amountPaise: paise("amount_paise").notNull().default(0),
+    /** PCT rules: e.g. "1.50" (%). */
+    pct: numeric("pct", { precision: 6, scale: 2 }),
+    isActive: boolean("is_active").notNull().default(true),
+    /** The rule applies to sales on or after this day. */
+    fromDate: date("from_date").notNull(),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("incentive_rules_item_idx").on(t.itemId)],
+);
+export type IncentiveRule = typeof incentiveRules.$inferSelect;
+
+/**
+ * An incentive an employee earned: for a sale line (SALE), a completed service visit (SERVICE) or
+ * added by the owner (MANUAL). The amount is copied when earned, so rule changes never alter it.
+ * EARNED → PAID (with a salary, or "Pay now"); a paid incentive is never changed.
+ */
+export const incentives = pgTable(
+  "incentives",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    firmId: uuid("firm_id")
+      .notNull()
+      .references(() => firms.id),
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id),
+    kind: text("kind").notNull(),
+    amountPaise: paise("amount_paise").notNull(),
+    earnedOn: date("earned_on").notNull(),
+    /** "Rotavator 5 ft RT-101: ₹500 per unit" or the owner's reason. */
+    reason: text("reason").notNull(),
+    saleId: uuid("sale_id").references(() => sales.id),
+    saleLineId: integer("sale_line_id").references(() => saleLines.id),
+    serviceVisitId: uuid("service_visit_id").references((): AnyPgColumn => serviceVisits.id),
+    status: text("status").notNull().default("EARNED"),
+    paidOn: date("paid_on"),
+    /** The salary it was paid with, or the "Incentive" payment (Pay now). */
+    paidExpenseId: uuid("paid_expense_id").references(() => expenses.id),
+    createdByName: text("created_by_name"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("incentives_employee_idx").on(t.employeeId, t.status),
+    // One incentive per completed visit, and one per sale line.
+    uniqueIndex("incentives_visit_idx").on(t.serviceVisitId),
+    uniqueIndex("incentives_sale_line_idx").on(t.saleLineId),
+  ],
+);
+export type Incentive = typeof incentives.$inferSelect;
+
+/** Service visits (module "Service"): numbered B3/SV/2026-27/0001 in the firm's series. */
+export const serviceVisits = pgTable(
+  "service_visits",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    firmId: uuid("firm_id")
+      .notNull()
+      .references(() => firms.id),
+    visitNo: text("visit_no").notNull(),
+    unitId: uuid("unit_id").references(() => serialUnits.id),
+    serialNo: text("serial_no"),
+    itemId: uuid("item_id").references(() => invItems.id),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id),
+    saleId: uuid("sale_id").references(() => sales.id),
+    /** lib/service: WARRANTY_REPAIR, FREE_SERVICE, PAID_SERVICE, INSTALLATION. */
+    visitType: text("visit_type").notNull(),
+    complaint: text("complaint").notNull(),
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id),
+    plannedDate: date("planned_date").notNull(),
+    /** OPEN or DONE. */
+    status: text("status").notNull().default("OPEN"),
+    workDone: text("work_done"),
+    notes: text("notes"),
+    photoFileId: uuid("photo_file_id").references(() => files.id),
+    doneOn: date("done_on"),
+    doneAt: timestamp("done_at", { withTimezone: true }),
+    doneByName: text("done_by_name"),
+    createdBy: uuid("created_by").references(() => appUsers.id),
+    createdByName: text("created_by_name"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("service_visits_no_idx").on(t.firmId, t.visitNo), index("service_visits_employee_idx").on(t.employeeId, t.status), index("service_visits_unit_idx").on(t.unitId)],
+);
+export type ServiceVisit = typeof serviceVisits.$inferSelect;
 
 export type SerialUnit = typeof serialUnits.$inferSelect;
 export type Sale = typeof sales.$inferSelect;

@@ -13,7 +13,7 @@ import { formatDate } from "../lib/format";
 import { formatINR, paiseToRupeeString, toPaise } from "../lib/pricing";
 import type { DB, Tx } from "./client";
 import { UserFacingError } from "./quote-writer";
-import { files, purchaseOrders, tickets } from "./schema";
+import { fileKindEnum, files, purchaseOrders, tickets } from "./schema";
 import { addEvents } from "./ticket-writer";
 
 type Conn = DB | Tx;
@@ -135,7 +135,7 @@ export async function addPurchaseOrder(db: DB, input: AddPoInput, today: string)
   });
 }
 
-export async function registerFile(conn: Conn, f: { kind: "PO" | "INVOICE" | "BILL" | "JOB" | "PHOTO"; blobPath: string; fileName: string; size: number; mime: string }) {
+export async function registerFile(conn: Conn, f: { kind: (typeof fileKindEnum.enumValues)[number]; blobPath: string; fileName: string; size: number; mime: string }) {
   const [row] = await conn.insert(files).values(f).returning({ id: files.id });
   return row.id;
 }

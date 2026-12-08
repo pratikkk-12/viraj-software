@@ -19,6 +19,8 @@ import { todayInIndia } from "../lib/tickets";
 import type { DB, Tx } from "./client";
 import { nextFirmNumber, resolveFirm } from "./firm-writer";
 import { checkPaymentLines } from "./receipt-writer";
+import { lockUnpaidIncentives, markIncentivesPaid } from "./incentive-writer";
+import { insertPayment, lockEmployee } from "./payroll-shared";
 import { once } from "./request-key";
 import { UserFacingError } from "./quote-writer";
 import { appUsers, employees, expensePaymentLines, expenses } from "./schema";
@@ -84,17 +86,6 @@ export async function advanceBalance(conn: Conn, employeeId: string): Promise<nu
   return Number(r.given) - Number(r.back);
 }
 
-async function lockEmployee(tx: Tx, id: string) {
-  if (!/^[0-9a-f-]{36}$/i.test(id ?? "")) throw new UserFacingError("Please choose the employee.");
-  const [e] = await tx.select().from(employees).where(eq(employees.id, id)).for("update");
-  if (!e) throw new UserFacingError("This employee could not be found.");
-  return e;
-}
-
-async function insertPayment(tx: Tx, expenseId: string, lines: PaymentLine[]) {
-  if (lines.length) await tx.insert(expensePaymentLines).values(lines.map((l, n) => ({ expenseId, lineNo: n + 1, mode: l.mode, amountPaise: l.amountPaise, bankAccountId: l.bankAccountId ?? null, reference: l.reference ?? null })));
-}
-
 export interface AdvanceInput {
   employeeId: string;
   amountPaise: number;
@@ -145,14 +136,6 @@ export interface SalaryInput {
   payments: PaymentLine[];
 }
 
-/** Hook for the incentives (Phase 5): locks and marks them paid, returns their total. */
-export type PayIncentives = (tx: Tx, employeeId: string, ids: string[], expenseId: string, at: Date) => Promise<number>;
-export type SumIncentives = (tx: Tx, employeeId: string, ids: string[]) => Promise<number>;
-let incentiveHooks: { sum: SumIncentives; pay: PayIncentives } | null = null;
-export function setIncentiveHooks(h: { sum: SumIncentives; pay: PayIncentives }) {
-  incentiveHooks = h;
-}
-
 /** A salary: one per employee per month, net paid with the payment rows. */
 export async function paySalary(db: DB, v: SalaryInput, opts: { by?: PayrollBy; requestKey?: string | null; today?: string; at?: Date } = {}) {
   const today = opts.today ?? todayInIndia();
@@ -171,8 +154,7 @@ export async function paySalary(db: DB, v: SalaryInput, opts: { by?: PayrollBy; 
       if (dup) throw new UserFacingError(`${monthLabel(v.month)} salary for ${e.name.split(" ")[0]} is already saved.`);
       const balance = await advanceBalance(tx, e.id);
       if (back > balance) throw new UserFacingError(balance > 0 ? `Only ${formatINRShort(balance)} of advance is still to take back from ${e.name}.` : `${e.name} has no advance to take back.`);
-      if (ids.length && !incentiveHooks) throw new UserFacingError("Incentives can't be added yet.");
-      const incentives = ids.length ? await incentiveHooks!.sum(tx, e.id, ids) : 0;
+      const incentives = ids.length ? await lockUnpaidIncentives(tx, e.id, ids) : 0;
       const gross = v.salaryPaise + incentives;
       if (back > gross) throw new UserFacingError(`You can take back at most ${formatINRShort(gross)} (the salary and incentives).`);
       const net = salaryNet({ salaryPaise: v.salaryPaise, advanceBackPaise: back, incentivesPaise: incentives });
@@ -206,7 +188,7 @@ export async function paySalary(db: DB, v: SalaryInput, opts: { by?: PayrollBy; 
         })
         .returning();
       await insertPayment(tx, row.id, lines);
-      if (ids.length) await incentiveHooks!.pay(tx, e.id, ids, row.id, at);
+      if (ids.length) await markIncentivesPaid(tx, ids, row.id, v.date);
       await reportActivity(tx, { area: "Expenses", action: "salary", summary: `Salary ${num.no}: ${monthLabel(v.month)} for ${e.name}, net ${formatINRShort(net)}`, entityType: "expense", entityId: row.id });
       return { id: row.id, expenseNo: num.no, netPaidPaise: net, grossPaise: gross };
     }),

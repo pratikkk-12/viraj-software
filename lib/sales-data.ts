@@ -7,7 +7,7 @@ import "server-only";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { db } from "@/db";
-import { customers, ewayBills, firms, invItems, invStock, invUnits, saleLines, sales, serialUnits, settings, warranties } from "@/db/schema";
+import { customers, employees, ewayBills, firms, invItems, invStock, invUnits, saleLines, sales, serialUnits, settings, warranties } from "@/db/schema";
 import { bankAccountOptions, invoiceBankAccount, receiptsForSale } from "@/lib/receipts-data";
 import { termsForForm } from "@/lib/terms-data";
 import { ewbPanel, ewbSaleArgs } from "@/lib/ewaybill-data";
@@ -72,6 +72,7 @@ export async function getSale(id: string) {
     intraState: s.intraState,
     totals: { taxable: s.taxablePaise, discount: s.discountPaise, cgst: s.cgstPaise, sgst: s.sgstPaise, igst: s.igstPaise, roundOff: s.roundOffPaise, total: s.totalPaise },
     delivery: { no: s.deliveryNo, date: s.deliveryDate, by: s.deliveredBy },
+    soldBy: s.soldByEmployeeId ? ((await db.select({ name: employees.name }).from(employees).where(eq(employees.id, s.soldByEmployeeId)))[0]?.name ?? null) : null,
     lines: lines.map((l) => ({
       id: l.id,
       description: l.description,
@@ -117,7 +118,11 @@ export async function getSaleFormData() {
     .where(eq(invItems.isActive, true))
     .orderBy(asc(invItems.name));
   const units = firm ? await db.select({ serialNo: serialUnits.serialNo, itemId: serialUnits.itemId }).from(serialUnits).where(and(eq(serialUnits.firmId, firm.id), eq(serialUnits.status, "AVAILABLE"))).orderBy(asc(serialUnits.serialNo)) : [];
+  // "Sold by": the firm's working employees (names only), the signed-in person's own record first choice.
+  const sellers = firm ? await db.select({ id: employees.id, name: employees.name, userId: employees.userId }).from(employees).where(and(eq(employees.firmId, firm.id), eq(employees.isActive, true))).orderBy(asc(employees.name)) : [];
   return {
+    sellers: sellers.map((s) => ({ id: s.id, name: s.name })),
+    soldByDefault: sellers.find((s) => s.userId === me.id)?.id ?? null,
     terms: await termsForForm(me, firm?.id, "TAX_INVOICE"),
     /** Payment rows on Save and deliver: only for people who may receive payments. */
     canReceive: can(me, "payments.receive"),

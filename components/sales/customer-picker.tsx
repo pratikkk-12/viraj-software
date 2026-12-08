@@ -11,7 +11,7 @@ import { customerByMobileAction, saveRetailCustomerAction, searchCustomersAction
 export type PickedCustomer = { id: string; name: string; village: string | null; mobile: string | null; gstin?: string | null };
 
 /** Pick the customer by name, mobile, village, bill number or serial; or quick-add one. */
-export function CustomerPicker({ value, onChange }: { value: PickedCustomer | null; onChange: (c: PickedCustomer | null) => void }) {
+export function CustomerPicker({ value, onChange, allowAdd = true }: { value: PickedCustomer | null; onChange: (c: PickedCustomer | null) => void; allowAdd?: boolean }) {
   const [q, setQ] = useState("");
   const [list, setList] = useState<Awaited<ReturnType<typeof searchCustomersAction>> | null>(null);
   const [pending, start] = useTransition();
@@ -62,10 +62,14 @@ export function CustomerPicker({ value, onChange }: { value: PickedCustomer | nu
       ) : q.trim().length >= 2 && list?.ok && !pending ? (
         <p className="text-sm text-muted-foreground">No customer found.</p>
       ) : null}
-      <Button type="button" variant="outline" className="self-start" onClick={() => setAdding(true)}>
-        <UserPlus aria-hidden /> New customer
-      </Button>
-      <QuickAdd open={adding} onOpenChange={setAdding} onSaved={(c) => onChange(c)} />
+      {allowAdd ? (
+        <>
+          <Button type="button" variant="outline" className="self-start" onClick={() => setAdding(true)}>
+            <UserPlus aria-hidden /> New customer
+          </Button>
+          <QuickAdd open={adding} onOpenChange={setAdding} onSaved={(c) => onChange(c)} />
+        </>
+      ) : null}
     </div>
   );
 }

@@ -6,7 +6,7 @@
  * A fixed random seed makes every reset tell the same story. Dates are relative to today, except
  * their own worked example (RT-101 and RT-102), which keeps 10 Jan 2026.
  */
-import { and, eq } from "drizzle-orm";
+import { and, eq, lt } from "drizzle-orm";
 import type { DB, Tx } from "../db/client";
 import { createItem, createSupplier } from "../db/inv-master-writer";
 import { createSupplierPurchase } from "../db/purchase-writer";
@@ -21,6 +21,8 @@ import { receiveSalePayment } from "../db/receipt-writer";
 import type { PaymentLine } from "../lib/payment-modes";
 import { addExpense, decideExpense } from "../db/expense-writer";
 import { giveAdvance, paySalary, saveEmployee } from "../db/payroll-writer";
+import { addIncentive, payIncentivesNow, saveIncentiveRule } from "../db/incentive-writer";
+import { createVisit, markVisitDone } from "../db/service-writer";
 import { monthsBefore, type Job } from "../lib/payroll";
 import { saveCountLine, startCount } from "../db/count-writer";
 import { completeCount } from "../db/stock-writer";
@@ -102,6 +104,9 @@ export interface VirajContext {
   suppliers: { machines: s.InvSupplier; spares: s.InvSupplier };
   today: string;
   log: (m: string) => void;
+  /** Set by virajEmployees: employees by name, and each firm's salesperson for "Sold by". */
+  employees?: Record<string, s.Employee>;
+  soldBy?: Record<string, string>;
 }
 
 /** Firms, lists, suppliers and products. */
@@ -368,41 +373,121 @@ export const VIRAJ_EMPLOYEES: { firm: string; name: string; job: Job; salary: nu
   { firm: "B4", name: "Mallikarjun Hiremath", job: "SERVICE_MAN", salary: 15000, mobile: "9822100015" },
 ];
 
-/**
- * Employees, six months of salaries (paid on the 5th of the next month) and a few advances:
- * Mahesh's ₹10,000 is taken back ₹2,500 a month, Sachin's ₹5,000 has ₹2,000 taken back, Sunil's
- * ₹3,000 is still to take back.
- */
-export async function virajPayroll(db: DB | Tx, x: VirajContext) {
-  const by = { name: "Anil Pawar" };
+/** Incentive rules (samples, the owner sets the real ones): ₹500 per rotavator, ₹300 per cultivator, from 7 months ago. */
+export async function virajIncentiveRules(db: DB | Tx, x: VirajContext) {
+  const from = `${monthsBefore(x.today, 7)}-01`;
+  for (const k of ["RT5", "RT6", "RT7"] as const) await saveIncentiveRule(db as DB, { itemId: x.products[k].id, kind: "FIXED", amountPaise: 500_00, isActive: true, fromDate: from });
+  await saveIncentiveRule(db as DB, { itemId: x.products.CV9.id, kind: "FIXED", amountPaise: 300_00, isActive: true, fromDate: from });
+}
+
+/** Who sells in each firm ("Sold by" on the demo's customer sales). */
+const SELLERS: Record<string, string> = { MB: "Rahul More", B2: "Priya Shinde", B3: "Sunil Pawar", B4: "Basavaraj Patil" };
+const SERVICE_MEN: Record<string, string> = { MB: "Mahesh Kamble", B2: "Amol Chavan", B3: "Vijay Kale", B4: "Mallikarjun Hiremath" };
+
+/** Their people, before any sale (so sales carry "Sold by"). */
+export async function virajEmployees(db: DB | Tx, x: VirajContext) {
   const emp: Record<string, s.Employee> = {};
   for (const [i, e] of VIRAJ_EMPLOYEES.entries()) {
     emp[e.name] = await saveEmployee(db as DB, null, { firmId: x.firms[e.firm].id, name: e.name, job: e.job, mobile: e.mobile, salaryPaise: e.salary * 100, joinedOn: addDays(x.today, -400 - i * 37) }, { canPay: true });
   }
+  x.employees = emp;
+  x.soldBy = Object.fromEntries(Object.entries(SELLERS).map(([c, n]) => [c, emp[n].id]));
+  return emp;
+}
+
+/**
+ * About 40 service visits over 6 months on units the firms sold, most done by their service man
+ * (each done visit earns him the visit incentive); the last few are still open.
+ */
+export async function virajServiceVisits(db: DB | Tx, x: VirajContext) {
+  const rnd = seeded(20260611);
+  const sold = await db
+    .select({ serialNo: s.serialUnits.serialNo, firmId: s.sales.firmId, delivered: s.sales.deliveryDate })
+    .from(s.serialUnits)
+    .innerJoin(s.sales, eq(s.sales.id, s.serialUnits.saleId))
+    .where(eq(s.serialUnits.status, "SOLD"))
+    .orderBy(s.sales.deliveryDate, s.serialUnits.serialNo);
+  const code = Object.fromEntries(Object.entries(x.firms).map(([c, f]) => [f.id, c]));
+  const types = ["WARRANTY_REPAIR", "WARRANTY_REPAIR", "FREE_SERVICE", "PAID_SERVICE", "INSTALLATION"] as const;
+  const complaints: Record<(typeof types)[number], string[]> = {
+    WARRANTY_REPAIR: ["Gearbox noise", "Oil leak from side cover", "Blade shaft bearing hot", "Chain case knocking"],
+    FREE_SERVICE: ["First free service (50 hours)", "Second free service"],
+    PAID_SERVICE: ["Blades worn, change set", "Bearing change after warranty"],
+    INSTALLATION: ["Fit to the tractor and show how to use", "Demo on the farm"],
+  };
+  const work: Record<(typeof types)[number], string> = { WARRANTY_REPAIR: "Changed oil seal and checked the gearbox", FREE_SERVICE: "Oil changed, bolts tightened, greased", PAID_SERVICE: "Fitted new blades and tested", INSTALLATION: "Fitted to the tractor, showed the farmer" };
+  let made = 0;
+  let done = 0;
+  for (let k = 0; k < 40; k++) {
+    // The last 5 are planned for today and the next few days (still open).
+    const open = k >= 35;
+    const day = open ? addDays(x.today, k - 37) : addDays(x.today, -175 + Math.floor((k * 170) / 35));
+    const madeOn = day > x.today ? x.today : day;
+    const ok = sold.filter((u) => u.delivered && u.delivered < madeOn);
+    if (!ok.length) continue;
+    const u = ok[Math.floor(rnd() * ok.length)];
+    const c = code[u.firmId];
+    const type = types[Math.floor(rnd() * types.length)];
+    const list = complaints[type];
+    const by = { name: c === "B3" ? "Ganesh Jadhav" : c === "MB" ? "Anil Pawar" : "Pooja Bhosale" };
+    const v = await createVisit(db as DB, { firmId: u.firmId, serialNo: u.serialNo, visitType: type, complaint: list[Math.floor(rnd() * list.length)], employeeId: x.employees![SERVICE_MEN[c]].id, plannedDate: day }, { by, today: madeOn, at: ist(madeOn, 10) });
+    made++;
+    const doneDay = addDays(day, 1 + Math.floor(rnd() * 2));
+    if (!open && doneDay < x.today) {
+      await markVisitDone(db as DB, v.id, { workDone: work[type], notes: rnd() < 0.3 ? "Farmer happy, sample note" : null }, { by: { name: SERVICE_MEN[c] }, today: doneDay, at: ist(doneDay, 16) });
+      done++;
+    }
+  }
+  x.log(`  ${made} service visits (${done} done, ${made - done} open).`);
+}
+
+/**
+ * Six months of salaries (paid on the 5th of the next month), each with the incentives earned by
+ * the end of that month, and a few advances: Mahesh's ₹10,000 is taken back ₹2,500 a month,
+ * Sachin's ₹5,000 has ₹2,000 taken back, Sunil's ₹3,000 is still to take back. This month's
+ * incentives stay "Earned"; one hand-added incentive is paid with Pay now.
+ */
+export async function virajPayroll(db: DB | Tx, x: VirajContext) {
+  const by = { name: "Anil Pawar" };
+  const emp = x.employees!;
   const opts = (day: string) => ({ by, today: x.today, at: ist(day, 12) });
   const cash = (amountPaise: number): PaymentLine[] => [{ mode: "CASH", amountPaise }];
   const advance = (name: string, rupees: number, day: string, reason: string) => giveAdvance(db as DB, { employeeId: emp[name].id, amountPaise: rupees * 100, date: day, reason, payments: cash(rupees * 100) }, opts(day));
   const takeBack: Record<string, Record<string, number>> = { "Mahesh Kamble": {}, "Sachin Waghmare": {} };
   let salaries = 0;
+  let withIncentives = 0;
   for (let k = 6; k >= 1; k--) {
     const month = monthsBefore(x.today, k);
     const nextFirst = `${monthsBefore(x.today, k - 1)}-01`;
     const paid = addDays(nextFirst, 4) > x.today ? x.today : addDays(nextFirst, 4);
     if (k === 4) await advance("Mahesh Kamble", 10000, addDays(nextFirst, -12), "Sample: hospital bill for his mother");
     if (k === 2) await advance("Sachin Waghmare", 5000, addDays(nextFirst, -20), "Sample: house rent deposit");
+    if (k === 2) await addIncentive(db as DB, { employeeId: emp["Rahul More"].id, amountPaise: 2_000_00, date: addDays(nextFirst, -8), reason: "Sample: closed the 10-rotavator deal with Patil Farms" }, { by, today: x.today });
     if (k <= 3) takeBack["Mahesh Kamble"][month] = 2500;
     if (k === 1) takeBack["Sachin Waghmare"][month] = 2000;
     for (const e of VIRAJ_EMPLOYEES) {
+      const earned = await db
+        .select({ id: s.incentives.id, amount: s.incentives.amountPaise })
+        .from(s.incentives)
+        .where(and(eq(s.incentives.employeeId, emp[e.name].id), eq(s.incentives.status, "EARNED"), lt(s.incentives.earnedOn, nextFirst)));
+      // Rahul's hand-added incentive is paid with Pay now (below), not with his salary.
+      const take = e.name === "Rahul More" && k <= 2 ? earned.filter((i) => i.amount !== 2_000_00) : earned;
+      const inc = take.reduce((a, i) => a + i.amount, 0);
+      if (inc) withIncentives++;
       const back = (takeBack[e.name]?.[month] ?? 0) * 100;
-      const net = e.salary * 100 - back;
+      const net = e.salary * 100 - back + inc;
       const bank = x.banks[e.firm][0];
       const payments: PaymentLine[] = e.job === "HELPER" || e.job === "DRIVER" ? cash(net) : [{ mode: "NEFT", amountPaise: net, bankAccountId: bank, reference: `SAL${month.replace("-", "")}${String(salaries).padStart(4, "0")}` }];
-      await paySalary(db as DB, { employeeId: emp[e.name].id, month, date: paid, salaryPaise: e.salary * 100, advanceBackPaise: back, payments }, opts(paid));
+      await paySalary(db as DB, { employeeId: emp[e.name].id, month, date: paid, salaryPaise: e.salary * 100, advanceBackPaise: back, incentiveIds: take.map((i) => i.id), payments }, opts(paid));
       salaries++;
+    }
+    if (k === 2) {
+      const [manual] = await db.select({ id: s.incentives.id }).from(s.incentives).where(and(eq(s.incentives.employeeId, emp["Rahul More"].id), eq(s.incentives.kind, "MANUAL")));
+      await payIncentivesNow(db as DB, { employeeId: emp["Rahul More"].id, incentiveIds: [manual.id], date: paid, payments: [{ mode: "UPI", amountPaise: 2_000_00, bankAccountId: x.banks.MB[0], reference: "UPI 4410 2290 7781" }] }, opts(paid));
     }
   }
   await advance("Sunil Pawar", 3000, x.today, "Sample: school fees for his daughter");
-  x.log(`  ${VIRAJ_EMPLOYEES.length} employees, ${salaries} salaries over 6 months, 3 advances (some taken back).`);
+  x.log(`  ${VIRAJ_EMPLOYEES.length} employees, ${salaries} salaries over 6 months (${withIncentives} with incentives), 3 advances (some taken back), 1 incentive paid with Pay now.`);
   return emp;
 }
 
@@ -444,6 +529,7 @@ export async function workedExampleSale(db: DB | Tx, x: VirajContext, customerA:
       delivery: { deliveryNo: "DEL-042", deliveryDate: "2026-01-10", deliveredBy: "Priya Shinde" },
       payments: [{ mode: "UPI", amountPaise: 87_360_00, bankAccountId: x.banks.B2[0], reference: "UPI 6011 2245 8890" }],
       by: { name: "Priya Shinde" },
+      soldByEmployeeId: x.soldBy?.B2 ?? null,
     },
     { today: "2026-01-10", at: ist("2026-01-10", 12, 20) },
   );
@@ -523,7 +609,7 @@ export async function loadVirajVolume(db: DB | Tx, x: VirajContext, farmers: s.C
         if (rnd() < 0.35 && (await qtyIn(firm.id, x.products[k].id)) >= 4) lines.push({ itemId: x.products[k].id, qty: String(1 + Math.floor(rnd() * 3)), ratePaise: Number(VIRAJ_PRODUCTS.find((v) => v.key === k)!.sell) * 100 });
       }
       if (!lines.length) continue;
-      const r = await saveAndDeliverSale(db, { firmId: firm.id, customerId: farmer.id, invoiceDate: day, lines, delivery: { deliveryDate: day, deliveredBy: people[c] }, by: { name: people[c] } }, { today: day, at: at(12) });
+      const r = await saveAndDeliverSale(db, { firmId: firm.id, customerId: farmer.id, invoiceDate: day, lines, delivery: { deliveryDate: day, deliveredBy: people[c] }, by: { name: people[c] }, soldByEmployeeId: x.soldBy?.[c] ?? null }, { today: day, at: at(12) });
       counts.retail++;
       const pay = rnd();
       if (pay < 0.85) {
@@ -559,6 +645,9 @@ export async function loadVirajDemo(db: DB | Tx, opts: { log?: (m: string) => vo
   const rnd = seeded();
   ewbSeq = 0;
   const x = await loadVirajMasters(db, log);
+  log("Incentive rules and employees...");
+  await virajIncentiveRules(db, x);
+  await virajEmployees(db, x);
   log("Their worked example: Main Branch buys RT-101 and RT-102 at ₹60,000 each...");
   await workedExamplePurchase(db, x);
   log("Their worked example: Main Branch sells both to Branch 2 at ₹65,000 (dispatched); Branch 2 has received RT-101, RT-102 is In transit...");
@@ -574,7 +663,9 @@ export async function loadVirajDemo(db: DB | Tx, opts: { log?: (m: string) => vo
   await loadVirajVolume(db, x, farmers.slice(1), rnd, serial, kaFarmers);
   log("E-way bills in every status...");
   await virajEwayBills(db, x);
-  log("Employees, salaries and advances...");
+  log("Service visits...");
+  await virajServiceVisits(db, x);
+  log("Salaries (with incentives) and advances...");
   await virajPayroll(db, x);
   // A stock count done at Branch 3 last month (the spares shelf).
   const c = await startCount(db, { firmId: x.firms.B3.id, categoryId: (await db.select().from(s.invCategories).where(eq(s.invCategories.name, "Spare parts")))[0].id }, { today: addDays(x.today, -30) });

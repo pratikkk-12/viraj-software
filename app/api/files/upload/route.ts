@@ -33,7 +33,18 @@ export async function POST(request: Request) {
         if (!isValidUploadPath(pathname, blobEnv())) throw new Error("Invalid upload path");
         // Each folder needs the permission for that kind of file.
         const folder = pathname.split("/")[1];
-        const ok = folder === "po" ? can(me, "orders.po") : folder === "invoice" ? can(me, "orders.billing") : folder === "bill" ? can(me, "inventory.receive") : canAny(me, ["planning.book", "planning.operate"]);
+        const ok =
+          folder === "po"
+            ? can(me, "orders.po")
+            : folder === "invoice"
+              ? can(me, "orders.billing")
+              : folder === "bill"
+                ? canAny(me, ["inventory.receive", "purchases.manage"])
+                : folder === "photo"
+                  ? can(me, "expenses.create")
+                  : folder === "visit"
+                    ? canAny(me, ["service.do", "service.manage"])
+                    : canAny(me, ["planning.book", "planning.operate"]);
         if (!ok) throw new Error("Not allowed to upload this kind of file");
         return {
           allowedContentTypes: [...ALLOWED_FILE_TYPES],

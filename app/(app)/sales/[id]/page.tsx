@@ -73,6 +73,7 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
           <p className="text-sm">
             {s.delivery.no ? `Delivery note ${s.delivery.no}` : ""}
             {s.delivery.by ? ` · by ${s.delivery.by}` : ""}
+            {s.soldBy ? ` · sold by ${s.soldBy}` : ""}
           </p>
         </div>
         <div className="rounded-2xl border bg-card p-4">

@@ -21,6 +21,7 @@ import { productsFor } from "./purchase-writer";
 import { openEwbOnSave } from "./ewaybill-writer";
 import { PIN_REGEX } from "../lib/ewaybill-rules";
 import { stateByCode } from "../lib/india";
+import { addSaleIncentives, checkSoldBy } from "./incentive-writer";
 import { once } from "./request-key";
 import { resolveTerms, termsColumns, type TermsChoice } from "./terms-writer";
 import { overpaidMessage, postReceipt } from "./receipt-writer";
@@ -49,6 +50,8 @@ export interface SaleInput {
   terms?: TermsChoice | null;
   /** Money received now: one or more payment rows (none = the full amount is due). */
   payments?: PaymentLine[] | null;
+  /** The employee who sold it (earns the incentives from the rules on the invoice date). */
+  soldByEmployeeId?: string | null;
   by?: { userId?: string | null; name?: string | null };
   requestKey?: string | null;
 }
@@ -69,6 +72,7 @@ export async function saveAndDeliverSale(db: DB | Tx, input: SaleInput, opts: { 
       const [cust] = await tx.select().from(customers).where(and(eq(customers.id, input.customerId), isNull(customers.deletedAt)));
       if (!cust) throw new UserFacingError("Please choose the customer.");
       if (!input.lines.length) throw new UserFacingError("Please add at least one product.");
+      const soldBy = await checkSoldBy(tx, firm.id, input.soldByEmployeeId);
       const invoiceDate = input.invoiceDate ?? today;
       if (invoiceDate > today) throw new UserFacingError("The invoice date can't be in the future.");
       const deliveryDate = input.delivery?.deliveryDate || invoiceDate;
@@ -144,6 +148,7 @@ export async function saveAndDeliverSale(db: DB | Tx, input: SaleInput, opts: { 
           deliveryDate,
           deliveredBy: input.delivery?.deliveredBy?.trim() || input.by?.name || null,
           stockDocId: out.id,
+          soldByEmployeeId: soldBy?.id ?? null,
           createdBy: input.by?.userId ?? null,
           createdByName: input.by?.name ?? null,
           finalisedAt: at,
@@ -154,6 +159,7 @@ export async function saveAndDeliverSale(db: DB | Tx, input: SaleInput, opts: { 
       const ewb = await openEwbOnSave(tx, sale, { from: firm.stateCode, to: buyerState || firm.stateCode });
 
       let warrantyCount = 0;
+      const savedLines: (typeof saleLines.$inferSelect)[] = [];
       for (const [n, t] of totals.lines.entries()) {
         const l = input.lines[n];
         const it = items.get(l.itemId)!;
@@ -162,6 +168,7 @@ export async function saveAndDeliverSale(db: DB | Tx, input: SaleInput, opts: { 
           .insert(saleLines)
           .values({ saleId: sale.id, lineNo: n + 1, itemId: it.id, description: it.name, model: it.model, hsn: it.hsnCode, qty: t.qty, unit: it.unit, ratePaise: t.ratePaise, discountPaise: t.discountPaise, taxablePaise: t.taxablePaise, gstPct: t.gstPct, cgstPaise: t.cgstPaise, sgstPaise: t.sgstPaise, igstPaise: t.igstPaise, totalPaise: t.totalPaise, serials: lineUnits.map((u) => u.serialNo) })
           .returning();
+        savedLines.push(line);
         // The warranty: the product's parts today, with dates from the delivery. Later template changes never touch it.
         const parts = warrantyFrom(it.warrantyTemplate, deliveryDate);
         if (lineUnits.length) {
@@ -181,10 +188,11 @@ export async function saveAndDeliverSale(db: DB | Tx, input: SaleInput, opts: { 
           warrantyCount += 1;
         }
       }
+      const earned = soldBy ? await addSaleIncentives(tx, { id: sale.id, firmId: firm.id, invoiceNo: num.no, invoiceDate }, soldBy, savedLines, input.by) : [];
       // The new bill is already ours alone (inserted in this transaction), so nothing else can pay it meanwhile.
       const receipt = input.payments?.length ? await postReceipt(tx, { firm, saleId: sale.id, duePaise: totals.totalPaise, label: num.no }, { lines: input.payments, receivedOn: invoiceDate }, { by: input.by, today, at }) : null;
       await reportActivity(tx, { area: "Sales", action: "sold", summary: `Sale ${num.no} to ${cust.companyName} (${firm.shortName}), delivered ${deliveryNo}`, entityType: "sale", entityId: sale.id });
-      return { id: sale.id, invoiceNo: num.no, deliveryNo, totalPaise: totals.totalPaise, warranties: warrantyCount, receiptId: receipt?.id ?? null, receiptNo: receipt?.receiptNo ?? null, ewayBillNeeded: ewb.needed };
+      return { id: sale.id, invoiceNo: num.no, deliveryNo, totalPaise: totals.totalPaise, warranties: warrantyCount, receiptId: receipt?.id ?? null, receiptNo: receipt?.receiptNo ?? null, ewayBillNeeded: ewb.needed, incentives: earned.length };
     }),
   );
 }

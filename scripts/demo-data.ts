@@ -32,7 +32,7 @@ import { loadVirajDemo } from "./demo-viraj";
 import { DEALER_ROLES } from "../lib/auth/permissions";
 
 /** Modules for the dealer demo (Planning, Quotations, Orders & Billing, Rate Card and CRM are off). */
-export const VIRAJ_MODULES = ["sales", "interfirm", "inventory", "scan", "warranty", "customers", "expenses", "dashboard"] as const;
+export const VIRAJ_MODULES = ["sales", "interfirm", "inventory", "scan", "warranty", "customers", "expenses", "service", "dashboard"] as const;
 
 export function scriptDb() {
   const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;

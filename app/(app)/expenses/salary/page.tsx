@@ -25,5 +25,5 @@ export default function Page() {
 async function Body() {
   const d = await payrollFormData();
   if (!d.employees.length) return <p className="rounded-2xl border bg-amber-50 p-4 text-amber-900">No active employees in the firm on screen. Add them in Settings &gt; Employees.</p>;
-  return <SalaryForm employees={d.employees} banks={d.banks} />;
+  return <SalaryForm employees={d.employees} banks={d.banks} incentives={d.incentives} />;
 }

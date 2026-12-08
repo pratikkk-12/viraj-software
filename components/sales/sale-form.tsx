@@ -41,6 +41,7 @@ export function SaleForm({ data, startSerial }: { data: Data; startSerial?: stri
   const [deliveryDate, setDeliveryDate] = useState(todayInIndia());
   const [deliveryNo, setDeliveryNo] = useState("");
   const [deliveredBy, setDeliveredBy] = useState(me.name ?? "");
+  const [soldBy, setSoldBy] = useState(data.soldByDefault ?? "");
   const [payRows, setPayRows] = useState<PaymentRow[]>(() => [newPaymentRow()]);
   const [terms, setTerms] = useState<TermsValue>(() => initialTerms(data.terms.sets));
   const [key, setKey] = useState(newRequestKey);
@@ -100,6 +101,7 @@ export function SaleForm({ data, startSerial }: { data: Data; startSerial?: stri
         customerId: customer.id,
         requestKey: key,
         delivery: { deliveryDate, deliveryNo: deliveryNo || null, deliveredBy: deliveredBy || null },
+        soldByEmployeeId: soldBy || null,
         payments: payments.length ? payments : null,
         terms: data.terms.sets.length ? terms : null,
         lines: lines.map((l) => {
@@ -195,6 +197,20 @@ export function SaleForm({ data, startSerial }: { data: Data; startSerial?: stri
           <Field label="Delivered by" optional>
             {(p) => <Input {...p} value={deliveredBy} onChange={(e) => setDeliveredBy(e.target.value)} maxLength={60} />}
           </Field>
+          {data.sellers.length ? (
+            <Field label="Sold by" optional helper="Earns the incentive">
+              {(p) => (
+                <select {...p} value={soldBy} onChange={(e) => setSoldBy(e.target.value)} className="h-11 rounded-xl border bg-card px-3 text-base">
+                  <option value="">Nobody</option>
+                  {data.sellers.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+          ) : null}
         </div>
       </FormSection>
 

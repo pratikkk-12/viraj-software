@@ -13,10 +13,12 @@ export const JOBS = {
 export type Job = keyof typeof JOBS;
 export const isJob = (v: unknown): v is Job => typeof v === "string" && v in JOBS;
 
-/** The two expense categories that are payroll (payroll.view only). */
+import { INCENTIVE_PAYMENT } from "./incentives";
+
+/** The expense categories that are payroll (payroll.view only): salaries, advances and incentives paid on their own. */
 export const SALARY = "Salary";
 export const ADVANCE = "Advance to employee";
-export const PAYROLL_CATEGORIES = [SALARY, ADVANCE] as const;
+export const PAYROLL_CATEGORIES = [SALARY, ADVANCE, INCENTIVE_PAYMENT] as const;
 export const isPayrollCategory = (c: string) => (PAYROLL_CATEGORIES as readonly string[]).includes(c);
 export const SALARIES_NOT_INCLUDED = "Salaries not included";
 

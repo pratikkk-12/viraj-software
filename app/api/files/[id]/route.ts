@@ -30,6 +30,8 @@ export async function GET(request: Request, ctx: RouteContext<"/api/files/[id]">
         ? (can(me, "inventory.view") || can(me, "suppliers.view")) && can(me, "money.stock_costs") && can(me, "suppliers.view")
         : f.kind === "PHOTO"
           ? can(me, "expenses.create") || can(me, "expenses.approve")
+          : f.kind === "VISIT"
+            ? can(me, "service.do") || can(me, "service.manage")
           : can(me, "orders.view") && can(me, "money.sale_prices");
   if (!allowed) return new Response("You don't have access to this document. Ask your admin if you need it.", { status: 403 });
   if (!blobConfigured()) return new Response("File storage isn't set up on this copy of the app.", { status: 503 });
