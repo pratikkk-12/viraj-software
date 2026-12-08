@@ -4,6 +4,7 @@
  * vendor details).
  */
 import "server-only";
+import { termsForForm } from "@/lib/terms-data";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { db } from "@/db";
@@ -99,6 +100,7 @@ export async function getInterfirmSale(id: string) {
       received: receipts.filter((r) => r.saleLineId === l.id).reduce((a, r) => a + Number(r.qty), 0),
       units: units.filter((u) => u.lineId === l.id).map((u) => ({ serialNo: u.serialNo, status: u.status, received: receipts.some((r) => r.unitId === u.unitId) })),
     })),
+    terms: s.termsLines?.length ? { name: s.termsName, lines: s.termsLines } : null,
     note: s.note,
     createdByName: s.createdByName,
   };
@@ -108,7 +110,7 @@ export type InterfirmDetail = NonNullable<Awaited<ReturnType<typeof getInterfirm
 /** The new interfirm sale form: the seller (firm on screen), the other firms, and products with what's Available. */
 export async function getInterfirmFormData() {
   await connection();
-  await need(["interfirm.bill"]);
+  const me = await need(["interfirm.bill"]);
   const ctx = await getFirmContext();
   const seller = ctx.current;
   const all = await db.select({ id: firms.id, shortName: firms.shortName, stateCode: firms.stateCode, isActive: firms.isActive }).from(firms).orderBy(asc(firms.sortOrder));
@@ -123,6 +125,7 @@ export async function getInterfirmFormData() {
     ? await db.select({ id: serialUnits.id, serialNo: serialUnits.serialNo, itemId: serialUnits.itemId }).from(serialUnits).where(and(eq(serialUnits.firmId, seller.id), eq(serialUnits.status, "AVAILABLE"))).orderBy(asc(serialUnits.serialNo))
     : [];
   return {
+    terms: await termsForForm(me, seller?.id, "INTERFIRM_INVOICE"),
     seller: seller ? { id: seller.id, shortName: seller.shortName, stateCode: seller.stateCode } : null,
     buyers: all.filter((f) => f.isActive && f.id !== seller?.id),
     items: items.map((i) => ({ id: i.id, name: i.name, model: i.model, unit: i.unit, hasSerials: i.hasSerials, gstPct: i.gstPct, available: i.qty ?? "0", units: units.filter((u) => u.itemId === i.id).map((u) => u.serialNo) })),

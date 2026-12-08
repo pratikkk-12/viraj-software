@@ -7,7 +7,9 @@ import { db } from "@/db";
 import { dispatchInterfirmSale, finaliseInterfirmSale, receiveShipment, retryInterfirmLink } from "@/db/interfirm-writer";
 import { UserFacingError } from "@/db/quote-writer";
 import { sales } from "@/db/schema";
-import { allow } from "@/lib/auth/guard";
+import { can } from "@/lib/auth/can";
+import { allow, denyMessage } from "@/lib/auth/guard";
+import { termsChoiceSchema } from "@/lib/validation/terms";
 import { actingFirm, assertFirmAccess } from "@/lib/firm-context";
 
 type Result<T> = { ok: true; data: T } | { ok: false; message: string };
@@ -26,6 +28,7 @@ const finaliseSchema = z.object({
   note: z.string().max(1000).nullish(),
   requestKey: key,
   dispatch: dispatchSchema.nullish(),
+  terms: termsChoiceSchema.nullish(),
   lines: z
     .array(
       z.object({
@@ -48,6 +51,8 @@ export async function finaliseInterfirmAction(input: InterfirmFormInput): Promis
   if (!g.ok) return { ok: false, message: g.message };
   try {
     const v = finaliseSchema.parse(input);
+    // "Edit for this bill" needs its own permission (checked here, not just by hiding the button).
+    if (v.terms?.lines && !can(g.me, "terms.edit_on_document")) return { ok: false, message: denyMessage("terms.edit_on_document") };
     const seller = await actingFirm();
     const r = await finaliseInterfirmSale(db, { ...v, lines: v.lines.map((l) => ({ ...l, gstPct: l.gstPct || null })), sellerFirmId: seller.id, by: { userId: g.me.id, name: g.me.name, teamMemberId: g.me.teamMemberId } });
     revalidatePath("/", "layout");

@@ -1,5 +1,7 @@
 "use client";
 
+import { initialTerms, TermsPicker, type TermsOption, type TermsValue } from "@/components/terms/terms-picker";
+import { numberedText, sameLines } from "@/lib/terms";
 import { ArrowLeft, ArrowRight, Download, FileText, Info, Loader2, Pencil, Plus, Printer, RotateCcw, Save, Trash2, UserPlus, Zap, Handshake, PackageCheck, AlertTriangle } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -48,6 +50,7 @@ export interface ExistingQuotation {
   subject: string;
   notes: string | null;
   terms: string;
+  termsLines?: string[] | null;
   lines: DraftLine[];
 }
 
@@ -81,6 +84,7 @@ export function QuotationBuilder({
   nextQuoteNo,
   fromLead = null,
   materials = {},
+  termsForm,
 }: {
   customers: BuilderCustomer[];
   departments: Department[];
@@ -94,6 +98,8 @@ export function QuotationBuilder({
   fromLead?: { id: string; leadNo: string; title: string; serviceIds: number[] } | null;
   /** Inventory: each service's materials list with current stock (for the stock hint under each line). */
   materials?: Record<number, Material[]>;
+  /** Firms with Settings > Terms (quotation terms of the primary firm): the picker instead of free text. */
+  termsForm?: { sets: TermsOption[]; canEdit: boolean };
 }) {
   const router = useRouter();
   const pricing = useMemo(() => toPricingSettings(settings), [settings]);
@@ -109,6 +115,14 @@ export function QuotationBuilder({
   const [subjectTouched, setSubjectTouched] = useState(!!existing);
   const [notes, setNotes] = useState(existing?.notes ?? "");
   const [terms, setTerms] = useState(existing?.terms ?? settings.defaultTerms);
+  const termSets = termsForm?.sets ?? [];
+  const [termsChoice, setTermsChoice] = useState<TermsValue>(() => {
+    const start = initialTerms(termSets);
+    const def = termSets.find((t) => t.id === start.setId);
+    const own = existing?.termsLines;
+    return own && termsForm?.canEdit && !sameLines(own, def?.lines) ? { ...start, lines: own } : start;
+  });
+  const pickedLines = termSets.length ? (termsChoice.lines ?? termSets.find((t) => t.id === termsChoice.setId)?.lines ?? []) : null;
   const [dirty, setDirty] = useState(false);
   const [restored, setRestored] = useState(false);
   const [stepError, setStepError] = useState<string | null>(null);
@@ -263,6 +277,7 @@ export function QuotationBuilder({
           subject: effectiveSubject.trim(),
           notes: notes.trim() || null,
           terms,
+          ...(termSets.length ? { termsChoice } : {}),
           status: existing?.status ?? "DRAFT",
           lines,
           ...(!existing && fromLead ? { leadId: fromLead.id } : {}),
@@ -310,7 +325,8 @@ export function QuotationBuilder({
           discountPct: priceType.discountPct,
           subject: effectiveSubject,
           notes: notes.trim() || null,
-          terms,
+          terms: pickedLines ? numberedText(pickedLines) : terms,
+          termsLines: pickedLines,
           lines: priced.lines,
           totals: priced.totals,
         })
@@ -618,6 +634,19 @@ export function QuotationBuilder({
                       />
                     )}
                   </Field>
+                  {termSets.length ? (
+                    <div className="md:col-span-2">
+                      <TermsPicker
+                        sets={termSets}
+                        canEdit={!!termsForm?.canEdit}
+                        value={termsChoice}
+                        onChange={(v) => {
+                          touch();
+                          setTermsChoice(v);
+                        }}
+                      />
+                    </div>
+                  ) : (
                   <Field
                     label="Terms and conditions"
                     className="md:col-span-2"
@@ -652,6 +681,7 @@ export function QuotationBuilder({
                       />
                     )}
                   </Field>
+                  )}
                 </div>
               </div>
               <StepButtons>

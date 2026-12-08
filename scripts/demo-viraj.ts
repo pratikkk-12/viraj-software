@@ -13,6 +13,7 @@ import { createSupplierPurchase } from "../db/purchase-writer";
 import { finaliseInterfirmSale, receiveShipment } from "../db/interfirm-writer";
 import { saveAndDeliverSale } from "../db/sale-writer";
 import { saveBankAccount } from "../db/bank-account-writer";
+import { saveTermsSet } from "../db/terms-writer";
 import { receiveSalePayment } from "../db/receipt-writer";
 import type { PaymentLine } from "../lib/payment-modes";
 import { addExpense, decideExpense } from "../db/expense-writer";
@@ -70,6 +71,21 @@ export const VIRAJ_BANKS: Record<string, { nickname: string; bankName: string; a
   B3: [{ nickname: "SBI Current", bankName: "State Bank of India", accountNo: "39207730053", ifsc: "SBIN0000552", branch: "Daund", upiId: "virajb3@sbi" }],
   B4: [{ nickname: "Canara Current", bankName: "Canara Bank", accountNo: "2614201007781", ifsc: "CNRB0002614", branch: "Phaltan", upiId: null }],
 };
+
+/** Each firm's jurisdiction town for the sample terms. */
+const VIRAJ_JURISDICTION: Record<string, string> = { MB: "Baramati", B2: "Indapur", B3: "Daund", B4: "Phaltan" };
+const SAMPLE = " (sample, owner to confirm)";
+
+/** Sample terms (the owner still has to confirm the wording): "Standard" for every firm, plus "Subsidy sale" at Main Branch. */
+export function virajTerms(code: string) {
+  const place = VIRAJ_JURISDICTION[code] ?? "local";
+  const standard = ["Goods once sold will not be taken back.", "Warranty as per the terms printed under each product.", "Interest at 18% a year on bills unpaid after 30 days.", `Subject to ${place} jurisdiction.`].map((l) => l + SAMPLE);
+  const subsidy =
+    code === "MB"
+      ? ["Bill made out in the farmer's name for the subsidy claim.", "The subsidy is paid by the department to the farmer; the full bill amount is payable to us.", "Goods once sold will not be taken back.", `Subject to ${place} jurisdiction.`].map((l) => l + SAMPLE)
+      : null;
+  return { standard, subsidy };
+}
 
 export interface VirajContext {
   firms: Record<string, s.Firm>;
@@ -137,6 +153,12 @@ export async function loadVirajMasters(db: DB | Tx, log: (m: string) => void): P
   for (const [code, list] of Object.entries(VIRAJ_BANKS)) {
     banks[code] = [];
     for (const [i, b] of list.entries()) banks[code].push((await saveBankAccount(db as DB, firms[code].id, null, { ...b, printOnInvoice: i === 0 })).id);
+  }
+  log("Adding sample terms for invoices...");
+  for (const code of Object.keys(VIRAJ_BANKS)) {
+    const { standard, subsidy } = virajTerms(code);
+    for (const docType of ["TAX_INVOICE", "INTERFIRM_INVOICE"]) await saveTermsSet(db as DB, null, { firmId: firms[code].id, docType, name: "Standard", lines: standard, isDefault: true });
+    if (subsidy) await saveTermsSet(db as DB, null, { firmId: firms[code].id, docType: "TAX_INVOICE", name: "Subsidy sale", lines: subsidy });
   }
   return { firms, banks, products, suppliers: { machines, spares }, today, log };
 }

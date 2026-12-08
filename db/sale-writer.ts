@@ -19,6 +19,7 @@ import type { DB, Tx } from "./client";
 import { nextFirmNumber, resolveFirm } from "./firm-writer";
 import { productsFor } from "./purchase-writer";
 import { once } from "./request-key";
+import { resolveTerms, termsColumns, type TermsChoice } from "./terms-writer";
 import { overpaidMessage, postReceipt } from "./receipt-writer";
 import { UserFacingError } from "./quote-writer";
 import { customers, saleLines, sales, saleUnits, serialUnits, warranties } from "./schema";
@@ -41,6 +42,8 @@ export interface SaleInput {
   note?: string | null;
   lines: SaleLineInput[];
   delivery?: { deliveryNo?: string | null; deliveryDate?: string | null; deliveredBy?: string | null };
+  /** Terms printed on the invoice (the firm's default when not given). */
+  terms?: TermsChoice | null;
   /** Money received now: one or more payment rows (none = the full amount is due). */
   payments?: PaymentLine[] | null;
   by?: { userId?: string | null; name?: string | null };
@@ -116,6 +119,7 @@ export async function saveAndDeliverSale(db: DB | Tx, input: SaleInput, opts: { 
       const [sale] = await tx
         .insert(sales)
         .values({
+          ...termsColumns(await resolveTerms(tx, firm.id, "TAX_INVOICE", input.terms)),
           firmId: firm.id,
           kind: "RETAIL",
           status: "FINAL",

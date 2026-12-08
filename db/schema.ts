@@ -255,6 +255,8 @@ export const quotations = pgTable(
     status: quotationStatusEnum("status").notNull().default("DRAFT"),
     notes: text("notes"),
     terms: text("terms").notNull(),
+    /** Firms with Settings > Terms: the numbered lines as saved on this quotation (printed as a list). */
+    termsLines: jsonb("terms_lines").$type<string[]>(),
     /** The CRM enquiry this quotation was made from (Module 4). */
     leadId: uuid("lead_id").references((): AnyPgColumn => leads.id),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
@@ -1439,6 +1441,9 @@ export const sales = pgTable(
     deliveredBy: text("delivered_by"),
     /** The one stock record that took the goods out of stock (one per invoice). */
     stockDocId: uuid("stock_doc_id").references(() => invDocuments.id),
+    /** Terms printed on this bill: copied when saved or finalised, never changed afterwards. */
+    termsName: text("terms_name"),
+    termsLines: jsonb("terms_lines").$type<string[]>(),
     createdBy: uuid("created_by").references(() => appUsers.id),
     createdByName: text("created_by_name"),
     finalisedAt: timestamp("finalised_at", { withTimezone: true }),
@@ -1635,6 +1640,32 @@ export const receiptLines = pgTable(
   },
   (t) => [index("receipt_lines_receipt_idx").on(t.receiptId), index("receipt_lines_bank_idx").on(t.bankAccountId)],
 );
+
+/**
+ * Terms (Settings > Terms) per firm and document type: numbered plain-text lines. One default per
+ * firm and document type. Bills copy the lines when saved, so later changes never touch them.
+ */
+export const termsSets = pgTable(
+  "terms_sets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    firmId: uuid("firm_id")
+      .notNull()
+      .references(() => firms.id),
+    /** lib/terms.ts: TAX_INVOICE, INTERFIRM_INVOICE, QUOTATION. */
+    docType: text("doc_type").notNull(),
+    name: text("name").notNull(),
+    lines: jsonb("lines").$type<string[]>().notNull(),
+    isDefault: boolean("is_default").notNull().default(false),
+    isActive: boolean("is_active").notNull().default(true),
+    ...timestamps,
+  },
+  (t) => [
+    index("terms_sets_firm_doc_idx").on(t.firmId, t.docType),
+    uniqueIndex("terms_sets_default_idx").on(t.firmId, t.docType).where(sql`is_default`),
+  ],
+);
+export type TermsSet = typeof termsSets.$inferSelect;
 
 export type BankAccount = typeof bankAccounts.$inferSelect;
 export type Receipt = typeof receipts.$inferSelect;

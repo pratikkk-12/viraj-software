@@ -18,6 +18,7 @@ import { todayInIndia } from "@/lib/tickets";
 import { rupeesToPaise, tradeLine, tradeTotals } from "@/lib/trade/calc";
 import type { getSaleFormData } from "@/lib/sales-data";
 import { CustomerPicker, type PickedCustomer } from "./customer-picker";
+import { initialTerms, TermsPicker, type TermsValue } from "@/components/terms/terms-picker";
 import { newPaymentRow, PaymentRows, rowsProblem, rowsToLines, type PaymentRow } from "@/components/payments/payment-rows";
 
 type Data = Awaited<ReturnType<typeof getSaleFormData>>;
@@ -41,6 +42,7 @@ export function SaleForm({ data, startSerial }: { data: Data; startSerial?: stri
   const [deliveryNo, setDeliveryNo] = useState("");
   const [deliveredBy, setDeliveredBy] = useState(me.name ?? "");
   const [payRows, setPayRows] = useState<PaymentRow[]>(() => [newPaymentRow()]);
+  const [terms, setTerms] = useState<TermsValue>(() => initialTerms(data.terms.sets));
   const [key, setKey] = useState(newRequestKey);
   const [error, setError] = useState<string | null>(null);
   const item = (id: string) => data.items.find((i) => i.id === id);
@@ -99,6 +101,7 @@ export function SaleForm({ data, startSerial }: { data: Data; startSerial?: stri
         requestKey: key,
         delivery: { deliveryDate, deliveryNo: deliveryNo || null, deliveredBy: deliveredBy || null },
         payments: payments.length ? payments : null,
+        terms: data.terms.sets.length ? terms : null,
         lines: lines.map((l) => {
           const it = item(l.itemId)!;
           return { itemId: l.itemId, serials: it.hasSerials ? l.serials : undefined, qty: it.hasSerials ? undefined : l.qty, ratePaise: rupeesToPaise(l.rate)!, discountPaise: rupeesToPaise(l.discount) ?? 0, gstPct: l.gstPct || null };
@@ -194,6 +197,8 @@ export function SaleForm({ data, startSerial }: { data: Data; startSerial?: stri
           </Field>
         </div>
       </FormSection>
+
+      <TermsPicker sets={data.terms.sets} canEdit={data.terms.canEdit} value={terms} onChange={setTerms} disabled={pending} />
 
       {data.canReceive ? (
         <FormSection title="Payment received now" description="Optional: one bill can be paid in parts, by different payment modes. Leave the amount empty if nothing is paid now; the full amount stays due." icon={<Wallet className="size-5" />}>

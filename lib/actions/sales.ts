@@ -9,6 +9,7 @@ import { can } from "@/lib/auth/can";
 import { allow, denyMessage } from "@/lib/auth/guard";
 import { actingFirm } from "@/lib/firm-context";
 import { paymentRowsSchema } from "@/lib/validation/payments";
+import { termsChoiceSchema } from "@/lib/validation/terms";
 import { searchRetailCustomers } from "@/lib/sales-data";
 
 type Result<T> = { ok: true; data: T } | { ok: false; message: string };
@@ -28,6 +29,7 @@ const saleSchema = z.object({
   requestKey: key,
   delivery: z.object({ deliveryNo: z.string().max(40).nullish(), deliveryDate: z.string().max(10).nullish(), deliveredBy: z.string().max(60).nullish() }).optional(),
   payments: paymentRowsSchema.max(10).nullish(),
+  terms: termsChoiceSchema.nullish(),
   lines: z
     .array(
       z.object({
@@ -52,6 +54,7 @@ export async function saveAndDeliverAction(input: SaleFormInput): Promise<Result
     const v = saleSchema.parse(input);
     // Money received now needs "Receive payments" too (checked here, not just by hiding the rows).
     if (v.payments?.length && !can(g.me, "payments.receive")) return { ok: false, message: denyMessage("payments.receive") };
+    if (v.terms?.lines && !can(g.me, "terms.edit_on_document")) return { ok: false, message: denyMessage("terms.edit_on_document") };
     const firm = await actingFirm();
     const r = await saveAndDeliverSale(db, { ...v, lines: v.lines.map((l) => ({ ...l, gstPct: l.gstPct || null })), payments: v.payments ?? null, firmId: firm.id, by: { userId: g.me.id, name: g.me.name } });
     revalidatePath("/", "layout");

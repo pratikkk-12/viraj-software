@@ -23,6 +23,7 @@ import type { DB, Tx } from "./client";
 import { nextFirmNumber, resolveFirm } from "./firm-writer";
 import { productsFor } from "./purchase-writer";
 import { once } from "./request-key";
+import { resolveTerms, termsColumns, type TermsChoice } from "./terms-writer";
 import { UserFacingError } from "./quote-writer";
 import { purchaseLines, purchases, saleLines, sales, saleUnits, serialUnits, shipmentReceipts, type Sale } from "./schema";
 import { stockIn, stockOut, addTransitFor } from "./stock-writer";
@@ -47,6 +48,8 @@ export interface InterfirmInput {
   lines: InterfirmLineInput[];
   /** "Finalise and dispatch". */
   dispatch?: DispatchInput | null;
+  /** Terms printed on the invoice (the seller's default when not given). */
+  terms?: TermsChoice | null;
   by?: { userId?: string | null; name?: string | null; teamMemberId?: string | null };
   requestKey?: string | null;
 }
@@ -127,6 +130,7 @@ export async function finaliseInterfirmSale(db: DB | Tx, input: InterfirmInput, 
       const [sale] = await tx
         .insert(sales)
         .values({
+          ...termsColumns(await resolveTerms(tx, seller.id, "INTERFIRM_INVOICE", input.terms)),
           firmId: seller.id,
           kind: "INTERFIRM",
           status: "FINAL",

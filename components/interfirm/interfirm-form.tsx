@@ -1,5 +1,6 @@
 "use client";
 
+import { initialTerms, TermsPicker, type TermsValue } from "@/components/terms/terms-picker";
 import { CheckCircle2, Loader2, Plus, ScanLine, Send, ShieldCheck, Trash2, Truck, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -34,6 +35,7 @@ export function InterfirmForm({ data, startSerial }: { data: Data; startSerial?:
   const [vehicleNo, setVehicleNo] = useState("");
   const [driverName, setDriverName] = useState("");
   const [deliveryNo, setDeliveryNo] = useState("");
+  const [terms, setTerms] = useState<TermsValue>(() => initialTerms(data.terms.sets));
   const [key, setKey] = useState(newRequestKey);
   const [error, setError] = useState<string | null>(null);
   const item = (id: string) => data.items.find((i) => i.id === id);
@@ -101,6 +103,7 @@ export function InterfirmForm({ data, startSerial }: { data: Data; startSerial?:
       const r = await finaliseInterfirmAction({
         buyerFirmId: buyerId,
         requestKey: key,
+        terms: data.terms.sets.length ? terms : null,
         dispatch: withDispatch ? { vehicleNo, driverName, deliveryNo } : null,
         lines: lines.map((l) => {
           const it = item(l.itemId)!;
@@ -196,6 +199,8 @@ export function InterfirmForm({ data, startSerial }: { data: Data; startSerial?:
           </Button>
         </div>
       </FormSection>
+
+      <TermsPicker sets={data.terms.sets} canEdit={data.terms.canEdit} value={terms} onChange={setTerms} disabled={pending} />
 
       <FormSection title="Dispatch" description="Dispatch now, or later from the sale." icon={<Truck className="size-5" />}>
         <label className="flex min-h-11 items-center gap-3">

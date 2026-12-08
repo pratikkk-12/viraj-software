@@ -4,6 +4,7 @@ import { FormSkeleton } from "@/components/common/form-skeleton";
 import { PageHeader } from "@/components/common/page-header";
 import { loadBuilderData } from "@/components/quotations/builder/load";
 import { QuotationBuilder } from "@/components/quotations/builder/quotation-builder";
+import { quotationTermsForForm } from "@/lib/terms-data";
 import { getLeadDetail } from "@/lib/crm-data";
 
 /** Reads who is signed in (and stops with forbidden() when they may not see it), so it blocks on the server: no instant-navigation validation. */
@@ -28,12 +29,12 @@ async function Builder({ searchParams }: { searchParams: PageProps<"/quotations/
   const sp = await searchParams;
   const raw = Array.isArray(sp.customer) ? sp.customer[0] : sp.customer;
   const rawLead = Array.isArray(sp.lead) ? sp.lead[0] : sp.lead;
-  const [data, lead] = await Promise.all([loadBuilderData(), rawLead && UUID.test(rawLead) ? getLeadDetail(rawLead) : Promise.resolve(null)]);
+  const [data, lead, termsForm] = await Promise.all([loadBuilderData(), rawLead && UUID.test(rawLead) ? getLeadDetail(rawLead) : Promise.resolve(null), quotationTermsForForm()]);
   // From an enquiry: its customer is chosen (the enquiry is converted first if it had none).
   const leadCustomer = lead?.customer?.id ?? null;
   const want = leadCustomer ?? raw;
   const initialCustomerId = want && data.customers.some((c) => c.id === want) ? want : null;
   const fromLead =
     lead && initialCustomerId ? { id: lead.lead.id, leadNo: lead.lead.leadNo, title: lead.lead.title, serviceIds: lead.services.map((s) => s.id) } : null;
-  return <QuotationBuilder {...data} key={fromLead?.id ?? "new"} initialCustomerId={initialCustomerId} existing={null} fromLead={fromLead} />;
+  return <QuotationBuilder {...data} key={fromLead?.id ?? "new"} initialCustomerId={initialCustomerId} existing={null} fromLead={fromLead} termsForm={termsForm} />;
 }

@@ -36,6 +36,8 @@ export interface QuoteView {
   subject: string;
   notes: string | null;
   terms: string;
+  /** Firms with Settings > Terms: the numbered lines (printed as a list). */
+  termsLines?: string[] | null;
   lines: QuoteViewLine[];
   totals: {
     subtotalPaise: number;
@@ -74,6 +76,7 @@ export function viewFromSaved(
     subject: string;
     notes: string | null;
     terms: string;
+    termsLines?: string[] | null;
     subtotal: string;
     discountTotal: string;
     taxableValue: string;
@@ -98,6 +101,7 @@ export function viewFromSaved(
     subject: q.subject,
     notes: q.notes,
     terms: q.terms,
+    termsLines: q.termsLines ?? null,
     lines: q.items.map((it, i) => ({
       srNo: i + 1,
       deptCode: it.deptCode,
@@ -150,6 +154,7 @@ export function viewFromLive(args: {
   subject: string;
   notes: string | null;
   terms: string;
+  termsLines?: string[] | null;
   lines: PricedLine[];
   totals: Totals;
 }): QuoteView {
@@ -164,6 +169,7 @@ export function viewFromLive(args: {
     subject: args.subject,
     notes: args.notes,
     terms: args.terms,
+    termsLines: args.termsLines ?? null,
     lines: args.lines.map((l, i) => ({
       srNo: i + 1,
       deptCode: l.draft.deptCode,

@@ -1,7 +1,11 @@
 "use server";
 
 import { logActivity } from "@/lib/activity";
-import { allow } from "@/lib/auth/guard";
+import { can } from "@/lib/auth/can";
+import { allow, denyMessage } from "@/lib/auth/guard";
+import { ensurePrimaryFirm } from "@/db/firm-writer";
+import { resolveTerms, termsSetsFor, type TermsChoice } from "@/db/terms-writer";
+import { numberedText } from "@/lib/terms";
 import type { Permission } from "@/lib/auth/permissions";
 
 import { and, eq, isNull } from "drizzle-orm";
@@ -50,6 +54,8 @@ const inputSchema = z.object({
   status: statusSchema,
   lines: z.array(lineSchema).min(1, { message: "Please add at least one service." }).max(100),
   leadId: z.string().uuid().nullish(),
+  /** Firms with Settings > Terms: another set ("Change") and/or this quotation's own lines ("Edit for this bill"). */
+  termsChoice: z.object({ setId: z.string().uuid().nullish(), lines: z.array(z.string().max(400)).max(30).nullish() }).nullish(),
 });
 
 function refresh() {
@@ -88,8 +94,18 @@ export async function saveQuotation(
   const c = check(input);
   if (!c.ok) return c;
   try {
+    // Terms: where the firm has quotation terms (Settings > Terms), they come from the chosen set; only
+    // "Edit for this bill" (terms.edit_on_document) may change the lines. Otherwise the free text stays.
+    const { termsChoice, ...rest } = c.data as QuotationInput & { termsChoice?: TermsChoice | null };
+    const firm = await ensurePrimaryFirm(db);
+    if ((await termsSetsFor(db, firm.id, "QUOTATION")).length) {
+      if (termsChoice?.lines && !can(g.me, "terms.edit_on_document")) return { ok: false, message: denyMessage("terms.edit_on_document") };
+      const t = await resolveTerms(db, firm.id, "QUOTATION", termsChoice);
+      rest.terms = t ? numberedText(t.lines) : "";
+      rest.termsLines = t?.lines ?? null;
+    } else rest.termsLines = null;
     // An existing quotation keeps its enquiry link; a new one made from an enquiry gets it here.
-    const { leadId, ...data } = c.data;
+    const { leadId, ...data } = rest;
     const q = id ? await updateQuotationAndLead(db, id, data) : leadId ? await createQuotationFromLead(db, data, leadId) : await createQuotation(db, data);
     await logActivity({ area: "Quotations", action: id ? "changed" : "created", summary: `${id ? "Changed" : "Created"} quotation ${q.quoteNo}`, entityType: "quotation", entityId: q.id });
     refresh();

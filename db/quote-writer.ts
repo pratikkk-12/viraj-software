@@ -33,6 +33,8 @@ export interface QuotationInput {
   subject: string;
   notes: string | null;
   terms: string;
+  /** Firms with Settings > Terms: the numbered lines (worked out by the save action from the chosen set). */
+  termsLines?: string[] | null;
   status: "DRAFT" | "SENT" | "ACCEPTED" | "REJECTED";
   lines: DraftLine[];
   /** The CRM enquiry it was made from (only set when creating). */
@@ -109,6 +111,7 @@ async function buildRows(tx: Tx, input: QuotationInput) {
     status: input.status,
     notes: input.notes,
     terms: input.terms,
+    termsLines: input.termsLines ?? null,
     ...(input.leadId !== undefined ? { leadId: input.leadId } : {}),
   };
 

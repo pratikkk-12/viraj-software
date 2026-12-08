@@ -141,7 +141,7 @@ export function InvoicePdf({ v, copyLabel }: { v: InvoiceView; copyLabel?: strin
           <View style={{ flex: 1 }}>
             <Text style={s.label}>Amount in words</Text>
             <Text style={{ fontWeight: 600 }}>{amountInWords(v.totals.total)}</Text>
-            <Text style={[s.small, { marginTop: 8 }]}>Goods once sold are covered by the warranty terms above. Subject to local jurisdiction.</Text>
+            {v.terms ? null : <Text style={[s.small, { marginTop: 8 }]}>Goods once sold are covered by the warranty terms above. Subject to local jurisdiction.</Text>}
           </View>
           <View style={{ width: 200 }}>
             {rows.map(([k, p]) => (
@@ -180,6 +180,8 @@ export function InvoicePdf({ v, copyLabel }: { v: InvoiceView; copyLabel?: strin
           </View>
         ) : null}
 
+        {v.terms ? <TermsList lines={v.terms.lines} /> : null}
+
         <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 34 }} wrap={false}>
           <View>
             <Text style={{ borderTopWidth: 0.6, borderTopColor: LINE, paddingTop: 3, width: 160 }}>Customer&apos;s signature</Text>
@@ -194,5 +196,25 @@ export function InvoicePdf({ v, copyLabel }: { v: InvoiceView; copyLabel?: strin
         </Text>
       </Page>
     </Document>
+  );
+}
+
+/**
+ * "Terms & conditions": numbered, under the totals and above the signatures. Each line keeps itself
+ * together; a long list flows onto the next page, and the signatures (which never split) follow it.
+ */
+export function TermsList({ lines }: { lines: string[] }) {
+  return (
+    <View style={{ marginTop: 10 }}>
+      <Text style={s.label} minPresenceAhead={24}>
+        Terms &amp; conditions
+      </Text>
+      {lines.map((l, i) => (
+        <View key={i} style={{ flexDirection: "row", marginBottom: 1.5 }} wrap={false}>
+          <Text style={{ width: 16, fontSize: 7.8, color: "#334155" }}>{i + 1}.</Text>
+          <Text style={{ flex: 1, fontSize: 7.8, color: "#334155" }}>{l}</Text>
+        </View>
+      ))}
+    </View>
   );
 }

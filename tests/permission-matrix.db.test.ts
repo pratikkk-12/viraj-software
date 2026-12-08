@@ -76,6 +76,8 @@ const NEEDS: Record<string, Need[]> = {
   saveAndDeliverAction: p("sales.create"),
   // Split payments and bank accounts
   receivePaymentAction: p("payments.receive"), saveBankAccountAction: p("bank_accounts.manage"), setBankAccountActiveAction: p("bank_accounts.manage"),
+  // Terms
+  saveTermsAction: p("terms.manage"), setDefaultTermsAction: p("terms.manage"),
   searchCustomersAction: p("sales.create", "customers.view", "warranty.view"), customerByMobileAction: p("sales.create", "customers.edit"), saveRetailCustomerAction: p("customers.edit", "sales.create"),
   finaliseInterfirmAction: p("interfirm.bill"), dispatchInterfirmAction: p("interfirm.bill"), retryInterfirmLinkAction: p("interfirm.bill"), receiveShipmentAction: p("stock.receive"),
   // Customers and quotations
@@ -163,12 +165,16 @@ const ROUTE_EXEMPT: Record<string, string> = {
 const DEALER_NEW: Record<string, string[]> = {
   "payments.receive": ["Owner", "Accounts", "Branch manager", "Salesperson", "Admin"],
   "bank_accounts.manage": ["Owner", "Accounts", "Admin"],
+  "terms.manage": ["Owner", "Accounts", "Admin"],
+  "terms.edit_on_document": ["Owner", "Accounts", "Branch manager", "Admin"],
 };
 /** The new actions and routes, and what they need (checked as every dealer role). */
 const DEALER_ACTIONS: Record<string, Need[]> = {
   receivePaymentAction: p("payments.receive"),
   saveBankAccountAction: p("bank_accounts.manage"),
   setBankAccountActiveAction: p("bank_accounts.manage"),
+  saveTermsAction: p("terms.manage"),
+  setDefaultTermsAction: p("terms.manage"),
 };
 const DEALER_ROUTES: Record<string, Need[]> = {
   "sales/payments/export:GET": p("payments.receive", "money.sale_prices"),

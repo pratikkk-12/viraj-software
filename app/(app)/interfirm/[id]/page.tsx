@@ -1,3 +1,4 @@
+import { SavedTerms } from "@/components/terms/saved-terms";
 import type { Metadata } from "next";
 import { ArrowLeftRight, FileDown, PackageCheck } from "lucide-react";
 import Link from "next/link";
@@ -145,6 +146,8 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
         {s.totals.roundOff ? <Row label="Round off" value={formatINR(s.totals.roundOff)} /> : null}
         <Row label="Invoice total" value={formatINR(s.totals.total)} strong />
       </section>
+
+      <SavedTerms terms={s.terms} />
 
       {s.canAct && !s.dispatch ? <DispatchPanel saleId={s.id} buyer={s.buyer.shortName} /> : null}
     </div>

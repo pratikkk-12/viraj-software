@@ -9,6 +9,7 @@ import { connection } from "next/server";
 import { db } from "@/db";
 import { customers, firms, invItems, invStock, invUnits, saleLines, sales, serialUnits, settings, warranties } from "@/db/schema";
 import { bankAccountOptions, invoiceBankAccount, receiptsForSale } from "@/lib/receipts-data";
+import { termsForForm } from "@/lib/terms-data";
 import { can } from "@/lib/auth/can";
 import { need } from "@/lib/auth/guard";
 import { firmAllowed, getFirmContext } from "@/lib/firm-context";
@@ -86,6 +87,7 @@ export async function getSale(id: string) {
         .filter((x) => x.w.saleLineId === l.id)
         .map((x) => ({ serialNo: x.serialNo, startDate: x.w.startDate, summary: productStatus(x.w.parts, today), parts: x.w.parts.map((p) => ({ ...p, status: partStatus(p, today) })) })),
     })),
+    terms: s.termsLines?.length ? { name: s.termsName, lines: s.termsLines } : null,
     receipts: recs,
     paidPaise: paid,
     leftPaise: s.totalPaise - paid,
@@ -112,6 +114,7 @@ export async function getSaleFormData() {
     .orderBy(asc(invItems.name));
   const units = firm ? await db.select({ serialNo: serialUnits.serialNo, itemId: serialUnits.itemId }).from(serialUnits).where(and(eq(serialUnits.firmId, firm.id), eq(serialUnits.status, "AVAILABLE"))).orderBy(asc(serialUnits.serialNo)) : [];
   return {
+    terms: await termsForForm(me, firm?.id, "TAX_INVOICE"),
     /** Payment rows on Save and deliver: only for people who may receive payments. */
     canReceive: can(me, "payments.receive"),
     bankOptions: firm && can(me, "payments.receive") ? await bankAccountOptions(firm.id) : [],
@@ -131,6 +134,8 @@ export interface InvoiceView {
   lines: { lineNo: number; description: string; model: string | null; hsn: string | null; qty: string; unit: string; ratePaise: number; discountPaise: number; taxablePaise: number; gstPct: string; cgstPaise: number; sgstPaise: number; igstPaise: number; totalPaise: number; serials: string[]; warranty: { part: string; months: number; covers: string; excludes: string; endDate: string }[] }[];
   totals: { taxable: number; discount: number; cgst: number; sgst: number; igst: number; roundOff: number; total: number };
   delivery: { no: string | null; date: string | null; vehicleNo?: string | null };
+  /** The terms saved on this bill (numbered list on the PDF). */
+  terms: { name: string | null; lines: string[] } | null;
   /** The firm's "Print on invoice" bank account (full details: printed for the customer to pay into). */
   bank: { bankName: string; accountNo: string; ifsc: string; branch: string; upiId: string | null } | null;
 }
@@ -166,6 +171,7 @@ export async function getInvoiceView(id: string): Promise<InvoiceView | null> {
     totals: { taxable: s.taxablePaise, discount: s.discountPaise, cgst: s.cgstPaise, sgst: s.sgstPaise, igst: s.igstPaise, roundOff: s.roundOffPaise, total: s.totalPaise },
     delivery: { no: s.deliveryNo, date: s.deliveryDate ?? (s.dispatchedAt ? s.dispatchedAt.toISOString().slice(0, 10) : null), vehicleNo: s.vehicleNo },
     bank,
+    terms: s.termsLines?.length ? { name: s.termsName, lines: s.termsLines } : null,
   };
 }
 

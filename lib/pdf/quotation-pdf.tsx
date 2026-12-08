@@ -216,10 +216,24 @@ export function QuotationPdf({ view }: { view: QuoteView }) {
           </View>
         ) : null}
 
-        <View style={{ marginTop: 12 }}>
-          <Text style={s.label}>Terms and conditions</Text>
-          <Text style={{ fontSize: 8, color: "#334155" }}>{view.terms}</Text>
-        </View>
+        {view.termsLines?.length ? (
+          <View style={{ marginTop: 12 }}>
+            <Text style={s.label} minPresenceAhead={24}>
+              Terms &amp; conditions
+            </Text>
+            {view.termsLines.map((l, i) => (
+              <View key={i} style={{ flexDirection: "row", marginBottom: 1.5 }} wrap={false}>
+                <Text style={{ width: 16, fontSize: 8, color: "#334155" }}>{i + 1}.</Text>
+                <Text style={{ flex: 1, fontSize: 8, color: "#334155" }}>{l}</Text>
+              </View>
+            ))}
+          </View>
+        ) : (
+          <View style={{ marginTop: 12 }}>
+            <Text style={s.label}>Terms and conditions</Text>
+            <Text style={{ fontSize: 8, color: "#334155" }}>{view.terms}</Text>
+          </View>
+        )}
 
         <View style={{ marginTop: 28, alignItems: "flex-end" }} wrap={false}>
           <Text>For {view.org.name}</Text>

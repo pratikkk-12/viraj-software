@@ -9,6 +9,7 @@ import { FormSkeleton } from "@/components/common/form-skeleton";
 import { PageHeader } from "@/components/common/page-header";
 import { loadBuilderData } from "@/components/quotations/builder/load";
 import { QuotationBuilder } from "@/components/quotations/builder/quotation-builder";
+import { quotationTermsForForm } from "@/lib/terms-data";
 import { getQuotationWithPrices } from "@/lib/data";
 import { itemToDraft } from "@/lib/quote-items";
 
@@ -50,9 +51,11 @@ async function Builder({ params }: { params: Promise<{ id: string }> }) {
   const customers = data.customers.some((c) => c.id === q.customerId)
     ? data.customers
     : [...data.customers, { ...q.customerSnapshot, tan: null, udyamNo: null, deptCodes: [], serviceIds: [] }];
+  const termsForm = await quotationTermsForForm();
   return (
     <QuotationBuilder
       {...data}
+      termsForm={termsForm}
       customers={customers}
       initialCustomerId={q.customerId}
       existing={{
@@ -65,6 +68,7 @@ async function Builder({ params }: { params: Promise<{ id: string }> }) {
         subject: q.subject,
         notes: q.notes,
         terms: q.terms,
+        termsLines: q.termsLines ?? null,
         lines: q.items.map(itemToDraft),
       }}
     />
