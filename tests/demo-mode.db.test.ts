@@ -15,6 +15,7 @@ import { createAuth } from "@/lib/auth/better-auth";
 import { can } from "@/lib/auth/can";
 import { NOT_DEMO_MESSAGE } from "@/lib/auth/demo-mode";
 import { checkSignIn } from "@/lib/auth/sign-in-flow";
+import { istDate, nextWorkingMoment, patternFromSettings } from "@/lib/planning/hours";
 import { loadDemoData, wipe } from "@/scripts/demo-data";
 import { TEST_DB_URL, testDb } from "./helpers";
 
@@ -83,7 +84,10 @@ describe.skipIf(skip)("demo mode (database)", () => {
     const hols = new Set((await db.select().from(s.holidays)).map((h) => h.date));
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
     const workingDays: string[] = [];
-    for (let d = 0; d < 21; d++) {
+    // Today counts only while today's working hours aren't over (a job can't start after closing time).
+    const pattern = patternFromSettings(set, hols);
+    const startFrom = istDate(nextWorkingMoment(new Date(), pattern, false)) === today ? 0 : 1;
+    for (let d = startFrom; d < 21; d++) {
       const date = new Date(Date.parse(`${today}T00:00:00Z`) + d * 86_400_000).toISOString().slice(0, 10);
       const iso = ((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
       if (set.workingDays.includes(iso) && !hols.has(date)) workingDays.push(date);

@@ -18,6 +18,12 @@ afterAll(async () => {
 });
 const at = (date: string, time: string) => istAt(date, Number(time.slice(0, 2)) * 60 + Number(time.slice(3)));
 const NOW = at("2026-11-27", "09:00"); // Friday
+/** A Monday 8 to 14 days from today (by the real clock), as YYYY-MM-DD. */
+function mondayAfterNextWeek() {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() + 7 + ((8 - d.getUTCDay()) % 7 || 7));
+  return d.toISOString().slice(0, 10);
+}
 const TODAY = "2026-11-27";
 
 /** Accepts a quotation with the named services; returns its jobs (one per ticket, in order). */
@@ -51,7 +57,8 @@ describe.skipIf(skip)("jobs and booking machine time (database)", () => {
     ]);
     // the job uses the ticket number
     const m = await createMachine(db, { ...EMPTY_MACHINE_FORM, name: "Thermal Shock Test Chamber", deptCode: "ENV", runsNonstop: true });
-    await bookTime(db, { jobId: js[0].job.id, machineId: m.id, start: at("2026-11-30", "10:00"), hours: 48 }, { now: NOW });
+    // Booked in the real future: cancelling frees only bookings that aren't over yet (by the clock).
+    await bookTime(db, { jobId: js[0].job.id, machineId: m.id, start: at(mondayAfterNextWeek(), "10:00"), hours: 48 }, { now: NOW });
     expect((await db.select().from(s.jobs).where(eq(s.jobs.id, js[0].job.id)))[0].status).toBe("PLANNED");
     await cancelTicket(db, js[0].ticket.id, "Customer postponed the test");
     expect((await db.select().from(s.jobs).where(eq(s.jobs.id, js[0].job.id)))[0].status).toBe("CANCELLED");
