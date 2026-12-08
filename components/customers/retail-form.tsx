@@ -9,6 +9,7 @@ import { Field, FormSection } from "@/components/forms/field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { INDIAN_STATES } from "@/lib/india";
 import { customerByMobileAction, saveRetailCustomerAction, type RetailCustomerFormInput } from "@/lib/actions/sales";
 
 /** Add or change a retail customer (farmer or business). The mobile is the main search key and must be unique. */
@@ -62,6 +63,20 @@ export function RetailCustomerForm({ id, initial }: { id: string | null; initial
           </Field>
           <Field label="GSTIN" optional helper="Only for businesses registered under GST">
             {(p) => <Input {...p} className="font-mono uppercase" value={v.gstin ?? ""} onChange={(e) => set("gstin", e.target.value.toUpperCase())} maxLength={15} />}
+          </Field>
+          <Field label="State" helper={v.gstin && v.gstin.length === 15 ? "Taken from the GSTIN" : undefined}>
+            {(p) => (
+              <select {...p} value={v.gstin && /^\d{2}/.test(v.gstin) && v.gstin.length === 15 ? v.gstin.slice(0, 2) : (v.stateCode ?? "27")} disabled={!!v.gstin && v.gstin.length === 15} onChange={(e) => set("stateCode", e.target.value)} className="h-11 rounded-xl border bg-card px-3 text-base">
+                {INDIAN_STATES.map((s) => (
+                  <option key={s.code} value={s.code}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+          <Field label="PIN code" optional helper="Needed when a bill needs an e-way bill">
+            {(p) => <Input {...p} inputMode="numeric" value={v.pincode ?? ""} onChange={(e) => set("pincode", e.target.value.replace(/\D/g, "").slice(0, 6))} maxLength={6} />}
           </Field>
           <Field label="Address" optional className="md:col-span-2">
             {(p) => <Textarea {...p} rows={2} value={v.address ?? ""} onChange={(e) => set("address", e.target.value)} maxLength={300} />}

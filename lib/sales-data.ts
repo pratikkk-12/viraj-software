@@ -7,9 +7,11 @@ import "server-only";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { db } from "@/db";
-import { customers, firms, invItems, invStock, invUnits, saleLines, sales, serialUnits, settings, warranties } from "@/db/schema";
+import { customers, ewayBills, firms, invItems, invStock, invUnits, saleLines, sales, serialUnits, settings, warranties } from "@/db/schema";
 import { bankAccountOptions, invoiceBankAccount, receiptsForSale } from "@/lib/receipts-data";
 import { termsForForm } from "@/lib/terms-data";
+import { ewbPanel, ewbSaleArgs } from "@/lib/ewaybill-data";
+import { formatEwbNo } from "@/lib/ewaybill-rules";
 import { can } from "@/lib/auth/can";
 import { need } from "@/lib/auth/guard";
 import { firmAllowed, getFirmContext } from "@/lib/firm-context";
@@ -58,6 +60,7 @@ export async function getSale(id: string) {
     receiptsForSale(id),
     canPay ? bankAccountOptions(s.firmId) : Promise.resolve([]),
   ]);
+  const ewb = await ewbPanel(me, ewbSaleArgs(s, firm.stateCode));
   const paid = recs.reduce((a, r) => a + r.totalPaise, 0);
   return {
     id: s.id,
@@ -88,6 +91,7 @@ export async function getSale(id: string) {
         .map((x) => ({ serialNo: x.serialNo, startDate: x.w.startDate, summary: productStatus(x.w.parts, today), parts: x.w.parts.map((p) => ({ ...p, status: partStatus(p, today) })) })),
     })),
     terms: s.termsLines?.length ? { name: s.termsName, lines: s.termsLines } : null,
+    ewb,
     receipts: recs,
     paidPaise: paid,
     leftPaise: s.totalPaise - paid,
@@ -136,6 +140,8 @@ export interface InvoiceView {
   delivery: { no: string | null; date: string | null; vehicleNo?: string | null };
   /** The terms saved on this bill (numbered list on the PDF). */
   terms: { name: string | null; lines: string[] } | null;
+  /** "1812 3456 7890" once the e-way bill number is entered (printed under the delivery details). */
+  ewayBillNo: string | null;
   /** The firm's "Print on invoice" bank account (full details: printed for the customer to pay into). */
   bank: { bankName: string; accountNo: string; ifsc: string; branch: string; upiId: string | null } | null;
 }
@@ -153,11 +159,12 @@ export async function getInvoiceView(id: string): Promise<InvoiceView | null> {
   const mayRetail = s.kind === "RETAIL" && firmAllowed(me, s.firmId) && (can(me, "sales.create") || can(me, "money.sale_prices"));
   const mayInterfirm = s.kind === "INTERFIRM" && (firmAllowed(me, s.firmId) || firmAllowed(me, s.buyerFirmId)) && (can(me, "interfirm.bill") || can(me, "money.stock_costs"));
   if (!mayRetail && !mayInterfirm) return null;
-  const [[firm], lines, ws, bank] = await Promise.all([
+  const [[firm], lines, ws, bank, [ewb]] = await Promise.all([
     db.select().from(firms).where(eq(firms.id, s.firmId)),
     db.select().from(saleLines).where(eq(saleLines.saleId, id)).orderBy(asc(saleLines.lineNo)),
     db.select().from(warranties).where(eq(warranties.saleId, id)),
     invoiceBankAccount(s.firmId),
+    db.select({ ewbNo: ewayBills.ewbNo, status: ewayBills.status }).from(ewayBills).where(eq(ewayBills.saleId, id)),
   ]);
   return {
     title: "TAX INVOICE",
@@ -172,6 +179,7 @@ export async function getInvoiceView(id: string): Promise<InvoiceView | null> {
     delivery: { no: s.deliveryNo, date: s.deliveryDate ?? (s.dispatchedAt ? s.dispatchedAt.toISOString().slice(0, 10) : null), vehicleNo: s.vehicleNo },
     bank,
     terms: s.termsLines?.length ? { name: s.termsName, lines: s.termsLines } : null,
+    ewayBillNo: ewb?.status === "MADE" && ewb.ewbNo ? formatEwbNo(ewb.ewbNo) : null,
   };
 }
 
@@ -216,7 +224,7 @@ export async function getRetailCustomer(id: string) {
   const lines = mine.length ? await db.select({ saleId: saleLines.saleId, description: saleLines.description, serials: saleLines.serials }).from(saleLines).where(inArray(saleLines.saleId, mine.map((s) => s.id))) : [];
   const money = can(me, "money.sale_prices");
   return {
-    customer: { id: c.id, name: c.companyName, type: c.customerType, mobile: c.mobile ?? c.pocPhone, village: c.village, taluka: c.taluka, district: c.district, address: c.addressLine1, gstin: c.gstin },
+    customer: { id: c.id, name: c.companyName, type: c.customerType, mobile: c.mobile ?? c.pocPhone, village: c.village, taluka: c.taluka, district: c.district, address: c.addressLine1, gstin: c.gstin, stateCode: c.stateCode, pincode: c.pincode },
     purchases: mine.map((s) => ({ ...s, total: money ? s.total : null, canOpen: can(me, "sales.create") || can(me, "money.sale_prices"), items: lines.filter((l) => l.saleId === s.id).map((l) => ({ description: l.description, serials: l.serials })) })),
     /** Purchases in other firms this person can't see ("Cross-branch purchases require explicit access"). */
     hiddenElsewhere: all.length - mine.length,

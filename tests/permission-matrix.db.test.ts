@@ -78,6 +78,9 @@ const NEEDS: Record<string, Need[]> = {
   receivePaymentAction: p("payments.receive"), saveBankAccountAction: p("bank_accounts.manage"), setBankAccountActiveAction: p("bank_accounts.manage"),
   // Terms
   saveTermsAction: p("terms.manage"), setDefaultTermsAction: p("terms.manage"),
+  // E-way bills
+  saveEwbDetailsAction: p("ewaybill.manage"), downloadEwbFileAction: p("ewaybill.manage"), enterEwbNumberAction: p("ewaybill.manage"), cancelEwbAction: p("ewaybill.manage"),
+  markEwbNotNeededAction: p("ewaybill.not_needed"), saveEwbLimitsAction: p("settings.edit"),
   searchCustomersAction: p("sales.create", "customers.view", "warranty.view"), customerByMobileAction: p("sales.create", "customers.edit"), saveRetailCustomerAction: p("customers.edit", "sales.create"),
   finaliseInterfirmAction: p("interfirm.bill"), dispatchInterfirmAction: p("interfirm.bill"), retryInterfirmLinkAction: p("interfirm.bill"), receiveShipmentAction: p("stock.receive"),
   // Customers and quotations
@@ -167,6 +170,8 @@ const DEALER_NEW: Record<string, string[]> = {
   "bank_accounts.manage": ["Owner", "Accounts", "Admin"],
   "terms.manage": ["Owner", "Accounts", "Admin"],
   "terms.edit_on_document": ["Owner", "Accounts", "Branch manager", "Admin"],
+  "ewaybill.manage": ["Owner", "Accounts", "Branch manager", "Interfirm billing", "Admin"],
+  "ewaybill.not_needed": ["Owner", "Accounts", "Admin"],
 };
 /** The new actions and routes, and what they need (checked as every dealer role). */
 const DEALER_ACTIONS: Record<string, Need[]> = {
@@ -175,6 +180,12 @@ const DEALER_ACTIONS: Record<string, Need[]> = {
   setBankAccountActiveAction: p("bank_accounts.manage"),
   saveTermsAction: p("terms.manage"),
   setDefaultTermsAction: p("terms.manage"),
+  saveEwbDetailsAction: p("ewaybill.manage"),
+  downloadEwbFileAction: p("ewaybill.manage"),
+  enterEwbNumberAction: p("ewaybill.manage"),
+  cancelEwbAction: p("ewaybill.manage"),
+  markEwbNotNeededAction: p("ewaybill.not_needed"),
+  saveEwbLimitsAction: p("settings.edit"),
 };
 const DEALER_ROUTES: Record<string, Need[]> = {
   "sales/payments/export:GET": p("payments.receive", "money.sale_prices"),

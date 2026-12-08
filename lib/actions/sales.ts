@@ -91,6 +91,8 @@ const customerSchema = z.object({
   district: z.string().max(80).nullish(),
   address: z.string().max(300).nullish(),
   gstin: z.string().max(15).nullish(),
+  stateCode: z.string().max(2).nullish(),
+  pincode: z.string().max(10).nullish(),
   type: z.enum(["FARMER", "BUSINESS"]),
 });
 export type RetailCustomerFormInput = z.input<typeof customerSchema>;

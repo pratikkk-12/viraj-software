@@ -55,6 +55,7 @@ async function Form({ params }: { params: Promise<{ id: string }> }) {
           model: i.model ?? "",
           gstPct: i.gstPct ? String(Number(i.gstPct)) : "",
           hasSerials: i.hasSerials,
+          gstUnit: i.gstUnit ?? "",
           sellingPrice: i.sellingPricePaise != null ? String(i.sellingPricePaise / 100) : "",
           warrantyParts: (i.warrantyTemplate ?? []).map((w) => ({ part: w.part, months: String(w.months), covers: w.covers, excludes: w.excludes })),
         }}

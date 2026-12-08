@@ -1,7 +1,8 @@
-import { ArrowLeftRight, ArrowRight, LayoutDashboard, PackageCheck, ReceiptIndianRupee, ScanLine, ShieldCheck, ShoppingBag, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, LayoutDashboard, PackageCheck, ReceiptIndianRupee, ScanLine, ShieldCheck, ShoppingBag, Truck, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { can, type Grants } from "@/lib/auth/can";
 import { getDealerHome } from "@/lib/dealer-data";
+import { ewbToMakeCount } from "@/lib/ewaybill-data";
 
 function Tile({ href, icon: Icon, title, text, primary }: { href: string; icon: LucideIcon; title: string; text: string; primary?: boolean }) {
   return (
@@ -20,13 +21,14 @@ function Tile({ href, icon: Icon, title, text, primary }: { href: string; icon: 
 
 /** Home for a dealer: what this person does, and a few numbers for the firm on screen. */
 export async function DealerHome({ grants }: { grants: Grants }) {
-  const h = await getDealerHome();
+  const [h, ewb] = await Promise.all([getDealerHome(), ewbToMakeCount()]);
   const c = (p: Parameters<typeof can>[1]) => can({ grants }, p);
   const tiles: React.ReactNode[] = [];
   if (c("sales.create")) tiles.push(<Tile key="sale" href="/sales/new" icon={ShoppingBag} title="New sale" text="Scan the unit, pick the customer, save and deliver" primary />);
   tiles.push(<Tile key="scan" href="/scan" icon={ScanLine} title="Scan a label" text="See where a unit is and what you can do" primary={!c("sales.create")} />);
   if (c("stock.receive")) tiles.push(<Tile key="rec" href="/interfirm/receive" icon={PackageCheck} title="Receive stock" text={h.incoming ? `${h.incoming} unit${h.incoming === 1 ? "" : "s"} on the way to ${h.firm}` : "Nothing on the way right now"} />);
   if (c("interfirm.bill")) tiles.push(<Tile key="if" href="/interfirm/new" icon={ArrowLeftRight} title="New interfirm sale" text="Sell to another firm: its purchase is made for you" />);
+  if (ewb != null) tiles.push(<Tile key="ewb" href="/ewaybills" icon={Truck} title="E-way bills to make" text={ewb ? `${ewb} bill${ewb === 1 ? "" : "s"} need${ewb === 1 ? "s" : ""} an e-way bill number` : "Every bill has its e-way bill"} />);
   if (c("warranty.view")) tiles.push(<Tile key="w" href="/warranty" icon={ShieldCheck} title="Warranty lookup" text="By name, mobile, bill number or serial" />);
   if (c("expenses.create") || c("expenses.approve")) tiles.push(<Tile key="e" href="/expenses" icon={ReceiptIndianRupee} title={c("expenses.approve") ? "Expenses to approve" : "Add expense"} text={c("expenses.approve") ? `${h.expensesPending} waiting for approval` : "Fuel, travel, repairs, office"} />);
   if (c("dashboard.view")) tiles.push(<Tile key="d" href="/dashboard" icon={LayoutDashboard} title="Firm dashboard" text="Sales, stock, interfirm balances, expenses" />);

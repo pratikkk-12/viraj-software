@@ -46,7 +46,7 @@ const finaliseSchema = z.object({
 export type InterfirmFormInput = z.input<typeof finaliseSchema>;
 
 /** "Finalise" (or "Finalise and dispatch"): the seller is the firm on screen. */
-export async function finaliseInterfirmAction(input: InterfirmFormInput): Promise<Result<{ id: string; invoiceNo: string; linked: boolean; purchaseNo: string | null; dispatched: boolean; repeat?: boolean }>> {
+export async function finaliseInterfirmAction(input: InterfirmFormInput): Promise<Result<{ id: string; invoiceNo: string; linked: boolean; purchaseNo: string | null; dispatched: boolean; ewayBillNeeded: boolean; repeat?: boolean }>> {
   const g = await allow("interfirm.bill");
   if (!g.ok) return { ok: false, message: g.message };
   try {
@@ -56,7 +56,7 @@ export async function finaliseInterfirmAction(input: InterfirmFormInput): Promis
     const seller = await actingFirm();
     const r = await finaliseInterfirmSale(db, { ...v, lines: v.lines.map((l) => ({ ...l, gstPct: l.gstPct || null })), sellerFirmId: seller.id, by: { userId: g.me.id, name: g.me.name, teamMemberId: g.me.teamMemberId } });
     revalidatePath("/", "layout");
-    return { ok: true, data: { id: r.id, invoiceNo: r.invoiceNo, linked: r.linked, purchaseNo: r.purchaseNo, dispatched: r.dispatched, repeat: r.repeat } };
+    return { ok: true, data: { id: r.id, invoiceNo: r.invoiceNo, linked: r.linked, purchaseNo: r.purchaseNo, dispatched: r.dispatched, ewayBillNeeded: !!r.ewayBillNeeded, repeat: r.repeat } };
   } catch (e) {
     return fail(e, "interfirm finalise");
   }

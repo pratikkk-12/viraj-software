@@ -94,6 +94,9 @@ export function FirmForm({ firmId, initial }: { firmId: string | null; initial: 
           <Field label="Billing address" required error={e.address?.message} className="md:col-span-2">
             {(p) => <Textarea {...p} rows={2} {...register("address")} maxLength={400} />}
           </Field>
+          <Field label="PIN code" optional error={e.pincode?.message} helper="Needed for e-way bills">
+            {(p) => <Input {...p} inputMode="numeric" {...register("pincode")} maxLength={7} />}
+          </Field>
           <Field label="Phone" optional error={e.phone?.message}>
             {(p) => <Input {...p} type="tel" {...register("phone")} maxLength={20} />}
           </Field>

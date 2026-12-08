@@ -87,6 +87,8 @@ export const firms = pgTable(
     /** From the GSTIN (first two digits), or chosen when the firm has no GSTIN. */
     stateCode: text("state_code").notNull().default("27"),
     address: text("address").notNull().default(""),
+    /** For the e-way bill file. */
+    pincode: text("pincode"),
     phone: text("phone"),
     email: text("email"),
     /** Number prefixes, e.g. B2 (sales invoice B2/2026-27/0081), B2/PUR, B2/DN, B2/EXP. */
@@ -374,6 +376,9 @@ export const settings = pgTable("settings", {
     .default(sql`'{crm,customers,quotations,orders,planning,inventory,ratecard}'::text[]`),
   /** Which "Coming soon" list shows: "lab" (testing institute) or "dealer" (machinery dealer). */
   comingSoonSet: text("coming_soon_set").notNull().default("lab"),
+  /** Settings > E-way bill: needed above this goods value between states (paise), and each state's own limit within it. */
+  ewbInterStatePaise: bigint("ewb_inter_state_paise", { mode: "number" }).notNull().default(50_000_00),
+  ewbStateLimits: jsonb("ewb_state_limits").$type<Record<string, number>>().notNull().default({ "27": 1_00_000_00 }),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .default(sql`now()`)
@@ -810,6 +815,8 @@ export const invItems = pgTable(
     storagePlace: text("storage_place"),
     trackBatches: boolean("track_batches").notNull().default(false),
     hsnCode: text("hsn_code"),
+    /** The GST unit code the e-way bill site uses (NOS, LTR, SET...). */
+    gstUnit: text("gst_unit"),
     notes: text("notes"),
     isActive: boolean("is_active").notNull().default(true),
     // Products (dealers): model, GST rate, serial numbers, selling price, image and warranty.
@@ -1623,6 +1630,64 @@ export const receipts = pgTable(
     index("receipts_firm_date_idx").on(t.firmId, t.receivedOn),
   ],
 );
+
+/** Who did an e-way bill step and when. */
+export interface EwbStep {
+  at: string;
+  by: string | null;
+}
+/** An earlier e-way bill number of the bill, cancelled on the site. */
+export interface EwbCancelled {
+  ewbNo: string;
+  madeOn: string | null;
+  cancelledAt: string;
+  reason: string;
+  by: string | null;
+}
+
+/**
+ * The e-way bill of a tax or interfirm invoice (one per bill). Made when a bill that needs one is
+ * saved; the number is made on the government site and typed in later. It never changes the bill.
+ */
+export const ewayBills = pgTable(
+  "eway_bills",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    saleId: uuid("sale_id")
+      .notNull()
+      .references(() => sales.id),
+    firmId: uuid("firm_id")
+      .notNull()
+      .references(() => firms.id),
+    /** NEEDED, FILE_DOWNLOADED, MADE, CANCELLED, NOT_NEEDED (lib/ewaybill-rules). */
+    status: text("status").notNull().default("NEEDED"),
+    /** Why it was needed, in plain words, when the bill was saved. */
+    reason: text("reason"),
+    goodsValuePaise: paise("goods_value_paise").notNull(),
+    distanceKm: integer("distance_km"),
+    transMode: text("trans_mode").notNull().default("ROAD"),
+    vehicleNo: text("vehicle_no"),
+    transporterName: text("transporter_name"),
+    transporterId: text("transporter_id"),
+    transDocNo: text("trans_doc_no"),
+    transDocDate: date("trans_doc_date"),
+    ewbNo: text("ewb_no"),
+    madeOn: date("made_on"),
+    validTill: date("valid_till"),
+    cancelReason: text("cancel_reason"),
+    notNeededReason: text("not_needed_reason"),
+    /** Earlier numbers cancelled on the site. */
+    cancelledNos: jsonb("cancelled_nos").$type<EwbCancelled[]>().notNull().default([]),
+    fileDownloaded: jsonb("file_downloaded").$type<EwbStep>(),
+    numberEntered: jsonb("number_entered").$type<EwbStep>(),
+    cancelled: jsonb("cancelled").$type<EwbStep>(),
+    markedNotNeeded: jsonb("marked_not_needed").$type<EwbStep>(),
+    detailsChanged: jsonb("details_changed").$type<EwbStep>(),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("eway_bills_sale_idx").on(t.saleId), index("eway_bills_firm_status_idx").on(t.firmId, t.status)],
+);
+export type EwayBill = typeof ewayBills.$inferSelect;
 
 export const receiptLines = pgTable(
   "receipt_lines",

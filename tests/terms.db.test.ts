@@ -60,7 +60,7 @@ describe.skipIf(skip)("terms on invoices", () => {
 
   it("the demo gives every firm 'Standard' terms as the default for tax and interfirm invoices, with its own jurisdiction; Main Branch also has 'Subsidy sale'", async () => {
     const { termsSetsFor } = await import("@/db/terms-writer");
-    for (const [code, place] of [["MB", "Baramati"], ["B2", "Indapur"], ["B3", "Daund"], ["B4", "Phaltan"]] as const) {
+    for (const [code, place] of [["MB", "Baramati"], ["B2", "Indapur"], ["B3", "Daund"], ["B4", "Belagavi"]] as const) {
       for (const docType of ["TAX_INVOICE", "INTERFIRM_INVOICE"] as const) {
         const sets = await termsSetsFor(db, F[code].id, docType);
         const def = sets.find((t) => t.isDefault)!;

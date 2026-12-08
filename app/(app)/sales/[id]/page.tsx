@@ -1,3 +1,4 @@
+import { EwbPanel } from "@/components/ewaybill/ewaybill-panel";
 import { SavedTerms } from "@/components/terms/saved-terms";
 import type { Metadata } from "next";
 import { FileDown, Printer, Undo2 } from "lucide-react";
@@ -172,6 +173,7 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
           <Row label="Invoice total" value={formatINR(s.totals.total)} strong />
         </section>
       </div>
+      <EwbPanel saleId={s.id} data={s.ewb} />
       <SavedTerms terms={s.terms} />
       {s.canPay && s.leftPaise > 0 ? <PaymentPanel saleId={s.id} leftPaise={s.leftPaise} bankOptions={s.bankOptions} /> : null}
     </div>

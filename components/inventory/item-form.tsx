@@ -16,6 +16,7 @@ import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-changes";
 import { saveItemAction } from "@/lib/actions/inventory";
 import type { ItemFormOptions } from "@/lib/inventory-data";
 import { formatQty, parseQty } from "@/lib/inventory/numbers";
+import { GST_UNITS } from "@/lib/ewaybill-rules";
 import { cn } from "@/lib/utils";
 import { itemFormSchema, type ItemFormValues } from "@/lib/validation/inventory";
 
@@ -192,6 +193,19 @@ export function ItemForm({ itemId, initial, options, currentQty = "0" }: { itemI
               <Field label="GST rate (%)" optional error={e.gstPct?.message} helper="e.g. 12. Sample rate: confirm with your CA. Empty uses the rate in Settings.">
                 {(p) => <Input {...p} inputMode="decimal" {...register("gstPct")} maxLength={5} className="w-32" />}
               </Field>
+              <label className="flex flex-col gap-1.5 text-sm font-medium">
+                GST unit (for e-way bills)
+                <select {...register("gstUnit")} className="h-11 rounded-xl border bg-card px-3 text-base">
+                  <option value="">Choose…</option>
+                  {Object.entries(GST_UNITS).map(([code, label]) => (
+                    <option key={code} value={code}>
+                      {code}: {label}
+                    </option>
+                  ))}
+                </select>
+                <span className="text-xs font-normal text-muted-foreground">e.g. NOS for machines, LTR for oil, SET for a kit</span>
+                {e.gstUnit?.message ? <span className="text-xs font-normal text-destructive">{e.gstUnit.message}</span> : null}
+              </label>
               <Field label="Selling price (₹, before GST)" optional error={e.sellingPrice?.message} helper="The default price on a sale. Sales staff can see it.">
                 {(p) => <Input {...p} inputMode="decimal" {...register("sellingPrice")} maxLength={14} />}
               </Field>

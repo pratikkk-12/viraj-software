@@ -8,6 +8,7 @@ export const SETTINGS_TABS: { href: string; label: string; perms: Permission[] }
   { href: "/settings", label: "General", perms: ["settings.edit"] },
   { href: "/settings/firms", label: "Firms", perms: ["settings.edit", "bank_accounts.manage"] },
   { href: "/settings/terms", label: "Terms", perms: ["terms.manage"] },
+  { href: "/settings/ewaybill", label: "E-way bill", perms: ["settings.edit"] },
   { href: "/settings/modules", label: "Modules", perms: ["settings.edit"] },
   { href: "/settings/users", label: "Users", perms: ["users.manage"] },
   { href: "/settings/roles", label: "Roles", perms: ["users.manage"] },

@@ -40,6 +40,7 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
           gstin: f.gstin ?? "",
           stateCode: f.stateCode,
           address: f.address,
+          pincode: f.pincode ?? "",
           phone: f.phone ?? "",
           email: f.email ?? "",
           salesPrefix: f.salesPrefix,

@@ -5,6 +5,7 @@
  */
 import "server-only";
 import { termsForForm } from "@/lib/terms-data";
+import { ewbPanel, ewbSaleArgs } from "@/lib/ewaybill-data";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { db } from "@/db";
@@ -66,6 +67,7 @@ export async function getInterfirmSale(id: string) {
     progress(db, id),
   ]);
   const lp = linked[0];
+  const ewb = await ewbPanel(me, ewbSaleArgs(s, seller.stateCode));
   return {
     id: s.id,
     invoiceNo: s.invoiceNo,
@@ -101,6 +103,7 @@ export async function getInterfirmSale(id: string) {
       units: units.filter((u) => u.lineId === l.id).map((u) => ({ serialNo: u.serialNo, status: u.status, received: receipts.some((r) => r.unitId === u.unitId) })),
     })),
     terms: s.termsLines?.length ? { name: s.termsName, lines: s.termsLines } : null,
+    ewb,
     note: s.note,
     createdByName: s.createdByName,
   };

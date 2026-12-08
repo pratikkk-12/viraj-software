@@ -238,8 +238,14 @@ describe.skipIf(skip)("Viraj Agro: interfirm sale (their #1 priority)", () => {
     const free = (await db.select().from(s.serialUnits).where(and(eq(s.serialUnits.firmId, F.MB.id), eq(s.serialUnits.status, "AVAILABLE"), eq(s.serialUnits.itemId, rt5.id)))).slice(0, 2);
     const mbBefore = await stock(F.MB.id, rt5.id);
     const b4Before = (await stock(F.B4.id, rt5.id)) ?? { qtyOnHand: "0.000", qtyInTransit: "0.000" };
-    const sale = await finaliseInterfirmSale(db, { sellerFirmId: F.MB.id, buyerFirmId: F.B4.id, dispatch: { vehicleNo: "MH 42 A 1" }, lines: [{ itemId: rt5.id, serials: free.map((u) => u.serialNo), ratePaise: 66_000_00 }] }, opts);
-    expect(sale.dispatched).toBe(true);
+    const fin = await finaliseInterfirmSale(db, { sellerFirmId: F.MB.id, buyerFirmId: F.B4.id, dispatch: { vehicleNo: "MH 42 A 1" }, lines: [{ itemId: rt5.id, serials: free.map((u) => u.serialNo), ratePaise: 66_000_00 }] }, opts);
+    // Branch 4 is in another state: ₹1,47,840 needs an e-way bill, so "Finalise and dispatch" finalises and dispatch waits for the number.
+    expect(fin).toMatchObject({ dispatched: false, ewayBillNeeded: true });
+    const { enterEwbNumber } = await import("@/db/ewaybill-writer");
+    const { dispatchInterfirmSale } = await import("@/db/interfirm-writer");
+    await enterEwbNumber(db, fin.id, { ewbNo: "181299990001", madeOn: TODAY, validTill: TODAY }, { today: TODAY });
+    await dispatchInterfirmSale(db, fin.id, { vehicleNo: "MH 42 A 1" }, opts);
+    const sale = fin;
     expect(Number((await stock(F.MB.id, rt5.id)).qtyOnHand)).toBe(Number(mbBefore.qtyOnHand) - 2);
     expect(Number((await stock(F.B4.id, rt5.id)).qtyInTransit)).toBe(Number(b4Before.qtyInTransit) + 2);
     expect((await unit(free[0].serialNo)).status).toBe("IN_TRANSIT");

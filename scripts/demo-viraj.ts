@@ -10,7 +10,10 @@ import { and, eq } from "drizzle-orm";
 import type { DB, Tx } from "../db/client";
 import { createItem, createSupplier } from "../db/inv-master-writer";
 import { createSupplierPurchase } from "../db/purchase-writer";
-import { finaliseInterfirmSale, receiveShipment } from "../db/interfirm-writer";
+import { dispatchInterfirmSale, finaliseInterfirmSale, receiveShipment, type InterfirmInput } from "../db/interfirm-writer";
+import { cancelEwb, enterEwbNumber, markEwbFileDownloaded, markEwbNotNeeded, saveEwbDetails } from "../db/ewaybill-writer";
+import { validityDays } from "../lib/ewaybill-rules";
+import { stateFromGstin } from "../lib/firms";
 import { saveAndDeliverSale } from "../db/sale-writer";
 import { saveBankAccount } from "../db/bank-account-writer";
 import { saveTermsSet } from "../db/terms-writer";
@@ -24,11 +27,13 @@ import { addDays, todayInIndia } from "../lib/tickets";
 import { EMPTY_ITEM_FORM, EMPTY_SUPPLIER_FORM } from "../lib/validation/inventory";
 
 export const VIRAJ_FIRMS = [
-  { code: "MB", shortName: "Main Branch", legalName: "Viraj Agro Products, Main Branch", ownerName: "Sample owner", gstin: "27AAKFV1001A1Z5", address: "Sample address: Market Yard Road, Baramati 413 102, Maharashtra", phone: "+91 98220 00001", email: "mainbranch@viraj-agro.example" },
-  { code: "B2", shortName: "Branch 2", legalName: "Viraj Agro Products, Branch 2", ownerName: "Sample owner", gstin: "27AAKFV2002B1Z3", address: "Sample address: Station Road, Indapur 413 106, Maharashtra", phone: "+91 98220 00002", email: "branch2@viraj-agro.example" },
-  { code: "B3", shortName: "Branch 3", legalName: "Viraj Agro Products, Branch 3", ownerName: "Sample owner", gstin: "27AAKFV3003C1Z1", address: "Sample address: Bhigwan Road, Daund 413 801, Maharashtra", phone: "+91 98220 00003", email: "branch3@viraj-agro.example" },
-  { code: "B4", shortName: "Branch 4", legalName: "Viraj Agro Products, Branch 4", ownerName: "Sample owner", gstin: "27AAKFV4004D1ZX", address: "Sample address: Pune-Solapur Highway, Phaltan 415 523, Maharashtra", phone: "+91 98220 00004", email: "branch4@viraj-agro.example" },
+  { code: "MB", shortName: "Main Branch", legalName: "Viraj Agro Products, Main Branch", ownerName: "Sample owner", gstin: "27AAKFV1001A1Z5", address: "Sample address: Market Yard Road, Baramati 413 102, Maharashtra", pincode: "413102", phone: "+91 98220 00001", email: "mainbranch@viraj-agro.example" },
+  { code: "B2", shortName: "Branch 2", legalName: "Viraj Agro Products, Branch 2", ownerName: "Sample owner", gstin: "27AAKFV2002B1Z3", address: "Sample address: Station Road, Indapur 413 106, Maharashtra", pincode: "413106", phone: "+91 98220 00002", email: "branch2@viraj-agro.example" },
+  { code: "B3", shortName: "Branch 3", legalName: "Viraj Agro Products, Branch 3", ownerName: "Sample owner", gstin: "27AAKFV3003C1Z1", address: "Sample address: Bhigwan Road, Daund 413 801, Maharashtra", pincode: "413801", phone: "+91 98220 00003", email: "branch3@viraj-agro.example" },
+  { code: "B4", shortName: "Branch 4", legalName: "Viraj Agro Products, Branch 4", ownerName: "Sample owner", gstin: "29AAKFV4004D1ZT", address: "Sample address: Pune-Bengaluru Highway, Belagavi 590 016, Karnataka", pincode: "590016", phone: "+91 98220 00004", email: "branch4@viraj-agro.example" },
 ] as const;
+
+/** Branch 4 is out of state (a sample Karnataka GSTIN: a placeholder until the real state is confirmed). */
 
 /** Sample GST rates and HSN codes: confirm with the CA. */
 const ROTAVATOR_WARRANTY = [
@@ -39,13 +44,13 @@ const ROTAVATOR_WARRANTY = [
 const CULTIVATOR_WARRANTY = [{ part: "Frame", months: "12", covers: "Cracks and weld failures in normal use", excludes: "Accident damage, bent tynes from stones" }];
 
 export const VIRAJ_PRODUCTS = [
-  { key: "RT5", name: "Rotavator 5 ft", model: "VR-5", hsn: "8432", gst: "12", sell: "78000", buy: 60_000_00, unit: "nos", cat: "Machines", serial: true, warranty: ROTAVATOR_WARRANTY, prefix: "RT-" },
-  { key: "RT6", name: "Rotavator 6 ft", model: "VR-6", hsn: "8432", gst: "12", sell: "84000", buy: 65_500_00, unit: "nos", cat: "Machines", serial: true, warranty: ROTAVATOR_WARRANTY, prefix: "RS-" },
-  { key: "RT7", name: "Rotavator 7 ft", model: "VR-7", hsn: "8432", gst: "12", sell: "92000", buy: 72_000_00, unit: "nos", cat: "Machines", serial: true, warranty: ROTAVATOR_WARRANTY, prefix: "RX-" },
-  { key: "CV9", name: "Cultivator 9 tyne", model: "VC-9", hsn: "8432", gst: "12", sell: "32000", buy: 24_500_00, unit: "nos", cat: "Machines", serial: true, warranty: CULTIVATOR_WARRANTY, prefix: "CV-" },
-  { key: "BLD", name: "Rotavator blades (set of 36)", model: "L-type", hsn: "8432", gst: "12", sell: "4800", buy: 3_600_00, unit: "set", cat: "Spare parts", serial: false, warranty: [], prefix: "" },
-  { key: "OIL", name: "Gearbox oil 5 L", model: "EP 90", hsn: "2710", gst: "18", sell: "1450", buy: 1_050_00, unit: "can", cat: "Oil & lubricants", serial: false, warranty: [], prefix: "" },
-  { key: "BLT", name: "Bolt kit", model: "Blade bolts and nuts (36)", hsn: "7318", gst: "18", sell: "350", buy: 220_00, unit: "set", cat: "Spare parts", serial: false, warranty: [], prefix: "" },
+  { key: "RT5", gstUnit: "NOS", name: "Rotavator 5 ft", model: "VR-5", hsn: "8432", gst: "12", sell: "78000", buy: 60_000_00, unit: "nos", cat: "Machines", serial: true, warranty: ROTAVATOR_WARRANTY, prefix: "RT-" },
+  { key: "RT6", gstUnit: "NOS", name: "Rotavator 6 ft", model: "VR-6", hsn: "8432", gst: "12", sell: "84000", buy: 65_500_00, unit: "nos", cat: "Machines", serial: true, warranty: ROTAVATOR_WARRANTY, prefix: "RS-" },
+  { key: "RT7", gstUnit: "NOS", name: "Rotavator 7 ft", model: "VR-7", hsn: "8432", gst: "12", sell: "92000", buy: 72_000_00, unit: "nos", cat: "Machines", serial: true, warranty: ROTAVATOR_WARRANTY, prefix: "RX-" },
+  { key: "CV9", gstUnit: "NOS", name: "Cultivator 9 tyne", model: "VC-9", hsn: "8432", gst: "12", sell: "32000", buy: 24_500_00, unit: "nos", cat: "Machines", serial: true, warranty: CULTIVATOR_WARRANTY, prefix: "CV-" },
+  { key: "BLD", gstUnit: "SET", name: "Rotavator blades (set of 36)", model: "L-type", hsn: "8432", gst: "12", sell: "4800", buy: 3_600_00, unit: "set", cat: "Spare parts", serial: false, warranty: [], prefix: "" },
+  { key: "OIL", gstUnit: "CAN", name: "Gearbox oil 5 L", model: "EP 90", hsn: "2710", gst: "18", sell: "1450", buy: 1_050_00, unit: "can", cat: "Oil & lubricants", serial: false, warranty: [], prefix: "" },
+  { key: "BLT", gstUnit: "SET", name: "Bolt kit", model: "Blade bolts and nuts (36)", hsn: "7318", gst: "18", sell: "350", buy: 220_00, unit: "set", cat: "Spare parts", serial: false, warranty: [], prefix: "" },
 ] as const;
 export type ProductKey = (typeof VIRAJ_PRODUCTS)[number]["key"];
 
@@ -69,11 +74,11 @@ export const VIRAJ_BANKS: Record<string, { nickname: string; bankName: string; a
   ],
   B2: [{ nickname: "BOM Current", bankName: "Bank of Maharashtra", accountNo: "60311852290", ifsc: "MAHB0000321", branch: "Indapur", upiId: "virajb2@mahb" }],
   B3: [{ nickname: "SBI Current", bankName: "State Bank of India", accountNo: "39207730053", ifsc: "SBIN0000552", branch: "Daund", upiId: "virajb3@sbi" }],
-  B4: [{ nickname: "Canara Current", bankName: "Canara Bank", accountNo: "2614201007781", ifsc: "CNRB0002614", branch: "Phaltan", upiId: null }],
+  B4: [{ nickname: "Canara Current", bankName: "Canara Bank", accountNo: "2614201007781", ifsc: "CNRB0002614", branch: "Belagavi", upiId: null }],
 };
 
 /** Each firm's jurisdiction town for the sample terms. */
-const VIRAJ_JURISDICTION: Record<string, string> = { MB: "Baramati", B2: "Indapur", B3: "Daund", B4: "Phaltan" };
+const VIRAJ_JURISDICTION: Record<string, string> = { MB: "Baramati", B2: "Indapur", B3: "Daund", B4: "Belagavi" };
 const SAMPLE = " (sample, owner to confirm)";
 
 /** Sample terms (the owner still has to confirm the wording): "Standard" for every firm, plus "Subsidy sale" at Main Branch. */
@@ -108,7 +113,7 @@ export async function loadVirajMasters(db: DB | Tx, log: (m: string) => void): P
       .values({
         ...(i === 0 ? { id: s.DEFAULT_FIRM_ID, isPrimary: true } : {}),
         ...f,
-        stateCode: "27",
+        stateCode: stateFromGstin(f.gstin) ?? "27",
         salesPrefix: f.code,
         purchasePrefix: `${f.code}/PUR`,
         deliveryPrefix: `${f.code}/DN`,
@@ -143,6 +148,7 @@ export async function loadVirajMasters(db: DB | Tx, log: (m: string) => void): P
       model: p.model,
       gstPct: p.gst,
       hasSerials: p.serial,
+      gstUnit: p.gstUnit,
       sellingPrice: p.sell,
       warrantyParts: [...p.warranty],
       storagePlace: p.serial ? "Yard" : "Spares rack",
@@ -171,22 +177,28 @@ export function serialMaker() {
 
 /** 10 farmers in different villages (sample names and mobiles). Customer A is from their own worked example. */
 export const VIRAJ_FARMERS = [
-  { name: "Customer A", mobile: "9876500001", village: "Nimgaon", taluka: "Indapur", district: "Pune" },
-  { name: "Sanjay Patil", mobile: "9876500002", village: "Lasurne", taluka: "Indapur", district: "Pune" },
-  { name: "Sanjay Patil", mobile: "9876500003", village: "Kalas", taluka: "Indapur", district: "Pune" },
-  { name: "Vitthal Jagtap", mobile: "9876500004", village: "Malegaon", taluka: "Baramati", district: "Pune" },
-  { name: "Suresh Kale", mobile: "9876500005", village: "Pandare", taluka: "Baramati", district: "Pune" },
-  { name: "Balasaheb Shinde", mobile: "9876500006", village: "Kedgaon", taluka: "Daund", district: "Pune" },
-  { name: "Dattatray Gaikwad", mobile: "9876500007", village: "Yavat", taluka: "Daund", district: "Pune" },
-  { name: "Mahadev Nimbalkar", mobile: "9876500008", village: "Tardgaon", taluka: "Phaltan", district: "Satara" },
-  { name: "Ashok Bhosale", mobile: "9876500009", village: "Sakharwadi", taluka: "Phaltan", district: "Satara" },
-  { name: "Shree Ganesh Farms LLP", mobile: "9876500010", village: "Bhigwan", taluka: "Indapur", district: "Pune", gstin: "27AAJFS4321K1Z8", business: true },
+  { name: "Customer A", mobile: "9876500001", village: "Nimgaon", pincode: "413130", taluka: "Indapur", district: "Pune" },
+  { name: "Sanjay Patil", mobile: "9876500002", village: "Lasurne", pincode: "413104", taluka: "Indapur", district: "Pune" },
+  { name: "Sanjay Patil", mobile: "9876500003", village: "Kalas", pincode: "413105", taluka: "Indapur", district: "Pune" },
+  { name: "Vitthal Jagtap", mobile: "9876500004", village: "Malegaon", pincode: "413115", taluka: "Baramati", district: "Pune" },
+  { name: "Suresh Kale", mobile: "9876500005", village: "Pandare", pincode: "413110", taluka: "Baramati", district: "Pune" },
+  { name: "Balasaheb Shinde", mobile: "9876500006", village: "Kedgaon", pincode: "412203", taluka: "Daund", district: "Pune" },
+  { name: "Dattatray Gaikwad", mobile: "9876500007", village: "Yavat", pincode: "412214", taluka: "Daund", district: "Pune" },
+  { name: "Mahadev Nimbalkar", mobile: "9876500008", village: "Tardgaon", pincode: "415528", taluka: "Phaltan", district: "Satara" },
+  { name: "Ashok Bhosale", mobile: "9876500009", village: "Sakharwadi", pincode: "415522", taluka: "Phaltan", district: "Satara" },
+  { name: "Shree Ganesh Farms LLP", mobile: "9876500010", village: "Bhigwan", pincode: "413130", taluka: "Indapur", district: "Pune", gstin: "27AAJFS4321K1Z8", business: true },
+] as const;
+
+/** Farmers near Branch 4 (Karnataka, sample names and mobiles): Branch 4's customer sales go to them. */
+export const VIRAJ_KA_FARMERS = [
+  { name: "Basavaraj Patil", mobile: "9876500011", village: "Hukkeri", pincode: "591309", taluka: "Hukkeri", district: "Belagavi", state: "Karnataka", stateCode: "29" },
+  { name: "Mallappa Kamble", mobile: "9876500012", village: "Gokak", pincode: "591307", taluka: "Gokak", district: "Belagavi", state: "Karnataka", stateCode: "29" },
 ] as const;
 
 /** Customers are shared by all firms. Retail fields: type, mobile (the main search key), village, taluka, district. */
-export async function loadVirajCustomers(db: DB | Tx) {
+export async function loadVirajCustomers(db: DB | Tx, list: readonly (typeof VIRAJ_FARMERS)[number][] | readonly (typeof VIRAJ_KA_FARMERS)[number][] = VIRAJ_FARMERS) {
   const out: s.Customer[] = [];
-  for (const f of VIRAJ_FARMERS) {
+  for (const f of list) {
     const business = "business" in f && f.business;
     const [row] = await db
       .insert(s.customers)
@@ -200,9 +212,9 @@ export async function loadVirajCustomers(db: DB | Tx) {
         category: "MSME",
         addressLine1: `At post ${f.village}`,
         city: f.village,
-        state: "Maharashtra",
-        stateCode: "27",
-        pincode: "",
+        state: "state" in f ? f.state : "Maharashtra",
+        stateCode: "stateCode" in f ? f.stateCode : "27",
+        pincode: f.pincode,
         gstRegistered: business,
         gstin: "gstin" in f ? f.gstin : null,
         pan: "gstin" in f ? f.gstin.slice(2, 12) : "",
@@ -281,6 +293,60 @@ export async function stockUpFirms(db: DB | Tx, x: VirajContext, rnd: () => numb
   return serial;
 }
 
+/** Sample e-way bill numbers (12 digits), the same after every reset. */
+let ewbSeq = 0;
+const nextEwbNo = () => `1812${String(40_000_000 + ++ewbSeq).padStart(8, "0")}`;
+/** Road distance from Main Branch to each branch (sample). */
+const KM_FROM_MB: Record<string, number> = { B2: 48, B3: 66, B4: 385 };
+
+/**
+ * An interfirm sale as it is done now: finalised; when an e-way bill is needed, the file is uploaded
+ * on the site and its number entered; then dispatched (dispatch waits for the number).
+ */
+async function interfirmWithEwb(db: DB | Tx, input: InterfirmInput & { dispatch: NonNullable<InterfirmInput["dispatch"]> }, km: number, opts: { today: string; at: Date; dispatchAt: Date }) {
+  const { dispatch, ...rest } = input;
+  const sale = await finaliseInterfirmSale(db, rest, { today: opts.today, at: opts.at });
+  if (sale.ewayBillNeeded) {
+    await saveEwbDetails(db as DB, sale.id, { distanceKm: km, transMode: "ROAD", vehicleNo: dispatch.vehicleNo }, { by: input.by });
+    await markEwbFileDownloaded(db, [sale.id], { by: { name: "Sneha Kulkarni" } });
+    await enterEwbNumber(db as DB, sale.id, { ewbNo: nextEwbNo(), madeOn: opts.today, validTill: addDays(opts.today, validityDays(km)) }, { by: { name: "Sneha Kulkarni" }, today: opts.today });
+  }
+  const d = await dispatchInterfirmSale(db, sale.id, dispatch, { by: input.by, today: opts.today, at: opts.dispatchAt });
+  return { ...sale, dispatched: true, deliveryNo: d.deliveryNo };
+}
+
+/**
+ * E-way bills of customer sales, in every status: older ones made (one cancelled on the site, one
+ * marked Not needed); the last 10 days still to make (one file already downloaded).
+ */
+export async function virajEwayBills(db: DB | Tx, x: VirajContext) {
+  const open = await db
+    .select({ saleId: s.ewayBills.saleId, invoiceDate: s.sales.invoiceDate, vehicle: s.sales.vehicleNo })
+    .from(s.ewayBills)
+    .innerJoin(s.sales, eq(s.sales.id, s.ewayBills.saleId))
+    .where(and(eq(s.ewayBills.status, "NEEDED"), eq(s.sales.kind, "RETAIL")))
+    .orderBy(s.sales.invoiceDate, s.sales.invoiceNo);
+  const cut = addDays(x.today, -10);
+  const older = open.filter((o) => o.invoiceDate < cut);
+  const recent = open.filter((o) => o.invoiceDate >= cut);
+  const by = { name: "Sneha Kulkarni" };
+  for (const [i, o] of older.entries()) {
+    const km = 12 + ((i * 7) % 40);
+    await saveEwbDetails(db as DB, o.saleId, { distanceKm: km, transMode: "ROAD", vehicleNo: ["MH 42 T 7781", "MH 42 AQ 2210", "KA 22 M 4410"][i % 3] }, { by });
+    if (i === 3) {
+      await markEwbNotNeeded(db as DB, o.saleId, "Sample: the customer took the machine from the shop in his own tractor trolley", { by });
+      continue;
+    }
+    await enterEwbNumber(db as DB, o.saleId, { ewbNo: nextEwbNo(), madeOn: o.invoiceDate, validTill: addDays(o.invoiceDate, 1) }, { by, today: o.invoiceDate });
+    if (i === 2) await cancelEwb(db as DB, o.saleId, "Sample: wrong vehicle number on the e-way bill", { by });
+  }
+  if (recent[0]) {
+    await saveEwbDetails(db as DB, recent[0].saleId, { distanceKm: 28, transMode: "ROAD", vehicleNo: "MH 42 T 7781" }, { by });
+    await markEwbFileDownloaded(db, [recent[0].saleId], { by });
+  }
+  x.log(`  E-way bills: ${older.length - 1} made (1 then cancelled), 1 not needed, ${recent.length} still to make.`);
+}
+
 /** India time on a day, e.g. ist("2026-01-08", 11, 30). */
 export const ist = (day: string, hh = 11, mm = 0) => new Date(`${day}T${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:00+05:30`);
 
@@ -290,7 +356,7 @@ export const ist = (day: string, hh = 11, mm = 0) => new Date(`${day}T${String(h
  * In transit, so the demo can scan it live.
  */
 export async function workedExampleInterfirm(db: DB | Tx, x: VirajContext) {
-  const sale = await finaliseInterfirmSale(
+  const sale = await interfirmWithEwb(
     db,
     {
       sellerFirmId: x.firms.MB.id,
@@ -300,6 +366,7 @@ export async function workedExampleInterfirm(db: DB | Tx, x: VirajContext) {
       dispatch: { vehicleNo: "MH 42 T 7781", driverName: "Ramesh Jadhav" },
       by: { name: "Kiran Deshmukh" },
     },
+    KM_FROM_MB.B2,
     { today: "2026-01-05", at: ist("2026-01-05", 10, 15), dispatchAt: ist("2026-01-05", 16, 40) },
   );
   await receiveShipment(db, { saleId: sale.id, firmId: x.firms.B2.id, serials: ["RT-101"], by: { name: "Santosh Gaikwad" } }, { today: "2026-01-08", at: ist("2026-01-08", 11, 5) });
@@ -328,7 +395,7 @@ export async function workedExampleSale(db: DB | Tx, x: VirajContext, customerA:
  * in every firm, Main Branch supplying the branches (interfirm, dispatched and received), restocking,
  * and expenses. Fixed random seed: the same story after every reset.
  */
-export async function loadVirajVolume(db: DB | Tx, x: VirajContext, farmers: s.Customer[], rnd: () => number, serial: (prefix: string, n: number) => string[]) {
+export async function loadVirajVolume(db: DB | Tx, x: VirajContext, farmers: s.Customer[], rnd: () => number, serial: (prefix: string, n: number) => string[], kaFarmers: s.Customer[] = farmers) {
   const pick = <T,>(list: readonly T[]) => list[Math.floor(rnd() * list.length)];
   const people: Record<string, string> = { MB: "Rahul More", B2: "Priya Shinde", B3: "Ganesh Jadhav", B4: "Vitthal Kadam" };
   const codes = ["MB", "B2", "B3", "B4"] as const;
@@ -359,7 +426,7 @@ export async function loadVirajVolume(db: DB | Tx, x: VirajContext, farmers: s.C
       if (units.length) {
         const byItem = new Map<string, string[]>();
         for (const u of units) byItem.set(u.itemId, [...(byItem.get(u.itemId) ?? []), u.serialNo]);
-        const sale = await finaliseInterfirmSale(
+        const sale = await interfirmWithEwb(
           db,
           {
             sellerFirmId: x.firms.MB.id,
@@ -369,6 +436,7 @@ export async function loadVirajVolume(db: DB | Tx, x: VirajContext, farmers: s.C
             dispatch: { vehicleNo: pick(["MH 42 T 7781", "MH 42 AQ 2210", "MH 12 KR 9081"]), driverName: pick(["Ramesh Jadhav", "Sunil Mane"]) },
             by: { name: "Kiran Deshmukh" },
           },
+          KM_FROM_MB[to],
           { today: day, at: at(10), dispatchAt: at(15) },
         );
         counts.interfirm++;
@@ -381,7 +449,9 @@ export async function loadVirajVolume(db: DB | Tx, x: VirajContext, farmers: s.C
     for (const c of codes) {
       if (rnd() > (c === "MB" ? 0.16 : 0.1)) continue;
       const firm = x.firms[c];
-      const farmer = farmers[Math.floor(rnd() * farmers.length)];
+      // Branch 4 (out of state) sells to farmers near it; the same random draw either way.
+      const near = c === "B4" ? kaFarmers : farmers;
+      const farmer = near[Math.floor(rnd() * near.length)];
       const lines: { itemId: string; serials?: string[]; qty?: string; ratePaise: number; discountPaise?: number }[] = [];
       if (rnd() < 0.6) {
         const u = pick(await available(firm.id));
@@ -428,6 +498,7 @@ export async function loadVirajVolume(db: DB | Tx, x: VirajContext, farmers: s.C
 export async function loadVirajDemo(db: DB | Tx, opts: { log?: (m: string) => void } = {}) {
   const log = opts.log ?? (() => {});
   const rnd = seeded();
+  ewbSeq = 0;
   const x = await loadVirajMasters(db, log);
   log("Their worked example: Main Branch buys RT-101 and RT-102 at ₹60,000 each...");
   await workedExamplePurchase(db, x);
@@ -437,10 +508,13 @@ export async function loadVirajDemo(db: DB | Tx, opts: { log?: (m: string) => vo
   const serial = await stockUpFirms(db, x, rnd);
   log("Adding 10 farmers in different villages...");
   const farmers = await loadVirajCustomers(db);
+  const kaFarmers = await loadVirajCustomers(db, VIRAJ_KA_FARMERS);
   log("Their worked example: Branch 2 delivered RT-101 to Customer A on 10 Jan 2026 at ₹78,000 (DEL-042)...");
   await workedExampleSale(db, x, farmers[0]);
   log("Six months of sales, interfirm supplies, restocking and expenses...");
-  await loadVirajVolume(db, x, farmers.slice(1), rnd, serial);
+  await loadVirajVolume(db, x, farmers.slice(1), rnd, serial, kaFarmers);
+  log("E-way bills in every status...");
+  await virajEwayBills(db, x);
   // A stock count done at Branch 3 last month (the spares shelf).
   const c = await startCount(db, { firmId: x.firms.B3.id, categoryId: (await db.select().from(s.invCategories).where(eq(s.invCategories.name, "Spare parts")))[0].id }, { today: addDays(x.today, -30) });
   for (const l of await db.select().from(s.invCountLines).where(eq(s.invCountLines.countId, c.id))) await saveCountLine(db, l.id, l.systemQty);

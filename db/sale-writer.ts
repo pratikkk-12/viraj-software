@@ -18,6 +18,9 @@ import { partStatus, warrantyFrom } from "../lib/warranty";
 import type { DB, Tx } from "./client";
 import { nextFirmNumber, resolveFirm } from "./firm-writer";
 import { productsFor } from "./purchase-writer";
+import { openEwbOnSave } from "./ewaybill-writer";
+import { PIN_REGEX } from "../lib/ewaybill-rules";
+import { stateByCode } from "../lib/india";
 import { once } from "./request-key";
 import { resolveTerms, termsColumns, type TermsChoice } from "./terms-writer";
 import { overpaidMessage, postReceipt } from "./receipt-writer";
@@ -97,7 +100,8 @@ export async function saveAndDeliverSale(db: DB | Tx, input: SaleInput, opts: { 
         if (why) throw new UserFacingError(why);
       }
 
-      const intraState = isIntraState(firm.stateCode, stateFromGstin(cust.gstin) ?? cust.stateCode);
+      const buyerState = stateFromGstin(cust.gstin) ?? cust.stateCode;
+      const intraState = isIntraState(firm.stateCode, buyerState);
       let totals;
       try {
         totals = tradeTotals(
@@ -146,6 +150,8 @@ export async function saveAndDeliverSale(db: DB | Tx, input: SaleInput, opts: { 
           createdAt: at,
         })
         .returning();
+      // The e-way bill, when this bill needs one (made later on the government site; the sale is never blocked).
+      const ewb = await openEwbOnSave(tx, sale, { from: firm.stateCode, to: buyerState || firm.stateCode });
 
       let warrantyCount = 0;
       for (const [n, t] of totals.lines.entries()) {
@@ -178,7 +184,7 @@ export async function saveAndDeliverSale(db: DB | Tx, input: SaleInput, opts: { 
       // The new bill is already ours alone (inserted in this transaction), so nothing else can pay it meanwhile.
       const receipt = input.payments?.length ? await postReceipt(tx, { firm, saleId: sale.id, duePaise: totals.totalPaise, label: num.no }, { lines: input.payments, receivedOn: invoiceDate }, { by: input.by, today, at }) : null;
       await reportActivity(tx, { area: "Sales", action: "sold", summary: `Sale ${num.no} to ${cust.companyName} (${firm.shortName}), delivered ${deliveryNo}`, entityType: "sale", entityId: sale.id });
-      return { id: sale.id, invoiceNo: num.no, deliveryNo, totalPaise: totals.totalPaise, warranties: warrantyCount, receiptId: receipt?.id ?? null, receiptNo: receipt?.receiptNo ?? null };
+      return { id: sale.id, invoiceNo: num.no, deliveryNo, totalPaise: totals.totalPaise, warranties: warrantyCount, receiptId: receipt?.id ?? null, receiptNo: receipt?.receiptNo ?? null, ewayBillNeeded: ewb.needed };
     }),
   );
 }
@@ -193,6 +199,10 @@ export interface RetailCustomerInput {
   district?: string | null;
   address?: string | null;
   gstin?: string | null;
+  /** GST state code (from the GSTIN when there is one). Default Maharashtra. */
+  stateCode?: string | null;
+  /** Needed only when a bill to this customer needs an e-way bill. */
+  pincode?: string | null;
   type: "FARMER" | "BUSINESS";
 }
 
@@ -215,12 +225,15 @@ function checkRetail(v: RetailCustomerInput) {
   const gstin = v.gstin?.trim().toUpperCase() || null;
   if (gstin && !GSTIN_REGEX.test(gstin)) throw new UserFacingError("This GST number doesn't look right. Please check it, e.g. 27AABCU9603R1ZM.");
   if (v.type !== "FARMER" && v.type !== "BUSINESS") throw new UserFacingError("Please choose Farmer or Business.");
-  return { name, mobile, gstin };
+  const pincode = (v.pincode ?? "").replace(/\s/g, "");
+  if (pincode && !PIN_REGEX.test(pincode)) throw new UserFacingError("The PIN code has 6 digits, e.g. 413102.");
+  const stateCode = stateFromGstin(gstin) ?? (stateByCode(v.stateCode) ? v.stateCode! : "27");
+  return { name, mobile, gstin, pincode, stateCode, state: stateByCode(stateCode)?.name ?? "Maharashtra" };
 }
 
 /** Adds a retail customer. A customer with the same mobile is offered instead ("Link repeat purchases to a verified customer record"). */
 export async function createRetailCustomer(db: DB | Tx, v: RetailCustomerInput) {
-  const { name, mobile, gstin } = checkRetail(v);
+  const { name, mobile, gstin, pincode, stateCode, state } = checkRetail(v);
   return db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(4242301)`);
     const dup = await customerByMobile(tx, mobile);
@@ -238,9 +251,9 @@ export async function createRetailCustomer(db: DB | Tx, v: RetailCustomerInput) 
         category: "MSME",
         addressLine1: v.address?.trim() || (village ? `At post ${village}` : ""),
         city: village ?? "",
-        state: "Maharashtra",
-        stateCode: stateFromGstin(gstin) ?? "27",
-        pincode: "",
+        state,
+        stateCode,
+        pincode,
         gstRegistered: !!gstin,
         gstin,
         pan: gstin ? gstin.slice(2, 12) : "",
@@ -256,13 +269,13 @@ export async function createRetailCustomer(db: DB | Tx, v: RetailCustomerInput) 
 }
 
 export async function updateRetailCustomer(db: DB | Tx, id: string, v: RetailCustomerInput) {
-  const { name, mobile, gstin } = checkRetail(v);
+  const { name, mobile, gstin, pincode, stateCode, state } = checkRetail(v);
   return db.transaction(async (tx) => {
     const dup = await customerByMobile(tx, mobile);
     if (dup && dup.id !== id) throw new UserFacingError(`${dup.companyName}${dup.village ? ` (${dup.village})` : ""} already has the mobile ${mobile}.`);
     const [row] = await tx
       .update(customers)
-      .set({ companyName: name, customerType: v.type, mobile, village: v.village?.trim() || null, taluka: v.taluka?.trim() || null, district: v.district?.trim() || null, addressLine1: v.address?.trim() || "", gstin, gstRegistered: !!gstin, stateCode: stateFromGstin(gstin) ?? "27", pocName: name, pocPhone: mobile })
+      .set({ companyName: name, customerType: v.type, mobile, village: v.village?.trim() || null, taluka: v.taluka?.trim() || null, district: v.district?.trim() || null, addressLine1: v.address?.trim() || "", gstin, gstRegistered: !!gstin, state, stateCode, pincode, pocName: name, pocPhone: mobile })
       .where(and(eq(customers.id, id), isNull(customers.deletedAt)))
       .returning();
     if (!row) throw new UserFacingError("This customer could not be found.");

@@ -62,6 +62,14 @@ export const firmFormSchema = z
       .optional(),
     stateCode: z.string().trim().optional(),
     address: z.string().trim().min(5, "Please enter the billing address.").max(400),
+    /** For the e-way bill file. */
+    pincode: z
+      .string()
+      .trim()
+      .transform((v) => v.replace(/\s/g, "") || null)
+      .nullable()
+      .optional()
+      .refine((v) => !v || /^[1-9][0-9]{5}$/.test(v), "The PIN code has 6 digits, e.g. 413102."),
     phone: optionalText,
     email: z
       .string()

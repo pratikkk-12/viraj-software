@@ -54,6 +54,8 @@ export const PERMISSIONS = {
   "bank_accounts.manage": { area: "Settings", label: "Add, change and switch off the firms' bank accounts" },
   "terms.manage": { area: "Settings", label: "Add and change the terms printed on invoices and quotations" },
   "terms.edit_on_document": { area: "Sales", label: "Change the terms on one bill (Edit for this bill)" },
+  "ewaybill.manage": { area: "Sales", label: "E-way bills: transport details, file download and e-way bill numbers" },
+  "ewaybill.not_needed": { area: "Sales", label: "Mark a bill's e-way bill as Not needed (with a reason)" },
   "interfirm.bill": { area: "Interfirm", label: "Create, finalise and dispatch interfirm sales" },
   "warranty.view": { area: "Warranty", label: "Look up warranties" },
   "expenses.create": { area: "Expenses", label: "Add expenses" },
@@ -154,7 +156,7 @@ export const DEALER_ROLES: DefaultRole[] = [
     name: "Accounts",
     description: "Supplier purchases, costs, suppliers, expense approval and the group view.",
     scopeOwnDepartments: false,
-    permissions: ["firms.group_view", "suppliers.view", "purchases.manage", "stock.receive", "inventory.view", "inventory.receive", "inventory.adjust", "inventory.suppliers", "inventory.items", "insights.inventory", "customers.view", "warranty.view", "expenses.create", "expenses.approve", "dashboard.view", "money.sale_prices", "money.stock_costs", "ca.export", "payments.receive", "bank_accounts.manage", "terms.manage", "terms.edit_on_document"],
+    permissions: ["firms.group_view", "suppliers.view", "purchases.manage", "stock.receive", "inventory.view", "inventory.receive", "inventory.adjust", "inventory.suppliers", "inventory.items", "insights.inventory", "customers.view", "warranty.view", "expenses.create", "expenses.approve", "dashboard.view", "money.sale_prices", "money.stock_costs", "ca.export", "payments.receive", "bank_accounts.manage", "terms.manage", "terms.edit_on_document", "ewaybill.manage", "ewaybill.not_needed"],
   },
   {
     name: "Salesperson",
@@ -166,13 +168,13 @@ export const DEALER_ROLES: DefaultRole[] = [
     name: "Branch manager",
     description: "Sales, warranty lookup and stock, without costs or suppliers.",
     scopeOwnDepartments: false,
-    permissions: ["sales.create", "payments.receive", "terms.edit_on_document", "customers.view", "customers.edit", "inventory.view", "inventory.count", "warranty.view", "expenses.create", "dashboard.view", "money.sale_prices"],
+    permissions: ["sales.create", "payments.receive", "terms.edit_on_document", "ewaybill.manage", "customers.view", "customers.edit", "inventory.view", "inventory.count", "warranty.view", "expenses.create", "dashboard.view", "money.sale_prices"],
   },
   {
     name: "Interfirm billing",
     description: "Create, finalise and dispatch interfirm sales.",
     scopeOwnDepartments: false,
-    permissions: ["interfirm.bill", "inventory.view", "money.sale_prices"],
+    permissions: ["interfirm.bill", "ewaybill.manage", "inventory.view", "money.sale_prices"],
   },
   {
     name: "Stock receipt",

@@ -22,6 +22,7 @@ import { todayInIndia } from "../lib/tickets";
 import type { DB, Tx } from "./client";
 import { nextFirmNumber, resolveFirm } from "./firm-writer";
 import { productsFor } from "./purchase-writer";
+import { DISPATCH_BLOCKED, ewbBlocksDispatch, openEwbOnSave } from "./ewaybill-writer";
 import { once } from "./request-key";
 import { resolveTerms, termsColumns, type TermsChoice } from "./terms-writer";
 import { UserFacingError } from "./quote-writer";
@@ -154,6 +155,9 @@ export async function finaliseInterfirmSale(db: DB | Tx, input: InterfirmInput, 
         })
         .returning();
 
+      // The e-way bill, when this bill needs one (dispatch waits for its number).
+      const ewb = await openEwbOnSave(tx, sale, { from: seller.stateCode, to: buyer.stateCode });
+
       for (const [n, t] of totals.lines.entries()) {
         const l = input.lines[n];
         const it = items.get(l.itemId)!;
@@ -198,9 +202,10 @@ export async function finaliseInterfirmSale(db: DB | Tx, input: InterfirmInput, 
       const link = await tryLink(tx, sale.id, input.by, { fail: opts.failLinkForTest });
       await reportActivity(tx, { area: "Interfirm", action: "finalised", summary: `Interfirm sale ${num.no}: ${seller.shortName} to ${buyer.shortName}${link.ok ? `, linked purchase ${link.purchaseNo}` : " (linking failed)"}`, entityType: "sale", entityId: sale.id });
 
+      // "Finalise and dispatch" when an e-way bill is needed: finalised, and dispatch waits for the number.
       let dispatched: Awaited<ReturnType<typeof dispatchInTx>> | null = null;
-      if (input.dispatch) dispatched = await dispatchInTx(tx, sale.id, input.dispatch, input.by, today, opts.dispatchAt ?? at);
-      return { id: sale.id, invoiceNo: num.no, linked: link.ok, purchaseNo: link.ok ? link.purchaseNo : null, dispatched: !!dispatched, deliveryNo: dispatched?.deliveryNo ?? null };
+      if (input.dispatch && !ewb.needed) dispatched = await dispatchInTx(tx, sale.id, input.dispatch, input.by, today, opts.dispatchAt ?? at);
+      return { id: sale.id, invoiceNo: num.no, linked: link.ok, purchaseNo: link.ok ? link.purchaseNo : null, dispatched: !!dispatched, deliveryNo: dispatched?.deliveryNo ?? null, ewayBillNeeded: ewb.needed };
     }),
   );
 }
@@ -280,6 +285,7 @@ async function dispatchInTx(tx: Tx, saleId: string, d: DispatchInput, by: By, to
   const sale = await lockSale(tx, saleId);
   if (sale.status !== "FINAL") throw new UserFacingError("Finalise the sale before dispatching it.");
   if (sale.dispatchedAt) throw new UserFacingError(`This sale was already dispatched on ${formatDate(sale.dispatchedAt.toISOString().slice(0, 10))}.`);
+  if (await ewbBlocksDispatch(tx, sale.id)) throw new UserFacingError(DISPATCH_BLOCKED);
   const seller = await resolveFirm(tx, sale.firmId);
   const buyer = await resolveFirm(tx, sale.buyerFirmId);
   const lines = await tx.select().from(saleLines).where(eq(saleLines.saleId, sale.id)).orderBy(asc(saleLines.lineNo));

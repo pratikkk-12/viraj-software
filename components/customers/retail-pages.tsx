@@ -131,7 +131,7 @@ export async function RetailCustomerEdit({ id }: { id: string }) {
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader title={`Edit ${c.name}`} />
-      <RetailCustomerForm id={c.id} initial={{ name: c.name, mobile: c.mobile ?? "", village: c.village ?? "", taluka: c.taluka ?? "", district: c.district ?? "", address: c.address ?? "", gstin: c.gstin ?? "", type: c.type === "BUSINESS" ? "BUSINESS" : "FARMER" }} />
+      <RetailCustomerForm id={c.id} initial={{ name: c.name, mobile: c.mobile ?? "", village: c.village ?? "", taluka: c.taluka ?? "", district: c.district ?? "", address: c.address ?? "", gstin: c.gstin ?? "", stateCode: c.stateCode || "27", pincode: c.pincode ?? "", type: c.type === "BUSINESS" ? "BUSINESS" : "FARMER" }} />
     </div>
   );
 }
@@ -140,7 +140,7 @@ export function RetailCustomerNew() {
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader title="New customer" description="A farmer or a business. Shared by all firms." />
-      <RetailCustomerForm id={null} initial={{ name: "", mobile: "", village: "", taluka: "", district: "", address: "", gstin: "", type: "FARMER" }} />
+      <RetailCustomerForm id={null} initial={{ name: "", mobile: "", village: "", taluka: "", district: "", address: "", gstin: "", stateCode: "27", pincode: "", type: "FARMER" }} />
     </div>
   );
 }

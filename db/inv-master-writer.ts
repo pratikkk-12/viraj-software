@@ -68,6 +68,7 @@ async function itemRow(tx: Tx, v: ItemFormValues) {
       model: clean(v.model),
       gstPct: v.gstPct ? String(Number(v.gstPct)) : null,
       hasSerials: !!v.hasSerials,
+      gstUnit: v.gstUnit || null,
       sellingPricePaise: v.sellingPrice ? toPaise(v.sellingPrice.replace(/,/g, "")) : null,
       warrantyTemplate: (v.warrantyParts ?? []).map((w) => ({ part: clean(w.part)!, months: Number(w.months), covers: w.covers.trim(), excludes: w.excludes.trim() })),
     },

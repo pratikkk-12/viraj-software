@@ -76,6 +76,7 @@ export function InvoicePdf({ v, copyLabel }: { v: InvoiceView; copyLabel?: strin
             {v.delivery.no ? <Text>Delivery note: {v.delivery.no}</Text> : null}
             {v.delivery.date ? <Text>Delivered: {formatDate(v.delivery.date)}</Text> : null}
             {v.delivery.vehicleNo ? <Text>Vehicle: {v.delivery.vehicleNo}</Text> : null}
+            {v.ewayBillNo ? <Text style={{ fontWeight: 600 }}>E-way bill no. {v.ewayBillNo}</Text> : null}
             <Text style={s.small}>{v.intraState ? "Same state: CGST + SGST" : "Inter-state: IGST"}</Text>
           </View>
         </View>

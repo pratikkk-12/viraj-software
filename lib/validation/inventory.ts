@@ -1,3 +1,4 @@
+import { isGstUnit } from "@/lib/ewaybill-rules";
 import { z } from "zod";
 import { emailProblem, mobileProblem } from "@/lib/crm/contact";
 import { GSTIN_REGEX } from "@/lib/india";
@@ -46,6 +47,11 @@ export const itemFormSchema = z
       .optional()
       .refine((v) => !v || (/^\d{1,2}(\.\d{1,2})?$/.test(v) && Number(v) <= 28), { message: "Enter the GST rate in %, e.g. 12 (up to 28)." }),
     hasSerials: z.boolean().optional(),
+    /** The GST unit code for e-way bills (NOS, LTR, SET...). */
+    gstUnit: z
+      .string()
+      .optional()
+      .refine((v) => !v || isGstUnit(v), { message: "Please choose the GST unit from the list." }),
     sellingPrice: z
       .string()
       .trim()
@@ -96,6 +102,7 @@ export const EMPTY_ITEM_FORM: ItemFormValues = {
   model: "",
   gstPct: "",
   hasSerials: false,
+  gstUnit: "",
   sellingPrice: "",
   warrantyParts: [],
 };

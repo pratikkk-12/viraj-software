@@ -112,7 +112,8 @@ export function InterfirmForm({ data, startSerial }: { data: Data; startSerial?:
       });
       if (!r.ok) return setError(r.message);
       setKey(newRequestKey());
-      toast.success(`${r.data.invoiceNo} finalised${r.data.dispatched ? " and dispatched" : ""}`);
+      if (withDispatch && !r.data.dispatched && r.data.ewayBillNeeded) toast.warning(`${r.data.invoiceNo} finalised. An e-way bill is needed: add the e-way bill number before dispatch.`, { duration: 10000 });
+      else toast.success(`${r.data.invoiceNo} finalised${r.data.dispatched ? " and dispatched" : ""}`);
       router.push(`/interfirm/${r.data.id}`);
     });
   };

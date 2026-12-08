@@ -76,7 +76,8 @@ async function main() {
     "/inventory/purchases/[id]": await one(sql`select id from purchases order by purchase_date limit 1`),
     "/interfirm/receive/[id]": await one(sql`select id from sales where kind = 'INTERFIRM' and dispatched_at is not null order by invoice_date limit 1`),
     "/interfirm/[id]": await one(sql`select id from sales where kind = 'INTERFIRM' order by invoice_date limit 1`),
-    "/sales/[id]": await one(sql`select id from sales where kind = 'RETAIL' order by invoice_date limit 1`),
+    // A bill whose e-way bill is still to make, when there is one (the panel's full form).
+    "/sales/[id]": await one(sql`select s.id from sales s left join eway_bills e on e.sale_id = s.id where s.kind = 'RETAIL' order by (e.status = 'NEEDED') desc nulls last, s.invoice_date limit 1`),
     "/u/[serial]": (await one(sql`select serial_no as id from serial_units order by serial_no limit 1`)) ?? "NO-UNITS",
     "/crm/enquiries/[id]": await one(sql`select id from leads where deleted_at is null limit 1`),
     "/customers/[id]": await one(sql`select id from customers where deleted_at is null limit 1`),
