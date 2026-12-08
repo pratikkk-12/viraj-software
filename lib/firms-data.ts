@@ -7,6 +7,7 @@ import { connection } from "next/server";
 import { db } from "@/db";
 import { ensurePrimaryFirm } from "@/db/firm-writer";
 import { firms, settings } from "@/db/schema";
+import { can } from "@/lib/auth/can";
 import { need } from "@/lib/auth/guard";
 import { getFirmContext } from "@/lib/firm-context";
 import { LEGACY_MODULES } from "@/lib/modules";
@@ -27,17 +28,19 @@ export async function getFirmPicker() {
 /** Every firm (inactive ones too), for Settings > Firms. */
 export async function listFirmsForSettings() {
   await connection();
-  await need("settings.edit");
+  await need(["settings.edit", "bank_accounts.manage"]);
   await ensurePrimaryFirm(db);
   return db.select().from(firms).orderBy(asc(firms.sortOrder), asc(firms.shortName));
 }
 
+/** One firm for Settings: everything for "Change settings"; bank_accounts.manage alone gets its name only (for the bank accounts). */
 export async function getFirmForSettings(id: string) {
   await connection();
-  await need("settings.edit");
+  const me = await need(["settings.edit", "bank_accounts.manage"]);
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const [f] = await db.select().from(firms).where(eq(firms.id, id));
-  return f ?? null;
+  if (!f) return null;
+  return { ...f, canEditFirm: can(me, "settings.edit"), canManageBanks: can(me, "bank_accounts.manage") };
 }
 
 /** Which modules are on (Settings > Modules). */

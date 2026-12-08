@@ -1,6 +1,7 @@
 import { can, type Grants } from "@/lib/auth/can";
 import type { Permission } from "@/lib/auth/permissions";
 import { isModuleOn, type ModuleKey } from "@/lib/modules";
+import { SETTINGS_PERMS } from "@/lib/settings-tabs";
 import { ArrowLeftRight, CalendarClock, FileText, Handshake, Home, LayoutDashboard, Package, ReceiptIndianRupee, ScanLine, Settings, ShieldCheck, ShoppingBag, SquareKanban, Tags, Users, type LucideIcon } from "lucide-react";
 
 /**
@@ -25,7 +26,7 @@ export const NAV: { href: string; label: string; short?: string; icon: LucideIco
   { href: "/expenses", label: "Expenses", icon: ReceiptIndianRupee, perms: ["expenses.create", "expenses.approve"], module: "expenses" },
   { href: "/dashboard", label: "Firm dashboard", short: "Dashboard", icon: LayoutDashboard, perms: ["dashboard.view"], module: "dashboard" },
   { href: "/rate-card", label: "Rate Card", icon: Tags, perms: ["ratecard.view"], module: "ratecard" },
-  { href: "/settings", label: "Settings", icon: Settings, perms: ["settings.edit", "users.manage"], module: "settings" },
+  { href: "/settings", label: "Settings", icon: Settings, perms: SETTINGS_PERMS, module: "settings" },
 ];
 
 /** The menu for someone with these grants: only the areas they can view, in modules that are on. */

@@ -5,12 +5,12 @@
  * can't be changed afterwards (corrections come with "Corrections, returns & credit notes").
  * Kept free of Next.js imports so scripts and tests can use it.
  */
-import Decimal from "decimal.js";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { reportActivity } from "../lib/auth/actor";
 import { isIntraState, stateFromGstin } from "../lib/firms";
 import { formatDate } from "../lib/format";
 import { GSTIN_REGEX, MOBILE_REGEX } from "../lib/india";
+import { linesTotal, type PaymentLine } from "../lib/payment-modes";
 import { normalizeSerial } from "../lib/serials";
 import { tradeTotals } from "../lib/trade/calc";
 import { todayInIndia } from "../lib/tickets";
@@ -19,8 +19,9 @@ import type { DB, Tx } from "./client";
 import { nextFirmNumber, resolveFirm } from "./firm-writer";
 import { productsFor } from "./purchase-writer";
 import { once } from "./request-key";
+import { overpaidMessage, postReceipt } from "./receipt-writer";
 import { UserFacingError } from "./quote-writer";
-import { customers, salePayments, saleLines, sales, saleUnits, serialUnits, warranties } from "./schema";
+import { customers, saleLines, sales, saleUnits, serialUnits, warranties } from "./schema";
 import { stockOut } from "./stock-writer";
 import { addUnitEvents, lockUnits, unitNotAvailableReason } from "./unit-writer";
 
@@ -33,13 +34,6 @@ export interface SaleLineInput {
   gstPct?: string | number | null;
 }
 
-export interface PaymentInput {
-  mode: "CASH" | "UPI" | "BANK" | "CHEQUE";
-  amountPaise: number;
-  reference?: string | null;
-  receivedOn?: string;
-}
-
 export interface SaleInput {
   firmId: string;
   customerId: string;
@@ -47,7 +41,8 @@ export interface SaleInput {
   note?: string | null;
   lines: SaleLineInput[];
   delivery?: { deliveryNo?: string | null; deliveryDate?: string | null; deliveredBy?: string | null };
-  payment?: PaymentInput | null;
+  /** Money received now: one or more payment rows (none = the full amount is due). */
+  payments?: PaymentLine[] | null;
   by?: { userId?: string | null; name?: string | null };
   requestKey?: string | null;
 }
@@ -113,7 +108,7 @@ export async function saveAndDeliverSale(db: DB | Tx, input: SaleInput, opts: { 
       } catch (e) {
         throw new UserFacingError(e instanceof Error ? e.message : "Please check the lines.");
       }
-      if (input.payment && input.payment.amountPaise > totals.totalPaise) throw new UserFacingError("The payment received can't be more than the invoice total.");
+      if (input.payments?.length && linesTotal(input.payments) > totals.totalPaise) throw new UserFacingError(overpaidMessage(totals.totalPaise));
 
       const num = await nextFirmNumber(tx, firm, "SALE", invoiceDate);
       const deliveryNo = input.delivery?.deliveryNo?.trim() || (await nextFirmNumber(tx, firm, "DN", deliveryDate)).no;
@@ -176,35 +171,10 @@ export async function saveAndDeliverSale(db: DB | Tx, input: SaleInput, opts: { 
           warrantyCount += 1;
         }
       }
-      if (input.payment && input.payment.amountPaise > 0) await addPayment(tx, sale.id, firm.id, input.payment, input.by?.name ?? null, today);
+      // The new bill is already ours alone (inserted in this transaction), so nothing else can pay it meanwhile.
+      const receipt = input.payments?.length ? await postReceipt(tx, { firm, saleId: sale.id, duePaise: totals.totalPaise, label: num.no }, { lines: input.payments, receivedOn: invoiceDate }, { by: input.by, today, at }) : null;
       await reportActivity(tx, { area: "Sales", action: "sold", summary: `Sale ${num.no} to ${cust.companyName} (${firm.shortName}), delivered ${deliveryNo}`, entityType: "sale", entityId: sale.id });
-      return { id: sale.id, invoiceNo: num.no, deliveryNo, totalPaise: totals.totalPaise, warranties: warrantyCount };
-    }),
-  );
-}
-
-async function addPayment(tx: Tx, saleId: string, firmId: string, p: PaymentInput, byName: string | null, today: string) {
-  if (!Number.isInteger(p.amountPaise) || p.amountPaise <= 0) throw new UserFacingError("Please enter the amount received.");
-  if (!["CASH", "UPI", "BANK", "CHEQUE"].includes(p.mode)) throw new UserFacingError("Please choose how it was paid.");
-  if ((p.mode === "UPI" || p.mode === "BANK" || p.mode === "CHEQUE") && !p.reference?.trim()) throw new UserFacingError(p.mode === "UPI" ? "Please enter the UPI reference." : p.mode === "BANK" ? "Please enter the bank reference (UTR)." : "Please enter the cheque number.");
-  const receivedOn = p.receivedOn ?? today;
-  if (receivedOn > today) throw new UserFacingError("The payment date can't be in the future.");
-  await tx.insert(salePayments).values({ saleId, firmId, mode: p.mode, amountPaise: p.amountPaise, reference: p.reference?.trim() || null, receivedOn, createdByName: byName });
-}
-
-/** Records money received later for a customer sale (never more than what is left). */
-export async function recordSalePayment(db: DB | Tx, saleId: string, p: PaymentInput, opts: { byName?: string | null; requestKey?: string | null; today?: string } = {}) {
-  const today = opts.today ?? todayInIndia();
-  return db.transaction(async (tx) =>
-    once(tx, opts.requestKey, "sale-payment", async () => {
-      const [s] = await tx.select().from(sales).where(eq(sales.id, saleId)).for("update");
-      if (!s || s.kind !== "RETAIL") throw new UserFacingError("This sale could not be found.");
-      const [{ paid }] = await tx.select({ paid: sql<string>`coalesce(sum(${salePayments.amountPaise}), 0)` }).from(salePayments).where(eq(salePayments.saleId, saleId));
-      const left = s.totalPaise - Number(paid);
-      if (p.amountPaise > left) throw new UserFacingError(left <= 0 ? "This invoice is already fully paid." : `Only ${new Decimal(left).dividedBy(100).toFixed(2)} is left to pay on this invoice.`);
-      await addPayment(tx, s.id, s.firmId, p, opts.byName ?? null, today);
-      await reportActivity(tx, { area: "Sales", action: "payment", summary: `Payment on ${s.invoiceNo} (${p.mode})`, entityType: "sale", entityId: s.id });
-      return { id: s.id, leftPaise: left - p.amountPaise };
+      return { id: sale.id, invoiceNo: num.no, deliveryNo, totalPaise: totals.totalPaise, warranties: warrantyCount, receiptId: receipt?.id ?? null, receiptNo: receipt?.receiptNo ?? null };
     }),
   );
 }

@@ -11,7 +11,10 @@ import type { DB, Tx } from "../db/client";
 import { createItem, createSupplier } from "../db/inv-master-writer";
 import { createSupplierPurchase } from "../db/purchase-writer";
 import { finaliseInterfirmSale, receiveShipment } from "../db/interfirm-writer";
-import { recordSalePayment, saveAndDeliverSale } from "../db/sale-writer";
+import { saveAndDeliverSale } from "../db/sale-writer";
+import { saveBankAccount } from "../db/bank-account-writer";
+import { receiveSalePayment } from "../db/receipt-writer";
+import type { PaymentLine } from "../lib/payment-modes";
 import { addExpense, decideExpense } from "../db/expense-writer";
 import { saveCountLine, startCount } from "../db/count-writer";
 import { completeCount } from "../db/stock-writer";
@@ -57,8 +60,21 @@ export function seeded(seed = 20260110) {
   };
 }
 
+/** Sample bank accounts (numbers are made up). The first of each firm is printed on its invoices. */
+export const VIRAJ_BANKS: Record<string, { nickname: string; bankName: string; accountNo: string; ifsc: string; branch: string; upiId: string | null }[]> = {
+  MB: [
+    { nickname: "SBI Current", bankName: "State Bank of India", accountNo: "39201144417", ifsc: "SBIN0000418", branch: "Baramati", upiId: "virajmb@sbi" },
+    { nickname: "HDFC Current", bankName: "HDFC Bank", accountNo: "50200071238862", ifsc: "HDFC0001105", branch: "Baramati", upiId: null },
+  ],
+  B2: [{ nickname: "BOM Current", bankName: "Bank of Maharashtra", accountNo: "60311852290", ifsc: "MAHB0000321", branch: "Indapur", upiId: "virajb2@mahb" }],
+  B3: [{ nickname: "SBI Current", bankName: "State Bank of India", accountNo: "39207730053", ifsc: "SBIN0000552", branch: "Daund", upiId: "virajb3@sbi" }],
+  B4: [{ nickname: "Canara Current", bankName: "Canara Bank", accountNo: "2614201007781", ifsc: "CNRB0002614", branch: "Phaltan", upiId: null }],
+};
+
 export interface VirajContext {
   firms: Record<string, s.Firm>;
+  /** Each firm's bank account ids, in VIRAJ_BANKS order. */
+  banks: Record<string, string[]>;
   products: Record<ProductKey, s.InvItem>;
   suppliers: { machines: s.InvSupplier; spares: s.InvSupplier };
   today: string;
@@ -116,7 +132,13 @@ export async function loadVirajMasters(db: DB | Tx, log: (m: string) => void): P
       storagePlace: p.serial ? "Yard" : "Spares rack",
     });
   }
-  return { firms, products, suppliers: { machines, spares }, today, log };
+  log("Adding the firms' bank accounts (sample numbers)...");
+  const banks: Record<string, string[]> = {};
+  for (const [code, list] of Object.entries(VIRAJ_BANKS)) {
+    banks[code] = [];
+    for (const [i, b] of list.entries()) banks[code].push((await saveBankAccount(db as DB, firms[code].id, null, { ...b, printOnInvoice: i === 0 })).id);
+  }
+  return { firms, banks, products, suppliers: { machines, spares }, today, log };
 }
 
 /** Serial numbers RT-101, RT-102, ... from a counter per product prefix. */
@@ -272,7 +294,7 @@ export async function workedExampleSale(db: DB | Tx, x: VirajContext, customerA:
       invoiceDate: "2026-01-10",
       lines: [{ itemId: x.products.RT5.id, serials: ["RT-101"], ratePaise: 78_000_00 }],
       delivery: { deliveryNo: "DEL-042", deliveryDate: "2026-01-10", deliveredBy: "Priya Shinde" },
-      payment: { mode: "UPI", amountPaise: 87_360_00, reference: "UPI 6011 2245 8890", receivedOn: "2026-01-10" },
+      payments: [{ mode: "UPI", amountPaise: 87_360_00, bankAccountId: x.banks.B2[0], reference: "UPI 6011 2245 8890" }],
       by: { name: "Priya Shinde" },
     },
     { today: "2026-01-10", at: ist("2026-01-10", 12, 20) },
@@ -353,7 +375,20 @@ export async function loadVirajVolume(db: DB | Tx, x: VirajContext, farmers: s.C
       const r = await saveAndDeliverSale(db, { firmId: firm.id, customerId: farmer.id, invoiceDate: day, lines, delivery: { deliveryDate: day, deliveredBy: people[c] }, by: { name: people[c] } }, { today: day, at: at(12) });
       counts.retail++;
       const pay = rnd();
-      if (pay < 0.85) await recordSalePayment(db, r.id, { mode: pay < 0.4 ? "CASH" : pay < 0.75 ? "UPI" : "BANK", amountPaise: pay < 0.7 ? r.totalPaise : Math.round(r.totalPaise / 2 / 100) * 100, reference: pay < 0.4 ? null : `REF${Math.floor(rnd() * 900000 + 100000)}`, receivedOn: day }, { byName: people[c], today: day });
+      if (pay < 0.85) {
+        // Same random draws as before split payments, so the rest of the story stays the same.
+        const ref = pay < 0.4 ? null : `${Math.floor(rnd() * 900000 + 100000)}`;
+        const bank = x.banks[c][0];
+        const half = Math.round(r.totalPaise / 2 / 100) * 100;
+        const lines: PaymentLine[] =
+          pay < 0.25 ? [{ mode: "CASH", amountPaise: r.totalPaise }]
+          : pay < 0.4 ? [{ mode: "CASH", amountPaise: half }, { mode: "UPI", amountPaise: r.totalPaise - half, bankAccountId: bank }]
+          : pay < 0.6 ? [{ mode: "UPI", amountPaise: r.totalPaise, bankAccountId: bank, reference: `UPI ${ref}` }]
+          : pay < 0.7 ? [{ mode: "NEFT", amountPaise: r.totalPaise, bankAccountId: bank, reference: `UTR ${ref}` }]
+          : pay < 0.75 ? [{ mode: "UPI", amountPaise: half, bankAccountId: bank, reference: `UPI ${ref}` }]
+          : [{ mode: c === "MB" ? "RTGS" : "NEFT", amountPaise: half, bankAccountId: bank, reference: `UTR ${ref}` }];
+        await receiveSalePayment(db, r.id, { lines, receivedOn: day }, { by: { name: people[c] }, today: day, at: at(13) });
+      }
     }
     // Expenses: a few a week across the firms; the last 10 days still wait for approval.
     if (rnd() < 0.45) {

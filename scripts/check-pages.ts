@@ -18,9 +18,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { tryAsRoles } from "../db/demo-users";
+import { DEMO_USERS, tryAsRoles, VIRAJ_DEMO_USERS } from "../db/demo-users";
 import { visibleComingSoon } from "../lib/coming-soon";
 import { isModuleOn, moduleOfPath } from "../lib/modules";
+import { DEALER_ROLES, DEFAULT_ROLES } from "../lib/auth/permissions";
+import { SETTINGS_TABS } from "../lib/settings-tabs";
 import { appUsers, sharedDevices } from "../db/schema";
 import { createAuth } from "../lib/auth/better-auth";
 import { createSessionToken, SESSION_COOKIE } from "../lib/auth/demo-gate";
@@ -135,9 +137,15 @@ async function main() {
   const deviceToken = newDeviceToken();
   const [device] = await db.insert(sharedDevices).values({ name: "Page check (temporary)", deptCodes: ["RPT"], tokenHash: hashToken(deviceToken) }).returning();
   const deviceCookie = `${DEVICE_COOKIE}=${deviceToken}`;
-  const states: { name: string; cookie: string }[] = [{ name: "signed out", cookie: gate }];
-  for (const r of tryAsRoles()) states.push({ name: `${r.role} (${r.name})`, cookie: [gate, (await signIn(r.name)).cookie].filter(Boolean).join("; ") });
+  const states: { name: string; cookie: string; perms?: string[] }[] = [{ name: "signed out", cookie: gate }];
   const dealer = (process.env.DEMO_COMPANY ?? "").toLowerCase() === "viraj";
+  /** The permissions of a demo person's roles (to tell which Settings tabs they have). */
+  const personPerms = (name: string) => {
+    const person = [...VIRAJ_DEMO_USERS, ...DEMO_USERS].find((u) => u.name === name);
+    const roles = dealer ? DEALER_ROLES : DEFAULT_ROLES;
+    return person ? person.roles.flatMap((r) => (roles.find((x) => x.name === r)?.permissions as string[] | undefined) ?? []) : undefined;
+  };
+  for (const r of tryAsRoles()) states.push({ name: `${r.role} (${r.name})`, cookie: [gate, (await signIn(r.name)).cookie].filter(Boolean).join("; "), perms: personPerms(r.name) });
   const pinName = dealer ? "Santosh Gaikwad" : "Rohan Deshpande";
   const rohan = await signIn(pinName);
   const floor = `${FLOOR_COOKIE}=${signFloor({ u: rohan.user.id, d: device.id, exp: floorExpiry(Date.now()) + 50 * 60_000 }, secret)}`;
@@ -205,7 +213,10 @@ async function main() {
         const refused = /You don(&#x27;|')t have access to/.test(body) || body.includes("NEXT_HTTP_ERROR_FALLBACK;403");
         // Purchases and suppliers are refused inside Stock for people who may not see suppliers (sales, receipt staff);
         // in Interfirm, billing staff can't receive and receipt staff can't open the invoice (it has rates).
-        if (refused && area !== "/" && body.includes(`href="${area}"`) && !/\/(new|edit|import)(\/|$)|\/insights|\/inventory\/(purchases|suppliers)|\/interfirm\/(receive|[0-9a-f-]{36})/.test(u)) problems.push(`${st.name}: ${u} showed "no access" although their menu offers ${area}`);
+        // Settings tabs each have their own permission: a tab the person's role doesn't have may refuse.
+        const tab = area === "/settings" ? [...SETTINGS_TABS].sort((a, b) => b.href.length - a.href.length).find((t) => u === t.href || u.startsWith(`${t.href}/`)) : undefined;
+        const tabNotTheirs = !!tab && !!st.perms && !tab.perms.some((p) => st.perms!.includes(p));
+        if (refused && area !== "/" && !tabNotTheirs && body.includes(`href="${area}"`) && !/\/(new|edit|import)(\/|$)|\/insights|\/inventory\/(purchases|suppliers)|\/interfirm\/(receive|[0-9a-f-]{36})/.test(u)) problems.push(`${st.name}: ${u} showed "no access" although their menu offers ${area}`);
         // Words that must not appear anywhere in a page (its HTML and the data streamed with it): the old
         // product name always (the app is "Viraj Agro Products"), plus PAGES_FORBID="acdri|auto ?cluster".
         // The dev server's debug info carries this project's folder path (which has the old name in it);

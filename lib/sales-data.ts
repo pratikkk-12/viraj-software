@@ -7,7 +7,8 @@ import "server-only";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { db } from "@/db";
-import { customers, firms, invItems, invStock, invUnits, saleLines, salePayments, sales, serialUnits, settings, warranties } from "@/db/schema";
+import { customers, firms, invItems, invStock, invUnits, saleLines, sales, serialUnits, settings, warranties } from "@/db/schema";
+import { bankAccountOptions, invoiceBankAccount, receiptsForSale } from "@/lib/receipts-data";
 import { can } from "@/lib/auth/can";
 import { need } from "@/lib/auth/guard";
 import { firmAllowed, getFirmContext } from "@/lib/firm-context";
@@ -31,7 +32,7 @@ export async function listSales(q = "") {
   const t = q.trim();
   const rows = await db.execute<{ id: string; invoice_no: string; invoice_date: string; delivery_date: string | null; buyer: { name: string; mobile?: string; village?: string }; total_paise: string; paid: string; units: string; firm: string; by: string | null }>(sql`
     select s.id, s.invoice_no, s.invoice_date::text, s.delivery_date::text, s.buyer, s.total_paise, f.short_name as firm, s.created_by_name as by,
-      (select coalesce(sum(p.amount_paise), 0) from sale_payments p where p.sale_id = s.id) as paid,
+      (select coalesce(sum(r.total_paise), 0) from receipts r where r.sale_id = s.id) as paid,
       (select coalesce(sum(cardinality(l.serials)), 0) from sale_lines l where l.sale_id = s.id) as units
     from sales s join firms f on f.id = s.firm_id
     where s.kind = 'RETAIL' and s.status = 'FINAL' and ${inFirms("s.firm_id", ctx.inView)}
@@ -48,13 +49,15 @@ export async function getSale(id: string) {
   const [s] = await db.select().from(sales).where(and(eq(sales.id, id), eq(sales.kind, "RETAIL")));
   if (!s || !firmAllowed(me, s.firmId)) return null;
   const today = todayInIndia();
-  const [[firm], lines, ws, pays] = await Promise.all([
+  const canPay = can(me, "payments.receive");
+  const [[firm], lines, ws, recs, banks] = await Promise.all([
     db.select().from(firms).where(eq(firms.id, s.firmId)),
     db.select().from(saleLines).where(eq(saleLines.saleId, id)).orderBy(asc(saleLines.lineNo)),
     db.select({ w: warranties, serialNo: serialUnits.serialNo }).from(warranties).leftJoin(serialUnits, eq(serialUnits.id, warranties.unitId)).where(eq(warranties.saleId, id)),
-    db.select().from(salePayments).where(eq(salePayments.saleId, id)).orderBy(asc(salePayments.createdAt)),
+    receiptsForSale(id),
+    canPay ? bankAccountOptions(s.firmId) : Promise.resolve([]),
   ]);
-  const paid = pays.reduce((a, p) => a + p.amountPaise, 0);
+  const paid = recs.reduce((a, r) => a + r.totalPaise, 0);
   return {
     id: s.id,
     invoiceNo: s.invoiceNo!,
@@ -83,10 +86,11 @@ export async function getSale(id: string) {
         .filter((x) => x.w.saleLineId === l.id)
         .map((x) => ({ serialNo: x.serialNo, startDate: x.w.startDate, summary: productStatus(x.w.parts, today), parts: x.w.parts.map((p) => ({ ...p, status: partStatus(p, today) })) })),
     })),
-    payments: pays.map((p) => ({ id: p.id, mode: p.mode, amountPaise: p.amountPaise, reference: p.reference, receivedOn: p.receivedOn, by: p.createdByName })),
+    receipts: recs,
     paidPaise: paid,
     leftPaise: s.totalPaise - paid,
-    canPay: can(me, "sales.create") && firmAllowed(me, s.firmId),
+    canPay,
+    bankOptions: banks,
     createdByName: s.createdByName,
     createdAt: s.createdAt.toISOString(),
   };
@@ -96,7 +100,7 @@ export type SaleDetail = NonNullable<Awaited<ReturnType<typeof getSale>>>;
 /** The sale form: the firm on screen, its products with selling prices and Available units (no costs). */
 export async function getSaleFormData() {
   await connection();
-  await need(["sales.create"]);
+  const me = await need(["sales.create"]);
   const ctx = await getFirmContext();
   const firm = ctx.current;
   const items = await db
@@ -108,6 +112,9 @@ export async function getSaleFormData() {
     .orderBy(asc(invItems.name));
   const units = firm ? await db.select({ serialNo: serialUnits.serialNo, itemId: serialUnits.itemId }).from(serialUnits).where(and(eq(serialUnits.firmId, firm.id), eq(serialUnits.status, "AVAILABLE"))).orderBy(asc(serialUnits.serialNo)) : [];
   return {
+    /** Payment rows on Save and deliver: only for people who may receive payments. */
+    canReceive: can(me, "payments.receive"),
+    bankOptions: firm && can(me, "payments.receive") ? await bankAccountOptions(firm.id) : [],
     firm: firm ? { id: firm.id, shortName: firm.shortName, stateCode: firm.stateCode } : null,
     items: items.map((i) => ({ id: i.id, name: i.name, model: i.model, unit: i.unit, hasSerials: i.hasSerials, gstPct: i.gstPct, sellingPricePaise: i.sell, available: i.qty ?? "0", units: units.filter((u) => u.itemId === i.id).map((u) => u.serialNo) })),
   };
@@ -124,6 +131,8 @@ export interface InvoiceView {
   lines: { lineNo: number; description: string; model: string | null; hsn: string | null; qty: string; unit: string; ratePaise: number; discountPaise: number; taxablePaise: number; gstPct: string; cgstPaise: number; sgstPaise: number; igstPaise: number; totalPaise: number; serials: string[]; warranty: { part: string; months: number; covers: string; excludes: string; endDate: string }[] }[];
   totals: { taxable: number; discount: number; cgst: number; sgst: number; igst: number; roundOff: number; total: number };
   delivery: { no: string | null; date: string | null; vehicleNo?: string | null };
+  /** The firm's "Print on invoice" bank account (full details: printed for the customer to pay into). */
+  bank: { bankName: string; accountNo: string; ifsc: string; branch: string; upiId: string | null } | null;
 }
 
 /**
@@ -139,10 +148,11 @@ export async function getInvoiceView(id: string): Promise<InvoiceView | null> {
   const mayRetail = s.kind === "RETAIL" && firmAllowed(me, s.firmId) && (can(me, "sales.create") || can(me, "money.sale_prices"));
   const mayInterfirm = s.kind === "INTERFIRM" && (firmAllowed(me, s.firmId) || firmAllowed(me, s.buyerFirmId)) && (can(me, "interfirm.bill") || can(me, "money.stock_costs"));
   if (!mayRetail && !mayInterfirm) return null;
-  const [[firm], lines, ws] = await Promise.all([
+  const [[firm], lines, ws, bank] = await Promise.all([
     db.select().from(firms).where(eq(firms.id, s.firmId)),
     db.select().from(saleLines).where(eq(saleLines.saleId, id)).orderBy(asc(saleLines.lineNo)),
     db.select().from(warranties).where(eq(warranties.saleId, id)),
+    invoiceBankAccount(s.firmId),
   ]);
   return {
     title: "TAX INVOICE",
@@ -155,6 +165,7 @@ export async function getInvoiceView(id: string): Promise<InvoiceView | null> {
     lines: lines.map((l) => ({ ...l, warranty: ws.find((w) => w.saleLineId === l.id)?.parts ?? [] })),
     totals: { taxable: s.taxablePaise, discount: s.discountPaise, cgst: s.cgstPaise, sgst: s.sgstPaise, igst: s.igstPaise, roundOff: s.roundOffPaise, total: s.totalPaise },
     delivery: { no: s.deliveryNo, date: s.deliveryDate ?? (s.dispatchedAt ? s.dispatchedAt.toISOString().slice(0, 10) : null), vehicleNo: s.vehicleNo },
+    bank,
   };
 }
 

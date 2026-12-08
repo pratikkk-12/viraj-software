@@ -18,8 +18,6 @@ export const instant = false;
 
 export const metadata: Metadata = { title: "Sale" };
 
-const MODES: Record<string, string> = { CASH: "Cash", UPI: "UPI", BANK: "Bank transfer", CHEQUE: "Cheque" };
-
 export default function SalePage({ params }: { params: Promise<{ id: string }> }) {
   return (
     <Suspense fallback={<Skeleton className="h-96 rounded-2xl" />}>
@@ -77,7 +75,14 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
         </div>
         <div className="rounded-2xl border bg-card p-4">
           <p className="text-sm text-muted-foreground">Payment</p>
-          <p className="font-semibold">{s.leftPaise <= 0 ? "Paid in full" : s.paidPaise ? `${formatINR(s.leftPaise)} left` : "Not paid yet"}</p>
+          {s.leftPaise <= 0 ? (
+            <p>
+              <span className="inline-flex rounded-full bg-emerald-100 px-2.5 py-0.5 text-sm font-semibold text-emerald-900">Fully paid</span>
+            </p>
+          ) : (
+            <p className="font-semibold">Balance due {formatINR(s.leftPaise)}</p>
+          )}
+          {s.paidPaise ? <p className="text-sm">Received {formatINR(s.paidPaise)}</p> : null}
           <p className="text-sm">Sold by {s.createdByName ?? "—"}</p>
         </div>
       </section>
@@ -120,21 +125,36 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
 
       <div className="grid gap-4 md:grid-cols-2">
         <section className="rounded-2xl border bg-card p-4 text-sm">
-          <h2 className="mb-2 text-lg font-semibold">Payments</h2>
-          {s.payments.length ? (
-            <ul className="flex flex-col gap-1.5">
-              {s.payments.map((p) => (
-                <li key={p.id} className="flex justify-between gap-3">
-                  <span>
-                    {formatDate(p.receivedOn)} · {MODES[p.mode] ?? p.mode}
-                    {p.reference ? ` · ${p.reference}` : ""}
+          <h2 className="mb-2 text-lg font-semibold">Receipts</h2>
+          {s.receipts.length ? (
+            <ul className="flex flex-col gap-3">
+              {s.receipts.map((r) => (
+                <li key={r.id} className="flex flex-col gap-1 border-b pb-2 last:border-b-0">
+                  <span className="flex flex-wrap items-center justify-between gap-2">
+                    <a href={`/api/receipts/${r.id}/pdf`} target="_blank" rel="noopener" className="font-mono font-semibold text-primary underline">
+                      {r.receiptNo}
+                    </a>
+                    <span className="font-semibold">{formatINR(r.totalPaise)}</span>
                   </span>
-                  <span className="font-medium">{formatINR(p.amountPaise)}</span>
+                  <span className="text-muted-foreground">
+                    {formatDate(r.receivedOn)}
+                    {r.by ? ` · received by ${r.by}` : ""}
+                  </span>
+                  {r.lines.map((l, i) => (
+                    <span key={i} className="flex justify-between gap-3">
+                      <span className="min-w-0">
+                        {l.modeLabel}
+                        {l.bank ? ` · ${l.bank}` : ""}
+                        {l.reference ? ` · ${l.reference}` : ""}
+                      </span>
+                      <span>{formatINR(l.amountPaise)}</span>
+                    </span>
+                  ))}
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="text-muted-foreground">No payment recorded yet.</p>
+            <p className="text-muted-foreground">No payment received yet.</p>
           )}
         </section>
         <section className="rounded-2xl border bg-card p-4 text-sm">
@@ -151,7 +171,7 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
           <Row label="Invoice total" value={formatINR(s.totals.total)} strong />
         </section>
       </div>
-      {s.canPay && s.leftPaise > 0 ? <PaymentPanel saleId={s.id} leftPaise={s.leftPaise} /> : null}
+      {s.canPay && s.leftPaise > 0 ? <PaymentPanel saleId={s.id} leftPaise={s.leftPaise} bankOptions={s.bankOptions} /> : null}
     </div>
   );
 }

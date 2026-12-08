@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ArrowLeftRight, Boxes, IndianRupee, PackageCheck, ReceiptIndianRupee, ShoppingBag, Truck } from "lucide-react";
+import { ArrowLeftRight, Boxes, Hourglass, IndianRupee, PackageCheck, ReceiptIndianRupee, ShoppingBag, Truck, Wallet } from "lucide-react";
 import { Suspense } from "react";
 import { AreaGate } from "@/components/auth/area-gate";
 import { PageHeader } from "@/components/common/page-header";
@@ -61,6 +61,8 @@ async function Body({ searchParams }: { searchParams: Sp }) {
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Summary">
         <Card icon={ShoppingBag} label="Retail sales" value={formatINR(c.retailPaise)} note="Customer sales, with GST" />
+        <Card icon={Wallet} label="Received" value={formatINR(c.receivedCashPaise + c.receivedUpiPaise + c.receivedBankPaise)} note={`Cash ${formatINR(c.receivedCashPaise)} · UPI ${formatINR(c.receivedUpiPaise)} · Bank ${formatINR(c.receivedBankPaise)}`} />
+        <Card icon={Hourglass} label="Balance due from customers" value={formatINR(c.balanceDuePaise)} note={c.balanceDueBills ? `On ${c.balanceDueBills} bill${c.balanceDueBills === 1 ? "" : "s"} (all dates)` : "Every bill is fully paid"} />
         <Card icon={ArrowLeftRight} label="Interfirm sales" value={formatINR(c.interfirmPaise)} note="Between your firms, shown separately" />
         <Card icon={PackageCheck} label="Units sold" value={String(c.unitsSold)} note="Units with serial numbers, to customers" />
         <Card icon={Boxes} label="Stock available" value={`${c.unitsAvailable} units`} note={c.stockValuePaise != null ? `Worth ${formatINR(c.stockValuePaise)} at cost` : "Units with serial numbers"} />

@@ -157,6 +157,29 @@ export function InvoicePdf({ v, copyLabel }: { v: InvoiceView; copyLabel?: strin
           </View>
         </View>
 
+        {v.bank ? (
+          <View style={{ marginTop: 8, borderWidth: 0.6, borderColor: LINE, padding: 6 }} wrap={false}>
+            <Text style={s.label}>Bank details for payment</Text>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 14 }}>
+              <Text>
+                Bank: <Text style={{ fontWeight: 600 }}>{v.bank.bankName}</Text>
+                {v.bank.branch ? `, ${v.bank.branch}` : ""}
+              </Text>
+              <Text>
+                Account no.: <Text style={{ fontWeight: 600 }}>{v.bank.accountNo}</Text>
+              </Text>
+              <Text>
+                IFSC: <Text style={{ fontWeight: 600 }}>{v.bank.ifsc}</Text>
+              </Text>
+              {v.bank.upiId ? (
+                <Text>
+                  UPI ID: <Text style={{ fontWeight: 600 }}>{v.bank.upiId}</Text>
+                </Text>
+              ) : null}
+            </View>
+          </View>
+        ) : null}
+
         <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 34 }} wrap={false}>
           <View>
             <Text style={{ borderTopWidth: 0.6, borderTopColor: LINE, paddingTop: 3, width: 160 }}>Customer&apos;s signature</Text>

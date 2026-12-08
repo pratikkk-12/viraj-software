@@ -49,7 +49,9 @@ export const PERMISSIONS = {
   "purchases.manage": { area: "Stock", label: "Record supplier purchases (with serial numbers)" },
   "stock.receive": { area: "Stock", label: "Receive stock sent by another firm" },
   // Sales, interfirm, warranty and expenses
-  "sales.create": { area: "Sales", label: "Make customer sales, deliver and record payments" },
+  "sales.create": { area: "Sales", label: "Make customer sales and deliver" },
+  "payments.receive": { area: "Sales", label: "Receive payments on bills (cash, UPI, RTGS, NEFT)" },
+  "bank_accounts.manage": { area: "Settings", label: "Add, change and switch off the firms' bank accounts" },
   "interfirm.bill": { area: "Interfirm", label: "Create, finalise and dispatch interfirm sales" },
   "warranty.view": { area: "Warranty", label: "Look up warranties" },
   "expenses.create": { area: "Expenses", label: "Add expenses" },
@@ -150,19 +152,19 @@ export const DEALER_ROLES: DefaultRole[] = [
     name: "Accounts",
     description: "Supplier purchases, costs, suppliers, expense approval and the group view.",
     scopeOwnDepartments: false,
-    permissions: ["firms.group_view", "suppliers.view", "purchases.manage", "stock.receive", "inventory.view", "inventory.receive", "inventory.adjust", "inventory.suppliers", "inventory.items", "insights.inventory", "customers.view", "warranty.view", "expenses.create", "expenses.approve", "dashboard.view", "money.sale_prices", "money.stock_costs", "ca.export"],
+    permissions: ["firms.group_view", "suppliers.view", "purchases.manage", "stock.receive", "inventory.view", "inventory.receive", "inventory.adjust", "inventory.suppliers", "inventory.items", "insights.inventory", "customers.view", "warranty.view", "expenses.create", "expenses.approve", "dashboard.view", "money.sale_prices", "money.stock_costs", "ca.export", "payments.receive", "bank_accounts.manage"],
   },
   {
     name: "Salesperson",
     description: "Customer sales and expenses. Sees customers, products, available serial numbers and selling prices only.",
     scopeOwnDepartments: false,
-    permissions: ["sales.create", "customers.view", "customers.edit", "inventory.view", "expenses.create", "warranty.view", "money.sale_prices"],
+    permissions: ["sales.create", "payments.receive", "customers.view", "customers.edit", "inventory.view", "expenses.create", "warranty.view", "money.sale_prices"],
   },
   {
     name: "Branch manager",
     description: "Sales, warranty lookup and stock, without costs or suppliers.",
     scopeOwnDepartments: false,
-    permissions: ["sales.create", "customers.view", "customers.edit", "inventory.view", "inventory.count", "warranty.view", "expenses.create", "dashboard.view", "money.sale_prices"],
+    permissions: ["sales.create", "payments.receive", "customers.view", "customers.edit", "inventory.view", "inventory.count", "warranty.view", "expenses.create", "dashboard.view", "money.sale_prices"],
   },
   {
     name: "Interfirm billing",

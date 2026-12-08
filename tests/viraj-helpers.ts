@@ -12,8 +12,14 @@ export async function freshVirajData(db: DB) {
   await db.transaction(async (tx) => {
     await wipe(tx);
     await loadDemoData(tx, { quiet: true, company: "viraj" });
+    // The person dealerUser() signs in as, so records that name who saved them point to a real user.
+    await tx.insert(s.teamMembers).values({ id: TEST_TEAM_MEMBER_ID, name: "Test person" });
+    await tx.insert(s.appUsers).values({ id: TEST_USER_ID, teamMemberId: TEST_TEAM_MEMBER_ID, fullName: "Test person" });
   });
 }
+
+export const TEST_USER_ID = "00000000-0000-4000-8000-0000000000aa";
+export const TEST_TEAM_MEMBER_ID = "00000000-0000-4000-8000-0000000000bb";
 
 export async function firmsByCode(db: DB) {
   return Object.fromEntries((await db.select().from(s.firms)).map((f) => [f.code, f])) as Record<"MB" | "B2" | "B3" | "B4", s.Firm>;
@@ -28,13 +34,13 @@ export function dealerUser(role: string, firmIds: string[] | "all", modulesOn: r
   const r = DEALER_ROLES.find((x) => x.name === role)!;
   const grants = withoutOffModules(buildGrants([{ scopeOwnDepartments: false, permissions: r.permissions as string[] }], { allDepartments: true, departments: [] }), modulesOn);
   return {
-    id: "00000000-0000-4000-8000-0000000000aa",
+    id: TEST_USER_ID,
     authUserId: "t",
     sessionId: "t",
     name: `Test ${role}`,
     email: "t@example.com",
     mobile: null,
-    teamMemberId: "00000000-0000-4000-8000-0000000000bb",
+    teamMemberId: TEST_TEAM_MEMBER_ID,
     mustChangePassword: false,
     isDemo: false,
     allDepartments: true,

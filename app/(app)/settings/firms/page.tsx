@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Building2, Plus } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
+import { Can } from "@/components/auth/permissions-provider";
 import { PageHeader } from "@/components/common/page-header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -20,11 +21,13 @@ export default function FirmsPage() {
         title="Firms"
         description="Each firm has its own GSTIN, stock, sales, purchases and number series. Customers are shared."
         actions={
-          <Button asChild size="lg">
-            <Link href="/settings/firms/new">
-              <Plus aria-hidden /> Add firm
-            </Link>
-          </Button>
+          <Can perm="settings.edit">
+            <Button asChild size="lg">
+              <Link href="/settings/firms/new">
+                <Plus aria-hidden /> Add firm
+              </Link>
+            </Button>
+          </Can>
         }
       />
       <Suspense fallback={<Skeleton className="h-64 rounded-2xl" />}>

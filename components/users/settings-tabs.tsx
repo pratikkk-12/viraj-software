@@ -3,23 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCan } from "@/components/auth/permissions-provider";
-import type { Permission } from "@/lib/auth/permissions";
+import { SETTINGS_TABS } from "@/lib/settings-tabs";
 import { cn } from "@/lib/utils";
-
-const TABS: { href: string; label: string; perm: Permission }[] = [
-  { href: "/settings", label: "General", perm: "settings.edit" },
-  { href: "/settings/firms", label: "Firms", perm: "settings.edit" },
-  { href: "/settings/modules", label: "Modules", perm: "settings.edit" },
-  { href: "/settings/users", label: "Users", perm: "users.manage" },
-  { href: "/settings/roles", label: "Roles", perm: "users.manage" },
-  { href: "/settings/activity", label: "Activity log", perm: "users.manage" },
-];
 
 /** Settings' tabs, only the ones the person can open. On phones the strip scrolls inside its own box. */
 export function SettingsTabs() {
   const pathname = usePathname();
   const can = useCan();
-  const tabs = TABS.filter((t) => can(t.perm));
+  const tabs = SETTINGS_TABS.filter((t) => t.perms.some((p) => can(p)));
   if (tabs.length < 2) return null;
   const active = (href: string) => (href === "/settings" ? pathname === "/settings" : pathname === href || pathname.startsWith(`${href}/`));
   return (

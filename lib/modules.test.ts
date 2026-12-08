@@ -32,15 +32,19 @@ describe("module switches", () => {
     expect(moduleOfPath("/u/RT-101")).toBe("scan");
     expect(moduleOfPath("/settings/modules")).toBe("settings");
   });
-  it("Coming soon: the dealer list has 8 modules in order, and hides plans whose modules are all off", () => {
+  it("Coming soon: the dealer list has 12 modules in order, and hides plans whose modules are all off", () => {
     const dealer = visibleComingSoon("dealer", ["sales", "interfirm", "inventory", "warranty", "expenses", "customers"]);
     expect(dealer.map((m) => m.name)).toEqual([
       "Subsidy & MahaDBT cases",
-      "Receipts, refunds & bank matching",
+      "Refunds, customer advances, interfirm settlement & bank matching",
       "Firm accounts & ledgers",
       "Corrections, returns & credit notes",
       "CA registers & exports",
-      "Warranty claims & service",
+      "Warranty claims to the maker, parts used & paid service bills",
+      "E-way bill made straight from the app (needs a GST Suvidha Provider account)",
+      "E-invoice (IRN), if any firm's yearly turnover is above ₹5 crore",
+      "Salary slips",
+      "GST bill for crane hire (if the CA says it's needed)",
       "Tally sync",
       "Purchase orders & approvals",
     ]);

@@ -11,6 +11,7 @@ import { need } from "@/lib/auth/guard";
 import { getFirmContext } from "@/lib/firm-context";
 import { inFirms } from "@/lib/inventory/firm-view";
 import { addDays, todayInIndia } from "@/lib/tickets";
+import { moneyReceivedSummary } from "@/lib/receipts-data";
 import { partStatus, productStatus } from "@/lib/warranty";
 import type { SavedWarrantyPart } from "@/db/schema";
 
@@ -138,6 +139,7 @@ export async function getDashboard(f: { from: string; to: string }) {
       group by 1, 2 order by sum(l.taxable_paise) desc limit 8`),
     db.execute<{ id: string; short_name: string; sort_order: number }>(sql`select id, short_name, sort_order from firms order by sort_order`),
   ]);
+  const received = await moneyReceivedSummary(ids, f.from, f.to);
   const name = new Map(firmRows.rows.map((r) => [r.id, r.short_name]));
   const shown = firmRows.rows.filter((r) => ids.includes(r.id));
   const sum = (kind: string) => sales.rows.filter((r) => r.kind === kind).reduce((a, r) => a + Number(r.total), 0);
@@ -189,6 +191,11 @@ export async function getDashboard(f: { from: string; to: string }) {
       expensesMonthPaise: Number(exp.rows[0]?.total ?? 0),
       expensesPendingPaise: Number(exp.rows[0]?.pending ?? 0),
       expensesPendingCount: Number(exp.rows[0]?.pending_n ?? 0),
+      receivedCashPaise: received.cashPaise,
+      receivedUpiPaise: received.upiPaise,
+      receivedBankPaise: received.bankPaise,
+      balanceDuePaise: received.duePaise,
+      balanceDueBills: received.dueBills,
     },
     byMonth,
     byFirm,

@@ -1,14 +1,14 @@
 "use server";
 
-import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { UserFacingError } from "@/db/quote-writer";
-import { createRetailCustomer, customerByMobile, recordSalePayment, saveAndDeliverSale, updateRetailCustomer } from "@/db/sale-writer";
-import { sales } from "@/db/schema";
-import { allow } from "@/lib/auth/guard";
-import { actingFirm, assertFirmAccess } from "@/lib/firm-context";
+import { createRetailCustomer, customerByMobile, saveAndDeliverSale, updateRetailCustomer } from "@/db/sale-writer";
+import { can } from "@/lib/auth/can";
+import { allow, denyMessage } from "@/lib/auth/guard";
+import { actingFirm } from "@/lib/firm-context";
+import { paymentRowsSchema } from "@/lib/validation/payments";
 import { searchRetailCustomers } from "@/lib/sales-data";
 
 type Result<T> = { ok: true; data: T } | { ok: false; message: string };
@@ -21,14 +21,13 @@ function fail(e: unknown, what: string): { ok: false; message: string } {
 }
 
 const key = z.string().min(8).max(80);
-const payment = z.object({ mode: z.enum(["CASH", "UPI", "BANK", "CHEQUE"]), amountPaise: z.number().int().min(1).max(1e12), reference: z.string().max(60).nullish(), receivedOn: z.string().max(10).optional() });
 
 const saleSchema = z.object({
   customerId: z.string().uuid({ message: "Please choose the customer." }),
   note: z.string().max(1000).nullish(),
   requestKey: key,
   delivery: z.object({ deliveryNo: z.string().max(40).nullish(), deliveryDate: z.string().max(10).nullish(), deliveredBy: z.string().max(60).nullish() }).optional(),
-  payment: payment.nullish(),
+  payments: paymentRowsSchema.max(10).nullish(),
   lines: z
     .array(
       z.object({
@@ -46,33 +45,19 @@ const saleSchema = z.object({
 export type SaleFormInput = z.input<typeof saleSchema>;
 
 /** "Save and deliver": the GST invoice, the delivery, one stock deduction and the warranty, at once. */
-export async function saveAndDeliverAction(input: SaleFormInput): Promise<Result<{ id: string; invoiceNo: string; deliveryNo: string; repeat?: boolean }>> {
+export async function saveAndDeliverAction(input: SaleFormInput): Promise<Result<{ id: string; invoiceNo: string; deliveryNo: string; receiptId: string | null; repeat?: boolean }>> {
   const g = await allow("sales.create");
   if (!g.ok) return { ok: false, message: g.message };
   try {
     const v = saleSchema.parse(input);
+    // Money received now needs "Receive payments" too (checked here, not just by hiding the rows).
+    if (v.payments?.length && !can(g.me, "payments.receive")) return { ok: false, message: denyMessage("payments.receive") };
     const firm = await actingFirm();
-    const r = await saveAndDeliverSale(db, { ...v, lines: v.lines.map((l) => ({ ...l, gstPct: l.gstPct || null })), payment: v.payment ?? null, firmId: firm.id, by: { userId: g.me.id, name: g.me.name } });
+    const r = await saveAndDeliverSale(db, { ...v, lines: v.lines.map((l) => ({ ...l, gstPct: l.gstPct || null })), payments: v.payments ?? null, firmId: firm.id, by: { userId: g.me.id, name: g.me.name } });
     revalidatePath("/", "layout");
-    return { ok: true, data: { id: r.id, invoiceNo: r.invoiceNo, deliveryNo: r.deliveryNo, repeat: r.repeat } };
+    return { ok: true, data: { id: r.id, invoiceNo: r.invoiceNo, deliveryNo: r.deliveryNo, receiptId: r.receiptId, repeat: r.repeat } };
   } catch (e) {
     return fail(e, "sale");
-  }
-}
-
-export async function recordSalePaymentAction(saleId: string, p: z.input<typeof payment>, requestKey: string): Promise<Result<{ leftPaise: number }>> {
-  const g = await allow("sales.create");
-  if (!g.ok) return { ok: false, message: g.message };
-  try {
-    const id = z.string().uuid().parse(saleId);
-    const [s] = await db.select({ firmId: sales.firmId }).from(sales).where(eq(sales.id, id));
-    if (!s) throw new UserFacingError("This sale could not be found.");
-    await assertFirmAccess(s.firmId, "this sale");
-    const r = await recordSalePayment(db, id, payment.parse(p), { byName: g.me.name, requestKey: key.parse(requestKey) });
-    revalidatePath("/", "layout");
-    return { ok: true, data: { leftPaise: r.leftPaise } };
-  } catch (e) {
-    return fail(e, "sale payment");
   }
 }
 

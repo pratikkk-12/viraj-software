@@ -62,10 +62,13 @@ export async function listFirms(db: DB | Tx, opts: { activeOnly?: boolean } = {}
     .orderBy(asc(firms.sortOrder), asc(firms.shortName));
 }
 
-/** The next number in a firm's series, e.g. "B2/2026-27/0081" (sales) or "B2/DN/2026-27/0012". */
-export async function nextFirmNumber(tx: Tx | DB, firm: StockFirm, series: "SALE" | "PUR" | "DN" | "EXP", date: string): Promise<{ no: string; fy: string; seq: number }> {
+/** Series named by the firm's code: receipts (B2/RCT/...), service visits (B3/SV/...), crane jobs (MB/CRN/...). */
+export type CodeSeries = "RCT" | "SV" | "CRN";
+
+/** The next number in a firm's series, e.g. "B2/2026-27/0081" (sales), "B2/DN/2026-27/0012" or "B2/RCT/2026-27/0001". */
+export async function nextFirmNumber(tx: Tx | DB, firm: StockFirm, series: "SALE" | "PUR" | "DN" | "EXP" | CodeSeries, date: string): Promise<{ no: string; fy: string; seq: number }> {
   const fy = financialYear(new Date(`${date}T00:00:00`));
-  const prefix = series === "SALE" ? firm.salesPrefix : series === "PUR" ? firm.purchasePrefix : series === "DN" ? firm.deliveryPrefix : firm.expensePrefix;
+  const prefix = series === "SALE" ? firm.salesPrefix : series === "PUR" ? firm.purchasePrefix : series === "DN" ? firm.deliveryPrefix : series === "EXP" ? firm.expensePrefix : `${firm.code}/${series}`;
   // Purchases share the "Stock received" counter, so a purchase record and its stock record have one number.
   const key = series === "PUR" ? (firm.isPrimary ? `IN:${fy}` : `${firm.code}:IN:${fy}`) : `${firm.code}:${series}:${fy}`;
   const seq = await nextInvSeq(tx, key);

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Plus, ShoppingBag } from "lucide-react";
+import { Plus, ShoppingBag, Wallet } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Can } from "@/components/auth/permissions-provider";
@@ -25,6 +25,14 @@ export default function SalesPage({ searchParams }: { searchParams: Sp }) {
         title="Sales"
         description="Customer sales of the firm on screen: GST invoices, delivery, warranty and payments."
         actions={
+          <>
+          <Can perm={["payments.receive", "money.sale_prices"]}>
+            <Button asChild size="lg" variant="outline">
+              <Link href="/sales/payments">
+                <Wallet aria-hidden /> Payments received
+              </Link>
+            </Button>
+          </Can>
           <Can perm="sales.create">
             <Button asChild size="lg">
               <Link href="/sales/new">
@@ -32,6 +40,7 @@ export default function SalesPage({ searchParams }: { searchParams: Sp }) {
               </Link>
             </Button>
           </Can>
+          </>
         }
       />
       <Suspense fallback={<Skeleton className="h-96 rounded-2xl" />}>
@@ -67,7 +76,7 @@ async function Body({ searchParams }: { searchParams: Sp }) {
                 </span>
                 <span className="text-sm text-muted-foreground">
                   {r.units ? `${r.units} unit${r.units === 1 ? "" : "s"} · ` : ""}
-                  {r.paidPaise >= r.totalPaise ? "Paid" : r.paidPaise ? "Part paid" : "Not paid"} · {r.firm}
+                  {r.paidPaise >= r.totalPaise ? "Fully paid" : `Balance due ${formatINR(r.totalPaise - r.paidPaise)}`} · {r.firm}
                 </span>
                 <span className="font-semibold sm:w-32 sm:text-right">{formatINR(r.totalPaise)}</span>
               </Link>

@@ -42,7 +42,7 @@ const exact = (...ps: string[]) => (p: string) => ps.includes(p);
 
 export const MODULES: Record<ModuleKey, ModuleInfo> = {
   home: { label: "Home", description: "The start page.", locked: true, perms: () => false, paths: ["/"] },
-  sales: { label: "Sales", description: "Customer sales with GST invoices, delivery and payment.", perms: prefix("sales."), paths: ["/sales"] },
+  sales: { label: "Sales", description: "Customer sales with GST invoices, delivery and payment.", perms: (p) => p.startsWith("sales.") || p === "payments.receive", paths: ["/sales"] },
   interfirm: { label: "Interfirm", description: "Sales between your firms, with the matching purchase made automatically.", perms: prefix("interfirm."), paths: ["/interfirm"] },
   inventory: {
     label: "Stock (Inventory)",

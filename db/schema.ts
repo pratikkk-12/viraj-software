@@ -1561,6 +1561,84 @@ export const salePayments = pgTable(
   (t) => [index("sale_payments_sale_idx").on(t.saleId)],
 );
 
+/**
+ * A firm's bank accounts (for UPI, RTGS and NEFT money). Everyone else sees "SBI Current ••4417";
+ * the full number shows only in Settings (bank_accounts.manage) and on the invoice PDF. An account
+ * with payments can be switched off, never deleted.
+ */
+export const bankAccounts = pgTable(
+  "bank_accounts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    firmId: uuid("firm_id")
+      .notNull()
+      .references(() => firms.id),
+    nickname: text("nickname").notNull(),
+    bankName: text("bank_name").notNull(),
+    accountNo: text("account_no").notNull(),
+    ifsc: text("ifsc").notNull(),
+    branch: text("branch").notNull().default(""),
+    upiId: text("upi_id"),
+    /** Printed in the bank details block of the firm's invoices (at most one per firm). */
+    printOnInvoice: boolean("print_on_invoice").notNull().default(false),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("bank_accounts_firm_idx").on(t.firmId),
+    uniqueIndex("bank_accounts_print_idx").on(t.firmId).where(sql`print_on_invoice`),
+  ],
+);
+
+/**
+ * Money received on a bill: its own number in the firm's series (B2/RCT/2026-27/0001), and one or
+ * more lines (payment mode, amount, bank account, reference). Never edited.
+ */
+export const receipts = pgTable(
+  "receipts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    firmId: uuid("firm_id")
+      .notNull()
+      .references(() => firms.id),
+    receiptNo: text("receipt_no").notNull(),
+    receivedOn: date("received_on").notNull(),
+    saleId: uuid("sale_id").references(() => sales.id),
+    totalPaise: paise("total_paise").notNull(),
+    receivedByName: text("received_by_name"),
+    createdBy: uuid("created_by").references(() => appUsers.id),
+    /** Moved from the old one-line payments (sale_payments.id), so the move runs once. */
+    legacyPaymentId: uuid("legacy_payment_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("receipts_firm_no_idx").on(t.firmId, t.receiptNo),
+    uniqueIndex("receipts_legacy_idx").on(t.legacyPaymentId),
+    index("receipts_sale_idx").on(t.saleId),
+    index("receipts_firm_date_idx").on(t.firmId, t.receivedOn),
+  ],
+);
+
+export const receiptLines = pgTable(
+  "receipt_lines",
+  {
+    id: serial("id").primaryKey(),
+    receiptId: uuid("receipt_id")
+      .notNull()
+      .references(() => receipts.id, { onDelete: "cascade" }),
+    lineNo: integer("line_no").notNull(),
+    /** lib/payment-modes.ts: CASH, UPI, RTGS, NEFT (and OLD_BANK, OLD_CHEQUE for moved entries). */
+    mode: text("mode").notNull(),
+    amountPaise: paise("amount_paise").notNull(),
+    bankAccountId: uuid("bank_account_id").references(() => bankAccounts.id),
+    reference: text("reference"),
+  },
+  (t) => [index("receipt_lines_receipt_idx").on(t.receiptId), index("receipt_lines_bank_idx").on(t.bankAccountId)],
+);
+
+export type BankAccount = typeof bankAccounts.$inferSelect;
+export type Receipt = typeof receipts.$inferSelect;
+
 /** Expenses per firm, with approval. Approved expenses can't be changed. */
 export const expenses = pgTable(
   "expenses",

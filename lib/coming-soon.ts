@@ -2,7 +2,7 @@
  * "Coming soon" modules: shown in the sidebar and on /soon/<slug> so people can see the full plan.
  * Nothing here is a working feature and nothing touches the database.
  */
-import { BookOpen, Building2, FileCheck2, FileSpreadsheet, FlaskConical, Globe, GraduationCap, HandCoins, Landmark, LayoutDashboard, Lightbulb, RefreshCw, ShoppingCart, Undo2, Wrench, type LucideIcon } from "lucide-react";
+import { BookOpen, Building2, FileCheck2, FileSpreadsheet, FileText, FlaskConical, Globe, GraduationCap, HandCoins, Landmark, LayoutDashboard, Lightbulb, Receipt, RefreshCw, ShoppingCart, Truck, Undo2, Wrench, type LucideIcon } from "lucide-react";
 import { isModuleOn, moduleOfPath } from "./modules";
 
 /** The shape of the faded sketch on the module's page (grey placeholders only, no data). */
@@ -170,14 +170,14 @@ export const DEALER_COMING_SOON: ComingSoonModule[] = [
   },
   {
     slug: "receipts-refunds",
-    name: "Receipts, refunds & bank matching",
+    name: "Refunds, customer advances, interfirm settlement & bank matching",
     icon: Landmark,
-    summary: "Record later bank receipts and cash refunds without touching the original sale.",
+    summary: "Money that isn't a plain payment on a bill, kept apart from the original sale.",
     bullets: [
-      "Additional bank receipt with UTR",
-      "Linked cash refund voucher with approval and customer acknowledgement",
-      "Bank statement matching",
-      "Net of later receipts",
+      "Linked cash refund with approval and customer acknowledgement",
+      "Customer advance before the bill, used against the bill later",
+      "Interfirm settlement between your firms",
+      "Bank statement matching against receipts",
       "“Eligibility review” status",
     ],
     worksWith: [SALES, soon("firm-accounts", "Firm accounts")],
@@ -212,12 +212,48 @@ export const DEALER_COMING_SOON: ComingSoonModule[] = [
   },
   {
     slug: "warranty-claims",
-    name: "Warranty claims & service",
+    name: "Warranty claims to the maker, parts used & paid service bills",
     icon: Wrench,
-    summary: "Handle repairs under warranty.",
-    bullets: ["Log a claim by scanning the unit", "Check part coverage", "Parts replaced from stock", "Service history per unit"],
+    summary: "After the service visit: what was used, what the maker pays back, and what the customer pays.",
+    bullets: ["Claims to the maker for parts replaced under warranty", "Parts used on a visit, taken out of stock", "Paid service bills for work outside warranty", "Claim status until the maker settles"],
     worksWith: [WARRANTY, STOCK],
-    sketch: "calendar",
+    sketch: "documents",
+  },
+  {
+    slug: "ewaybill-direct",
+    name: "E-way bill made straight from the app (needs a GST Suvidha Provider account)",
+    icon: Truck,
+    summary: "Make the e-way bill without downloading a file and uploading it on the government site.",
+    bullets: ["Needs an account with a GST Suvidha Provider (GSP)", "E-way bill number and validity saved back on the bill at once", "Extend or cancel from the bill"],
+    worksWith: [SALES, INTERFIRM],
+    sketch: "sync",
+  },
+  {
+    slug: "e-invoice",
+    name: "E-invoice (IRN), if any firm's yearly turnover is above ₹5 crore",
+    icon: FileCheck2,
+    summary: "The government's invoice number (IRN) and QR code on every tax invoice, when the law needs it.",
+    bullets: ["Only for a firm whose yearly turnover is above ₹5 crore (the CA confirms)", "IRN and signed QR code printed on the invoice", "Cancel within 24 hours, as the rules allow"],
+    worksWith: [SALES, INTERFIRM],
+    sketch: "documents",
+  },
+  {
+    slug: "salary-slips",
+    name: "Salary slips",
+    icon: FileText,
+    summary: "A printable slip for every salary paid.",
+    bullets: ["Salary, advance taken back and incentives on one slip", "PDF to print or send on WhatsApp", "Yearly summary per employee"],
+    worksWith: [EXPENSES],
+    sketch: "documents",
+  },
+  {
+    slug: "crane-gst",
+    name: "GST bill for crane hire (if the CA says it's needed)",
+    icon: Receipt,
+    summary: "A GST tax invoice for crane jobs, if crane hire must be billed with GST.",
+    bullets: ["Only if the CA confirms crane hire needs a GST bill", "From a crane job in one tap", "Own number series"],
+    worksWith: [EXPENSES],
+    sketch: "register",
   },
   {
     slug: "tally-sync",

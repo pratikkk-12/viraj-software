@@ -5,6 +5,8 @@ import { FormSkeleton } from "@/components/common/form-skeleton";
 import { PageHeader } from "@/components/common/page-header";
 import { FirmForm } from "@/components/firms/firm-form";
 import { getFirmForSettings } from "@/lib/firms-data";
+import { BankAccountsSection } from "@/components/firms/bank-accounts-section";
+import { bankAccountsForSettings } from "@/lib/receipts-data";
 
 /** Reads who is signed in (and stops with forbidden() when they may not see it), so it blocks on the server: no instant-navigation validation. */
 export const instant = false;
@@ -27,6 +29,7 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
   return (
     <>
       <PageHeader title={f.shortName} description={f.legalName} />
+      {f.canEditFirm ? (
       <FirmForm
         firmId={f.id}
         initial={{
@@ -46,6 +49,17 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
           isActive: f.isActive,
         }}
       />
+      ) : null}
+      {f.canManageBanks ? (
+        <Suspense fallback={<FormSkeleton />}>
+          <Banks firmId={f.id} firmName={f.shortName} />
+        </Suspense>
+      ) : null}
     </>
   );
+}
+
+async function Banks({ firmId, firmName }: { firmId: string; firmName: string }) {
+  const accounts = await bankAccountsForSettings(firmId);
+  return <BankAccountsSection firmId={firmId} firmName={firmName} accounts={accounts.map((a) => ({ id: a.id, nickname: a.nickname, bankName: a.bankName, accountNo: a.accountNo, ifsc: a.ifsc, branch: a.branch, upiId: a.upiId ?? "", printOnInvoice: a.printOnInvoice, isActive: a.isActive, label: a.label, payments: a.payments }))} />;
 }

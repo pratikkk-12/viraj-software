@@ -402,8 +402,8 @@ describe.skipIf(skip)("Viraj Agro: customer sale, GST invoice and warranty", () 
 
   it("quantity products sell without serial numbers; the payment can't be more than the total", async () => {
     const { saveAndDeliverSale } = await import("@/db/sale-writer");
-    await expect(saveAndDeliverSale(db, { firmId: F.B3.id, customerId: farmer.id, lines: [{ itemId: oil.id, qty: "2", ratePaise: 1_450_00 }], payment: { mode: "CASH", amountPaise: 10_000_00 } }, opts)).rejects.toThrow(/can't be more than the invoice total/);
-    const r = await saveAndDeliverSale(db, { firmId: F.B3.id, customerId: farmer.id, lines: [{ itemId: oil.id, qty: "2", ratePaise: 1_450_00 }], payment: { mode: "CASH", amountPaise: 3_422_00 } }, opts);
+    await expect(saveAndDeliverSale(db, { firmId: F.B3.id, customerId: farmer.id, lines: [{ itemId: oil.id, qty: "2", ratePaise: 1_450_00 }], payments: [{ mode: "CASH", amountPaise: 10_000_00 }] }, opts)).rejects.toThrow(/Only ₹3,422 is due on this bill/);
+    const r = await saveAndDeliverSale(db, { firmId: F.B3.id, customerId: farmer.id, lines: [{ itemId: oil.id, qty: "2", ratePaise: 1_450_00 }], payments: [{ mode: "CASH", amountPaise: 3_422_00 }] }, opts);
     expect(r).toMatchObject({ totalPaise: 3_422_00, warranties: 0 });
   });
 

@@ -16,7 +16,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { ensureDefaultRoles } from "@/db/role-writer";
 import { buildGrants } from "@/lib/auth/can";
 import type { CurrentUser } from "@/lib/auth/current-user";
-import { ALL_PERMISSIONS, DEFAULT_ROLES, type Permission } from "@/lib/auth/permissions";
+import { ALL_PERMISSIONS, DEALER_ROLES, DEFAULT_ROLES, type Permission } from "@/lib/auth/permissions";
 import { loadDemoData, wipe } from "@/scripts/demo-data";
 import { testDb } from "./helpers";
 
@@ -73,7 +73,9 @@ const NEEDS: Record<string, Need[]> = {
   whereIsUnitAction: p("inventory.count"),
   scanForCountAction: p("inventory.count"),
   addExpenseAction: p("expenses.create"), decideExpenseAction: p("expenses.approve"),
-  saveAndDeliverAction: p("sales.create"), recordSalePaymentAction: p("sales.create"),
+  saveAndDeliverAction: p("sales.create"),
+  // Split payments and bank accounts
+  receivePaymentAction: p("payments.receive"), saveBankAccountAction: p("bank_accounts.manage"), setBankAccountActiveAction: p("bank_accounts.manage"),
   searchCustomersAction: p("sales.create", "customers.view", "warranty.view"), customerByMobileAction: p("sales.create", "customers.edit"), saveRetailCustomerAction: p("customers.edit", "sales.create"),
   finaliseInterfirmAction: p("interfirm.bill"), dispatchInterfirmAction: p("interfirm.bill"), retryInterfirmLinkAction: p("interfirm.bill"), receiveShipmentAction: p("stock.receive"),
   // Customers and quotations
@@ -140,8 +142,12 @@ const ROUTE_NEEDS: Record<string, Need[]> = {
   "inventory/movements/export:GET": p("inventory.view"),
   "inventory/items/[id]/history:GET": p("inventory.view"),
   "labels/units:GET": p("inventory.view"),
+  "inventory/labels:GET": p("inventory.view"),
+  "inventory/reorder/pdf:GET": p("inventory.view"),
   "expenses/export:GET": p("expenses.create", "expenses.approve"),
   "sales/[id]/pdf:GET": p("sales.create", "interfirm.bill", "money.sale_prices"),
+  "sales/payments/export:GET": p("payments.receive", "money.sale_prices"),
+  "receipts/[id]/pdf:GET": p("payments.receive", "sales.create", "money.sale_prices"),
   // Who may see a document depends on its kind (filled in with real files below).
   "files/[id]:GET": [],
 };
@@ -150,6 +156,23 @@ const ROUTE_EXEMPT: Record<string, string> = {
   "auth/[...all]:POST": "Better Auth itself (sign-in, sessions)",
   "cron/clean-up:GET": "Vercel Cron only, by secret (tested in retention.db.test.ts)",
   "files/upload:POST": "same permission table as registerUpload (UPLOAD_PERMS), checked above; needs file storage",
+};
+
+// ---- Dealer roles (DEMO_COMPANY=viraj): the permissions added in the next build, written out ------------
+/** Each new permission and the dealer roles that get it (the build brief, by hand). */
+const DEALER_NEW: Record<string, string[]> = {
+  "payments.receive": ["Owner", "Accounts", "Branch manager", "Salesperson", "Admin"],
+  "bank_accounts.manage": ["Owner", "Accounts", "Admin"],
+};
+/** The new actions and routes, and what they need (checked as every dealer role). */
+const DEALER_ACTIONS: Record<string, Need[]> = {
+  receivePaymentAction: p("payments.receive"),
+  saveBankAccountAction: p("bank_accounts.manage"),
+  setBankAccountActiveAction: p("bank_accounts.manage"),
+};
+const DEALER_ROUTES: Record<string, Need[]> = {
+  "sales/payments/export:GET": p("payments.receive", "money.sale_prices"),
+  "receipts/[id]/pdf:GET": p("payments.receive", "sales.create", "money.sale_prices"),
 };
 
 // ---- Helpers ---------------------------------------------------------------------------------------
@@ -176,7 +199,7 @@ const isRefused = (name: string, result: unknown, thrown: unknown) => {
 const actionsDir = path.resolve(__dirname, "../lib/actions");
 const routesDir = path.resolve(__dirname, "../app/api");
 const routeFiles = (dir: string, base = ""): string[] =>
-  fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? routeFiles(path.join(dir, e.name), base ? `${base}/${e.name}` : e.name) : e.name === "route.ts" ? [base] : []));
+  fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? routeFiles(path.join(dir, e.name), base ? `${base}/${e.name}` : e.name) : e.name === "route.ts" || e.name === "route.tsx" ? [`${base}|${e.name}`] : []));
 
 describe.skipIf(skip)("permission matrix: every action and route, as every default role (section 3.1)", () => {
   beforeAll(async () => {
@@ -243,8 +266,9 @@ describe.skipIf(skip)("permission matrix: every action and route, as every defau
 
     const wrong: string[] = [];
     const unlisted: string[] = [];
-    for (const r of routeFiles(routesDir)) {
-      const mod = (await import(/* @vite-ignore */ path.join(routesDir, r, "route.ts"))) as Record<string, unknown>;
+    for (const entry of routeFiles(routesDir)) {
+      const [r, file] = entry.split("|");
+      const mod = (await import(/* @vite-ignore */ path.join(routesDir, r, file))) as Record<string, unknown>;
       for (const method of ["GET", "POST", "PUT", "PATCH", "DELETE"]) {
         const fn = mod[method];
         if (typeof fn !== "function") continue;
@@ -277,4 +301,55 @@ describe.skipIf(skip)("permission matrix: every action and route, as every defau
     expect(unlisted, "add these to ROUTE_NEEDS (or ROUTE_EXEMPT)").toEqual([]);
     expect(wrong).toEqual([]);
   }, 300_000);
+  it("dealer roles: the new permissions go to exactly the roles the brief names, and the new actions and routes follow them", async () => {
+    for (const [perm, roles] of Object.entries(DEALER_NEW)) {
+      expect(ALL_PERMISSIONS, perm).toContain(perm);
+      for (const r of DEALER_ROLES) expect((r.permissions as string[]).includes(perm), `${r.name} ${perm}`).toBe(roles.includes(r.name));
+    }
+    const dealerUser = (role: string): CurrentUser => {
+      const r = DEALER_ROLES.find((x) => x.name === role)!;
+      return { ...roleUser("Admin"), name: `Test ${role}`, roles: [{ id: 1, name: role }], grants: buildGrants([{ scopeOwnDepartments: false, permissions: r.permissions as string[] }], { allDepartments: true, departments: [] }) };
+    };
+    const has = (role: string, n: Need) => (n.any ?? []).some((x) => (DEALER_NEW[x] ? DEALER_NEW[x].includes(role) : (DEALER_ROLES.find((r) => r.name === role)!.permissions as string[]).includes(x)));
+    const wrong: string[] = [];
+    const mods: Record<string, unknown> = {};
+    for (const f of fs.readdirSync(actionsDir).filter((x) => x.endsWith(".ts") && !x.endsWith(".test.ts"))) Object.assign(mods, await import(/* @vite-ignore */ path.join(actionsDir, f)));
+    for (const [name, needs] of Object.entries(DEALER_ACTIONS)) {
+      expect(typeof mods[name], name).toBe("function");
+      for (const need of needs)
+        for (const r of DEALER_ROLES) {
+          current = dealerUser(r.name);
+          let result: unknown;
+          let thrown: unknown;
+          try {
+            result = await (mods[name] as (...a: unknown[]) => Promise<unknown>)(...(need.args ?? []));
+          } catch (e) {
+            thrown = e;
+          }
+          const refused = isRefused(name, result, thrown);
+          if (refused === has(r.name, need)) wrong.push(`${name} as ${r.name}: ${refused ? "refused" : "allowed"}`);
+        }
+    }
+    const files = new Map(routeFiles(routesDir).map((e) => e.split("|") as [string, string]));
+    for (const [key, needs] of Object.entries(DEALER_ROUTES)) {
+      const [r, method] = key.split(":");
+      expect(files.has(r), key).toBe(true);
+      const fn = ((await import(/* @vite-ignore */ path.join(routesDir, r, files.get(r)!))) as Record<string, unknown>)[method] as (req: Request, ctx: unknown) => Promise<Response>;
+      for (const need of needs)
+        for (const role of DEALER_ROLES) {
+          current = dealerUser(role.name);
+          const id = "00000000-0000-4000-8000-000000000000";
+          let status = 0;
+          try {
+            status = (await fn(new Request(`http://localhost/api/${r.replace("[id]", id)}`), { params: Promise.resolve({ id }) })).status;
+          } catch {
+            status = 500;
+          }
+          const refused = status === 403;
+          if (refused === has(role.name, need)) wrong.push(`${key} as ${role.name}: ${refused ? "refused" : `allowed (${status})`}`);
+        }
+    }
+    current = null;
+    expect(wrong).toEqual([]);
+  }, 120_000);
 });

@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { AreaGate } from "@/components/auth/area-gate";
+import { can } from "@/lib/auth/can";
+import { signedInUser } from "@/lib/auth/guard";
+import { SETTINGS_TABS } from "@/lib/settings-tabs";
 import { settingsAccess } from "@/lib/admin-data";
 import { Suspense } from "react";
 import { FormSkeleton } from "@/components/common/form-skeleton";
@@ -25,6 +29,8 @@ export const metadata: Metadata = { title: "Settings" };
 
 export default function SettingsPage() {
   return (
+    <Suspense fallback={<FormSkeleton />}>
+    <ToFirstTab>
     <AreaGate perm="settings.edit" area="the general settings">
     <div className="mx-auto max-w-4xl">
       <PageHeader title="Settings" description="Organisation details, discounts, tax, quotations, billing, CRM, inventory and planning." />
@@ -45,7 +51,19 @@ export default function SettingsPage() {
       </div>
     </div>
     </AreaGate>
+    </ToFirstTab>
+    </Suspense>
   );
+}
+
+/** Without "Change settings": straight to the first Settings tab they may open (e.g. Firms > Bank accounts). */
+async function ToFirstTab({ children }: { children: React.ReactNode }) {
+  const me = await signedInUser();
+  if (me && !can(me, "settings.edit")) {
+    const tab = SETTINGS_TABS.find((t) => t.href !== "/settings" && t.perms.some((p) => can(me, p)));
+    if (tab) redirect(tab.href);
+  }
+  return children;
 }
 
 async function Holidays() {

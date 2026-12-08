@@ -18,6 +18,7 @@ import { todayInIndia } from "@/lib/tickets";
 import { rupeesToPaise, tradeLine, tradeTotals } from "@/lib/trade/calc";
 import type { getSaleFormData } from "@/lib/sales-data";
 import { CustomerPicker, type PickedCustomer } from "./customer-picker";
+import { newPaymentRow, PaymentRows, rowsProblem, rowsToLines, type PaymentRow } from "@/components/payments/payment-rows";
 
 type Data = Awaited<ReturnType<typeof getSaleFormData>>;
 type Line = { key: string; itemId: string; serials: string[]; qty: string; rate: string; discount: string; gstPct: string };
@@ -39,9 +40,7 @@ export function SaleForm({ data, startSerial }: { data: Data; startSerial?: stri
   const [deliveryDate, setDeliveryDate] = useState(todayInIndia());
   const [deliveryNo, setDeliveryNo] = useState("");
   const [deliveredBy, setDeliveredBy] = useState(me.name ?? "");
-  const [payMode, setPayMode] = useState<"" | "CASH" | "UPI" | "BANK">("");
-  const [payAmount, setPayAmount] = useState("");
-  const [payRef, setPayRef] = useState("");
+  const [payRows, setPayRows] = useState<PaymentRow[]>(() => [newPaymentRow()]);
   const [key, setKey] = useState(newRequestKey);
   const [error, setError] = useState<string | null>(null);
   const item = (id: string) => data.items.find((i) => i.id === id);
@@ -91,13 +90,15 @@ export function SaleForm({ data, startSerial }: { data: Data; startSerial?: stri
       if (!it) return setError(`Line ${n + 1}: please choose the product.`);
       if (rupeesToPaise(l.rate) == null) return setError(`Line ${n + 1} (${it.name}): please enter the selling price before GST.`);
     }
-    const pay = payMode && rupeesToPaise(payAmount) ? { mode: payMode, amountPaise: rupeesToPaise(payAmount)!, reference: payRef || null } : null;
+    const payProblem = data.canReceive ? rowsProblem(payRows, totals?.totalPaise ?? null) : null;
+    if (payProblem) return setError(payProblem);
+    const payments = data.canReceive ? rowsToLines(payRows) : [];
     start(async () => {
       const r = await saveAndDeliverAction({
         customerId: customer.id,
         requestKey: key,
         delivery: { deliveryDate, deliveryNo: deliveryNo || null, deliveredBy: deliveredBy || null },
-        payment: pay,
+        payments: payments.length ? payments : null,
         lines: lines.map((l) => {
           const it = item(l.itemId)!;
           return { itemId: l.itemId, serials: it.hasSerials ? l.serials : undefined, qty: it.hasSerials ? undefined : l.qty, ratePaise: rupeesToPaise(l.rate)!, discountPaise: rupeesToPaise(l.discount) ?? 0, gstPct: l.gstPct || null };
@@ -105,6 +106,7 @@ export function SaleForm({ data, startSerial }: { data: Data; startSerial?: stri
       });
       if (!r.ok) return setError(r.message);
       setKey(newRequestKey());
+      setPayRows([newPaymentRow()]);
       toast.success(`Invoice ${r.data.invoiceNo} saved and delivered (${r.data.deliveryNo})`);
       router.push(`/sales/${r.data.id}`);
     });
@@ -193,32 +195,11 @@ export function SaleForm({ data, startSerial }: { data: Data; startSerial?: stri
         </div>
       </FormSection>
 
-      <FormSection title="Payment received now" description="Optional. Later payments can be added on the sale." icon={<Wallet className="size-5" />}>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <Field label="How" optional>
-            {(p) => (
-              <select {...p} value={payMode} onChange={(e) => setPayMode(e.target.value as typeof payMode)} className="h-11 rounded-xl border bg-card px-3 text-base">
-                <option value="">No payment now</option>
-                <option value="CASH">Cash</option>
-                <option value="UPI">UPI</option>
-                <option value="BANK">Bank transfer</option>
-              </select>
-            )}
-          </Field>
-          {payMode ? (
-            <>
-              <Field label="Amount (₹)" required helper={totals ? `Invoice total ${formatINR(totals.totalPaise)}` : undefined}>
-                {(p) => <Input {...p} inputMode="decimal" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} />}
-              </Field>
-              {payMode !== "CASH" ? (
-                <Field label={payMode === "UPI" ? "UPI reference" : "UTR / reference"} required>
-                  {(p) => <Input {...p} value={payRef} onChange={(e) => setPayRef(e.target.value)} maxLength={60} />}
-                </Field>
-              ) : null}
-            </>
-          ) : null}
-        </div>
-      </FormSection>
+      {data.canReceive ? (
+        <FormSection title="Payment received now" description="Optional: one bill can be paid in parts, by different payment modes. Leave the amount empty if nothing is paid now; the full amount stays due." icon={<Wallet className="size-5" />}>
+          <PaymentRows rows={payRows} onChange={setPayRows} totalPaise={totals?.totalPaise ?? null} bankOptions={data.bankOptions} disabled={pending} />
+        </FormSection>
+      ) : null}
 
       <div className="sticky bottom-20 z-10 flex flex-col gap-3 rounded-2xl border bg-card/95 p-4 shadow-lg backdrop-blur sm:flex-row sm:items-center sm:justify-between md:bottom-4">
         <div className="min-w-0 text-sm">
