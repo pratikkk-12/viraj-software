@@ -380,7 +380,12 @@ export const settings = pgTable("settings", {
   ewbInterStatePaise: bigint("ewb_inter_state_paise", { mode: "number" }).notNull().default(50_000_00),
   ewbStateLimits: jsonb("ewb_state_limits").$type<Record<string, number>>().notNull().default({ "27": 1_00_000_00 }),
   /** Settings > Incentives: what a service man earns for each completed service visit (paise). */
+  /** Legacy (before points): not used any more. */
   serviceVisitIncentivePaise: bigint("service_visit_incentive_paise", { mode: "number" }).notNull().default(250_00),
+  /** Points for each completed service visit, by visit type (missing = 250). Owner only. */
+  visitPoints: jsonb("visit_points").$type<Record<string, number>>().notNull().default({}),
+  /** "Value of 1 point" in paise: only suggests the rupees when paying out points. */
+  pointValuePaise: integer("point_value_paise").notNull().default(100),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .default(sql`now()`)
@@ -1828,7 +1833,7 @@ export const expensePaymentLines = pgTable(
   (t) => [index("expense_payment_lines_expense_idx").on(t.expenseId)],
 );
 
-/** Settings > Incentives: one rule per product. FIXED = amount per unit sold; PCT = % of the line's taxable value. */
+/** Settings > Points: one rule per product, points per unit sold. (kind, amountPaise and pct are legacy, from before points.) */
 export const incentiveRules = pgTable(
   "incentive_rules",
   {
@@ -1838,8 +1843,10 @@ export const incentiveRules = pgTable(
       .references(() => invItems.id),
     kind: text("kind").notNull(),
     amountPaise: paise("amount_paise").notNull().default(0),
-    /** PCT rules: e.g. "1.50" (%). */
+    /** Legacy (before points). */
     pct: numeric("pct", { precision: 6, scale: 2 }),
+    /** Points per unit sold. */
+    points: integer("points").notNull().default(0),
     isActive: boolean("is_active").notNull().default(true),
     /** The rule applies to sales on or after this day. */
     fromDate: date("from_date").notNull(),
@@ -1865,7 +1872,10 @@ export const incentives = pgTable(
       .notNull()
       .references(() => employees.id),
     kind: text("kind").notNull(),
-    amountPaise: paise("amount_paise").notNull(),
+    /** Legacy (before points): the rupees; converted at ₹1 = 1 point. */
+    amountPaise: paise("amount_paise").notNull().default(0),
+    /** Points earned, copied when earned (a later rule change never alters them). */
+    points: integer("points").notNull().default(0),
     earnedOn: date("earned_on").notNull(),
     /** "Rotavator 5 ft RT-101: ₹500 per unit" or the owner's reason. */
     reason: text("reason").notNull(),
@@ -1887,6 +1897,35 @@ export const incentives = pgTable(
   ],
 );
 export type Incentive = typeof incentives.$inferSelect;
+
+/**
+ * Points paid out (Owner only): with the payment rows ("Points payout" expense) or added to a salary.
+ * Balance = points earned − points paid out. Never changed or undone.
+ */
+export const pointPayouts = pgTable(
+  "point_payouts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    firmId: uuid("firm_id")
+      .notNull()
+      .references(() => firms.id),
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id),
+    points: integer("points").notNull(),
+    /** The rupees paid for them. */
+    amountPaise: paise("amount_paise").notNull(),
+    paidOn: date("paid_on").notNull(),
+    /** The salary, or the "Points payout" expense. */
+    expenseId: uuid("expense_id")
+      .notNull()
+      .references(() => expenses.id),
+    createdByName: text("created_by_name"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("point_payouts_employee_idx").on(t.employeeId), uniqueIndex("point_payouts_expense_idx").on(t.expenseId)],
+);
+export type PointPayout = typeof pointPayouts.$inferSelect;
 
 /** Service visits (module "Service"): numbered B3/SV/2026-27/0001 in the firm's series. */
 export const serviceVisits = pgTable(

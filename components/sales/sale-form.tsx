@@ -198,7 +198,7 @@ export function SaleForm({ data, startSerial }: { data: Data; startSerial?: stri
             {(p) => <Input {...p} value={deliveredBy} onChange={(e) => setDeliveredBy(e.target.value)} maxLength={60} />}
           </Field>
           {data.sellers.length ? (
-            <Field label="Sold by" optional helper="Earns the incentive">
+            <Field label="Sold by" optional helper="Earns the points">
               {(p) => (
                 <select {...p} value={soldBy} onChange={(e) => setSoldBy(e.target.value)} className="h-11 rounded-xl border bg-card px-3 text-base">
                   <option value="">Nobody</option>

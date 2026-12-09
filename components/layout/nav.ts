@@ -27,7 +27,7 @@ export const NAV: { href: string; label: string; short?: string; icon: LucideIco
   { href: "/service", label: "Service", icon: Wrench, bar: true, perms: ["service.manage", "service.do"], module: "service" },
   { href: "/expenses", label: "Expenses", icon: ReceiptIndianRupee, perms: ["expenses.create", "expenses.approve"], module: "expenses" },
   { href: "/crane", label: "Crane", icon: Construction, perms: ["crane.view", "crane.manage"], module: "crane" },
-  { href: "/incentives", label: "Incentives", icon: Award, perms: ["incentives.manage", "incentives.view_own"], module: "home" },
+  { href: "/incentives", label: "Points", icon: Award, perms: ["incentives.manage", "incentives.view_own"], module: "home" },
   { href: "/dashboard", label: "Firm dashboard", short: "Dashboard", icon: LayoutDashboard, perms: ["dashboard.view"], module: "dashboard" },
   { href: "/rate-card", label: "Rate Card", icon: Tags, perms: ["ratecard.view"], module: "ratecard" },
   { href: "/settings", label: "Settings", icon: Settings, perms: SETTINGS_PERMS, module: "settings" },

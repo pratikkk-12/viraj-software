@@ -85,7 +85,7 @@ export async function setUpDealerDemoUsers(db: DB, auth: Auth, opts: { log?: (m:
     if (u.firms !== "all") await db.insert(userFirms).values(u.firms.map((c) => ({ userId: made.id, firmId: byCode.get(c)! })));
     await setUserRoles(db, made.id, u.roles.map((r) => roles[r]));
   }
-  // Their employee record, when there is one with the same name (My incentives, My visits).
+  // Their employee record, when there is one with the same name (My points, My visits).
   for (const [name, u] of Object.entries(ids)) await db.update(employees).set({ userId: u.id }).where(eq(employees.name, name));
   opts.log?.(`Added ${VIRAJ_DEMO_USERS.length} demo users (Owner, Accounts, Salesperson x2, Branch manager, Interfirm billing, Stock receipt, Warranty desk, Service man).`);
   return ids;

@@ -56,7 +56,7 @@ export const MODULES: Record<ModuleKey, ModuleInfo> = {
   warranty: { label: "Warranty", description: "Warranty lookup by name, mobile, bill number or serial number.", perms: prefix("warranty."), paths: ["/warranty"] },
   customers: { label: "Customers", description: "Your customers, shared by all firms.", perms: prefix("customers."), paths: ["/customers"] },
   expenses: { label: "Expenses", description: "Expenses per firm, with approval.", perms: prefix("expenses."), paths: ["/expenses"] },
-  service: { label: "Service", description: "Service visits by your service men, with the unit's warranty, and their visit incentive.", perms: prefix("service."), paths: ["/service"] },
+  service: { label: "Service", description: "Service visits by your service men, with the unit's warranty, and the points they earn for each visit.", perms: prefix("service."), paths: ["/service"] },
   crane: { label: "Crane", description: "Crane hire jobs, money received, crane expenses and net per crane (income tracking, not GST bills).", perms: prefix("crane."), paths: ["/crane"] },
   dashboard: { label: "Firm dashboard", description: "Sales, stock, interfirm balances and expenses by firm.", perms: prefix("dashboard."), paths: ["/dashboard"] },
   crm: { label: "CRM", description: "Enquiries from first contact until won or lost.", perms: (p) => p.startsWith("crm.") || p === "insights.crm", paths: ["/crm"] },

@@ -10,7 +10,7 @@ import { can } from "@/lib/auth/can";
 import { need } from "@/lib/auth/guard";
 import { getFirmContext } from "@/lib/firm-context";
 import { cranesOfFirm, craneIncome } from "@/lib/crane-data";
-import { INCENTIVE_PAYMENT } from "@/lib/incentives";
+import { INCENTIVE_PAYMENT, POINTS_PAYOUT } from "@/lib/incentives";
 import { ADVANCE, SALARY } from "@/lib/payroll";
 import { inFirms } from "@/lib/inventory/firm-view";
 import { addDays, todayInIndia } from "@/lib/tickets";
@@ -81,7 +81,7 @@ export async function listExpenses(status?: string) {
   const rows = await db.execute<{ id: string; expense_no: string; expense_date: string; category: string; amount_paise: string; note: string | null; file_id: string | null; status: string; reject_reason: string | null; decided_by_name: string | null; created_by_name: string | null; firm: string; crane: string | null }>(sql`
     select e.id, e.expense_no, e.expense_date::text, e.category, e.amount_paise, e.note, e.file_id, e.status, e.reject_reason, e.decided_by_name, e.created_by_name, f.short_name as firm, c.name as crane
     from expenses e join firms f on f.id = e.firm_id left join cranes c on c.id = e.crane_id
-    where ${inFirms("e.firm_id", ctx.inView)} ${all ? sql`` : sql`and e.created_by = ${me.id}`} ${st ? sql`and e.status = ${st}` : sql``} ${pay ? sql`` : sql`and e.category not in (${SALARY}, ${ADVANCE}, ${INCENTIVE_PAYMENT})`}
+    where ${inFirms("e.firm_id", ctx.inView)} ${all ? sql`` : sql`and e.created_by = ${me.id}`} ${st ? sql`and e.status = ${st}` : sql``} ${pay ? sql`` : sql`and e.category not in (${SALARY}, ${ADVANCE}, ${INCENTIVE_PAYMENT}, ${POINTS_PAYOUT})`}
     order by e.expense_date desc, e.created_at desc limit 500`);
   return {
     canApprove: all,
@@ -142,7 +142,7 @@ export async function getDashboard(f: { from: string; to: string }) {
       group by 1, 2`),
     // An advance is not an expense (the employee owes it back); salaries count only for payroll.view.
     db.execute<{ total: string; pending: string; pending_n: string; advances: string }>(sql`
-      select coalesce(sum(amount_paise) filter (where status <> 'REJECTED' and category <> ${ADVANCE} ${pay ? sql`` : sql`and category not in (${SALARY}, ${INCENTIVE_PAYMENT})`}), 0) as total,
+      select coalesce(sum(amount_paise) filter (where status <> 'REJECTED' and category <> ${ADVANCE} ${pay ? sql`` : sql`and category not in (${SALARY}, ${INCENTIVE_PAYMENT}, ${POINTS_PAYOUT})`}), 0) as total,
         coalesce(sum(amount_paise) filter (where status = 'PENDING'), 0) as pending, count(*) filter (where status = 'PENDING') as pending_n,
         coalesce(sum(amount_paise) filter (where category = ${ADVANCE} and status <> 'REJECTED'), 0) as advances
       from expenses where ${inFirms("firm_id", ids)} and to_char(expense_date, 'YYYY-MM') = ${month}`),

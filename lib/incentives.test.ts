@@ -1,23 +1,37 @@
 import { describe, expect, it } from "vitest";
-import { lineIncentivePaise, ruleApplies, ruleText } from "./incentives";
+import { linePoints, pointsText, ruleApplies, ruleText, suggestedPaise, validPoints, visitPointsOf } from "./incentives";
 
-describe("incentive rules", () => {
-  it("fixed: amount per unit sold", () => {
-    expect(lineIncentivePaise({ kind: "FIXED", amountPaise: 500_00, pct: null }, { qty: "2", taxablePaise: 1_30_000_00 })).toBe(1_000_00);
-    expect(lineIncentivePaise({ kind: "FIXED", amountPaise: 33_33, pct: null }, { qty: "1.5", taxablePaise: 0 })).toBe(50_00); // 49.995 → 50.00
+describe("points rules", () => {
+  it("points per unit sold, rounded to a whole point", () => {
+    expect(linePoints(500, "2")).toBe(1000);
+    expect(linePoints(33, "1.5")).toBe(50); // 49.5 → 50
+    expect(linePoints(0, "3")).toBe(0);
   });
-  it("percent of the taxable value, rounded to the paisa", () => {
-    expect(lineIncentivePaise({ kind: "PCT", amountPaise: 0, pct: "1.50" }, { qty: "1", taxablePaise: 66_101_69 })).toBe(991_53); // 991.5254
-    expect(lineIncentivePaise({ kind: "PCT", amountPaise: 0, pct: "0.1" }, { qty: "3", taxablePaise: 1_00_00 })).toBe(10);
-  });
-  it("applies only when on and from its date", () => {
-    const r = { kind: "FIXED", amountPaise: 1, pct: null, isActive: true, fromDate: "2026-04-01" };
+  it("applies only when on, from its date, and above zero", () => {
+    const r = { points: 300, isActive: true, fromDate: "2026-04-01" };
     expect(ruleApplies(r, "2026-03-31")).toBe(false);
     expect(ruleApplies(r, "2026-04-01")).toBe(true);
     expect(ruleApplies({ ...r, isActive: false }, "2026-05-01")).toBe(false);
+    expect(ruleApplies({ ...r, points: 0 }, "2026-05-01")).toBe(false);
   });
-  it("reads plainly", () => {
-    expect(ruleText({ kind: "FIXED", amountPaise: 500_00, pct: null })).toBe("₹500 per unit");
-    expect(ruleText({ kind: "PCT", amountPaise: 0, pct: "1.50" })).toBe("1.5% of the price before GST");
+  it("reads as points, never rupees", () => {
+    expect(ruleText({ points: 500 })).toBe("500 points per unit");
+    expect(pointsText(1)).toBe("1 point");
+    expect(pointsText(12500)).toBe("12,500 points");
+    expect(ruleText({ points: 500 })).not.toMatch(/₹/);
+  });
+  it("suggests rupees from the value of 1 point", () => {
+    expect(suggestedPaise(1000, 100)).toBe(1_000_00);
+    expect(suggestedPaise(250, 50)).toBe(125_00);
+  });
+  it("visit points default to 250 per type", () => {
+    expect(visitPointsOf({})).toEqual({ WARRANTY_REPAIR: 250, FREE_SERVICE: 250, PAID_SERVICE: 250, INSTALLATION: 250 });
+    expect(visitPointsOf({ FREE_SERVICE: 150, PAID_SERVICE: 0 })).toMatchObject({ FREE_SERVICE: 150, PAID_SERVICE: 0, WARRANTY_REPAIR: 250 });
+  });
+  it("whole points only", () => {
+    expect(validPoints(1)).toBe(true);
+    expect(validPoints(0)).toBe(false);
+    expect(validPoints(2.5)).toBe(false);
+    expect(validPoints(-5)).toBe(false);
   });
 });

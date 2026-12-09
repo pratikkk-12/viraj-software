@@ -4,6 +4,7 @@ import { can, type Grants } from "@/lib/auth/can";
 import { getDealerHome } from "@/lib/dealer-data";
 import { ewbToMakeCount } from "@/lib/ewaybill-data";
 import { craneHomeTile } from "@/lib/crane-data";
+import { pointsText } from "@/lib/incentives";
 import { incentivesHomeTile } from "@/lib/incentives-data";
 import { moneyHomeTiles } from "@/lib/receipts-data";
 import { payrollHomeTile } from "@/lib/payroll-data";
@@ -40,7 +41,7 @@ export async function DealerHome({ grants }: { grants: Grants }) {
     tiles.push(
       <Tile key="svc" href="/service" icon={Wrench} title={svc.own ? "My visits" : "Service visits"} text={svc.open ? `${svc.open} open${svc.late ? `, ${svc.late} late` : ""}` : "No open visits"} primary={svc.own} />,
     );
-  if (inc) tiles.push(<Tile key="inc" href="/incentives" icon={Award} title={inc.own ? "My incentives" : "Incentives"} text={inc.count ? `${formatINRShort(inc.unpaidPaise)} earned, not paid yet` : "Nothing waiting to be paid"} />);
+  if (inc) tiles.push(<Tile key="inc" href="/incentives" icon={Award} title={inc.own ? "My points" : "Points"} text={inc.own ? `Points balance: ${pointsText(inc.points)}` : inc.points ? `${pointsText(inc.points)} to pay out (${inc.people} ${inc.people === 1 ? "person" : "people"})` : "No points waiting"} primary={inc.own} />);
   if (money?.received != null) tiles.push(<Tile key="rcv" href="/sales/payments" icon={Wallet} title="Payments received" text={`${formatINRShort(money.received)} this month`} />);
   if (money?.due != null) tiles.push(<Tile key="due" href="/sales?due=1" icon={Hourglass} title="Balance due" text={money.dueBills ? `${formatINRShort(money.due)} due on ${money.dueBills} bill${money.dueBills === 1 ? "" : "s"}` : "Every bill is fully paid"} />);
   if (crane) tiles.push(<Tile key="crane" href="/crane" icon={Construction} title="Crane" text={`${formatINRShort(crane.incomePaise)} this month (${crane.jobs} job${crane.jobs === 1 ? "" : "s"})${crane.duePaise ? `, ${formatINRShort(crane.duePaise)} due` : ""}`} />);

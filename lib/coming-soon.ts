@@ -242,7 +242,7 @@ export const DEALER_COMING_SOON: ComingSoonModule[] = [
     name: "Salary slips",
     icon: FileText,
     summary: "A printable slip for every salary paid.",
-    bullets: ["Salary, advance taken back and incentives on one slip", "PDF to print or send on WhatsApp", "Yearly summary per employee"],
+    bullets: ["Salary, advance taken back and points paid out on one slip", "PDF to print or send on WhatsApp", "Yearly summary per employee"],
     worksWith: [EXPENSES],
     sketch: "documents",
   },

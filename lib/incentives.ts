@@ -1,41 +1,57 @@
-/** Incentives and service visits: pure rules (no database). Money in whole paise; quantity × amount with decimal.js. */
+/**
+ * Points (what used to be incentives): pure rules, no database. Points are whole numbers, never money;
+ * rupees appear only when points are paid out ("Value of 1 point" suggests the amount).
+ */
 import Decimal from "decimal.js";
-import { formatINRShort } from "./pricing";
-
-export const RULE_KINDS = { FIXED: "Fixed amount per unit", PCT: "% of the selling price (before GST)" } as const;
-export type RuleKind = keyof typeof RULE_KINDS;
-export const isRuleKind = (v: unknown): v is RuleKind => typeof v === "string" && v in RULE_KINDS;
 
 export const INCENTIVE_KINDS = { SALE: "Sale", SERVICE: "Service visit", MANUAL: "Added by owner" } as const;
 export type IncentiveKind = keyof typeof INCENTIVE_KINDS;
-export const INCENTIVE_STATUSES = { EARNED: "Earned", PAID: "Paid" } as const;
 
-/** Paying incentives on their own ("Pay now") is saved as this expense category (payroll.view only). */
+/** Paying out points on their own is saved as this expense category (payroll.view only). */
+export const POINTS_PAYOUT = "Points payout";
+/** Legacy category of incentives paid with "Pay now" before points. */
 export const INCENTIVE_PAYMENT = "Incentive";
 
+/** Largest number of points in one rule, entry or payout. */
+export const MAX_POINTS = 10_00_000;
+
 export interface RuleLike {
-  kind: string;
-  amountPaise: number;
-  pct: string | null;
+  points: number;
   isActive: boolean;
   fromDate: string;
 }
 
 /** Does the rule apply to a sale on this day? */
-export const ruleApplies = (r: RuleLike, day: string) => r.isActive && r.fromDate <= day;
+export const ruleApplies = (r: RuleLike, day: string) => r.isActive && r.fromDate <= day && r.points > 0;
 
-/** What one sale line earns: FIXED = amount × quantity; PCT = % of the line's taxable value. Rounded to the paisa. */
-export function lineIncentivePaise(r: Pick<RuleLike, "kind" | "amountPaise" | "pct">, line: { qty: Decimal.Value; taxablePaise: number }): number {
-  const v = r.kind === "PCT" ? new Decimal(line.taxablePaise).times(r.pct ?? 0).dividedBy(100) : new Decimal(line.qty).times(r.amountPaise);
-  return Math.max(0, v.toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toNumber());
+/** Points for one sale line: points per unit × quantity, rounded to a whole point. */
+export function linePoints(pointsPerUnit: number, qty: Decimal.Value): number {
+  return Math.max(0, new Decimal(qty).times(pointsPerUnit).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toNumber());
 }
 
-/** "₹500 per unit" or "1.5% of the price before GST". */
-export function ruleText(r: Pick<RuleLike, "kind" | "amountPaise" | "pct">): string {
-  return r.kind === "PCT" ? `${new Decimal(r.pct ?? 0).toString()}% of the price before GST` : `${formatINRShort(r.amountPaise)} per unit`;
+/** "1 point", "1,250 points" */
+export function pointsText(n: number): string {
+  return `${n.toLocaleString("en-IN")} ${Math.abs(n) === 1 ? "point" : "points"}`;
 }
+
+/** "500 points per unit" */
+export const ruleText = (r: Pick<RuleLike, "points">) => `${pointsText(r.points)} per unit`;
+
+/** The rupees suggested for paying out points (points × value of 1 point), in paise. */
+export const suggestedPaise = (points: number, pointValuePaise: number) => Math.max(0, Math.round(points * pointValuePaise));
+
+/** Is this a whole number of points between 1 and MAX_POINTS? */
+export const validPoints = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n > 0 && n <= MAX_POINTS;
 
 export const VISIT_TYPES = { WARRANTY_REPAIR: "Warranty repair", FREE_SERVICE: "Free service", PAID_SERVICE: "Paid service", INSTALLATION: "Installation or demo" } as const;
 export type VisitType = keyof typeof VISIT_TYPES;
 export const isVisitType = (v: unknown): v is VisitType => typeof v === "string" && v in VISIT_TYPES;
 export const VISIT_STATUSES = { OPEN: "Open", DONE: "Done" } as const;
+
+/** Points per completed visit when the owner hasn't set one. */
+export const DEFAULT_VISIT_POINTS = 250;
+
+/** Points per visit type: the saved ones, 250 for any not set. */
+export function visitPointsOf(saved: Record<string, number> | null | undefined): Record<VisitType, number> {
+  return Object.fromEntries((Object.keys(VISIT_TYPES) as VisitType[]).map((t) => [t, Number.isInteger(saved?.[t]) && saved![t] >= 0 ? saved![t] : DEFAULT_VISIT_POINTS])) as Record<VisitType, number>;
+}

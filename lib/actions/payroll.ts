@@ -82,7 +82,9 @@ const salarySchema = z.object({
   date: z.string().max(10),
   salaryPaise: z.number().int().min(0).max(1e12),
   advanceBackPaise: z.number().int().min(0).max(1e12).optional(),
-  incentiveIds: z.array(uuid).max(200).optional(),
+  /** Pay out points with the salary (Owner only). */
+  points: z.number().int().min(0).max(10_00_000).optional(),
+  pointsPaise: z.number().int().min(0).max(1e12).optional(),
   payments: paymentRowsSchema.max(10),
 });
 
@@ -92,6 +94,8 @@ export async function paySalaryAction(v: z.input<typeof salarySchema>, requestKe
   if (!g.ok) return { ok: false, message: g.message };
   try {
     const p = salarySchema.parse(v);
+    // Paying out points is the Owner's alone, even inside a salary.
+    if (p.points && !can(g.me, "incentives.manage")) return { ok: false, message: "You don't have permission to pay out points. Only the owner can." };
     await employeeCheck(p.employeeId);
     const r = await paySalary(db, p, { by: { userId: g.me.id, name: g.me.name }, requestKey: key.parse(requestKey) });
     revalidatePath("/", "layout");

@@ -59,8 +59,8 @@ export const PERMISSIONS = {
   "employees.manage": { area: "Employees", label: "Add and change employees (names, jobs, firms; pay needs Payroll)" },
   "payroll.view": { area: "Employees", label: "See salaries, advances and incentives of everyone" },
   "payroll.manage": { area: "Employees", label: "Pay salaries and give advances (saved as approved)" },
-  "incentives.manage": { area: "Employees", label: "Incentive rules, incentives added by hand, and Pay now" },
-  "incentives.view_own": { area: "Employees", label: "See their own incentives (My incentives, when linked to an employee)" },
+  "incentives.manage": { area: "Employees", label: "Points: rules, points per visit, value of 1 point, points added by hand, and Pay out points (Owner only)" },
+  "incentives.view_own": { area: "Employees", label: "See their own points (My points, when linked to an employee)" },
   "service.manage": { area: "Service", label: "Add service visits, choose the service man, mark done for him" },
   "service.do": { area: "Service", label: "See their own service visits and mark them done" },
   "service.settings": { area: "Service", label: "Settings > Service: the Mark done work choices (Owner only)" },
@@ -156,7 +156,7 @@ export const DEFAULT_ROLES: DefaultRole[] = [
  * limited to their own firms (Users > Firms) unless they have "All firms".
  */
 /** In the dealer roles, only the Owner gets these (not even Admin): the owner decides them. */
-export const OWNER_ONLY: Permission[] = ["service.settings"];
+export const OWNER_ONLY: Permission[] = ["service.settings", "incentives.manage"];
 
 export const DEALER_ROLES: DefaultRole[] = [
   {
@@ -196,6 +196,6 @@ export const DEALER_ROLES: DefaultRole[] = [
     permissions: ["stock.receive", "inventory.view", "inventory.count", "incentives.view_own"],
   },
   { name: "Warranty desk", description: "Warranty lookup and service visits.", scopeOwnDepartments: false, permissions: ["warranty.view", "customers.view", "service.manage", "incentives.view_own"] },
-  { name: "Service man", description: "His own service visits (with the unit's warranty), Mark done, and his own incentives. No prices or costs.", scopeOwnDepartments: false, permissions: ["service.do", "incentives.view_own"] },
+  { name: "Service man", description: "His own service visits (with the unit's warranty), Mark done, and his own points. No prices or costs.", scopeOwnDepartments: false, permissions: ["service.do", "incentives.view_own"] },
   { name: "Admin", description: "Everything, including users, roles and settings, except what only the Owner decides.", scopeOwnDepartments: false, permissions: ALL_PERMISSIONS.filter((p) => p !== "inventory.use_own_jobs" && !OWNER_ONLY.includes(p)) },
 ];

@@ -6,12 +6,13 @@ import "server-only";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { db } from "@/db";
+import { pointBalances } from "@/db/incentive-writer";
 import { advanceBalance, payrollEntries } from "@/db/payroll-writer";
-import { appUsers, bankAccounts, employees, expenses, firms } from "@/db/schema";
+import { appUsers, bankAccounts, employees, expenses, firms, pointPayouts } from "@/db/schema";
 import { can } from "@/lib/auth/can";
 import { need } from "@/lib/auth/guard";
 import { firmAllowed, getFirmContext } from "@/lib/firm-context";
-import { unpaidIncentivesOf } from "@/lib/incentives-data";
+import { salaryPointsOf } from "@/lib/incentives-data";
 import { bankLabel, modeLabel } from "@/lib/payment-modes";
 import { inFirms } from "@/lib/inventory/firm-view";
 import { ADVANCE, JOBS, monthLabel, monthsBefore, SALARY, type Job } from "@/lib/payroll";
@@ -98,7 +99,8 @@ export async function getEmployee(id: string) {
   const e = row.e;
   const base = { id: e.id, name: e.name, firm: row.firm, firmId: e.firmId, job: JOBS[e.job as Job] ?? e.job, mobile: e.mobile, joinedOn: e.joinedOn, isActive: e.isActive, signsIn: !!e.userId, canEdit: can(me, "employees.manage") };
   if (!can(me, "payroll.view")) return { ...base, pay: null };
-  const [entries, balance] = await Promise.all([payrollEntries(db, e.id), advanceBalance(db, e.id)]);
+  const [entries, balance, points] = await Promise.all([payrollEntries(db, e.id), advanceBalance(db, e.id), pointBalances(db, [e.id])]);
+  const payouts = new Map((await db.select({ expenseId: pointPayouts.expenseId, points: pointPayouts.points }).from(pointPayouts).where(eq(pointPayouts.employeeId, e.id))).map((p) => [p.expenseId, p.points]));
   const accIds = [...new Set(entries.flatMap((x) => x.lines.map((l) => l.bankAccountId)).filter((x): x is string => !!x))];
   const accs = accIds.length ? await db.select().from(bankAccounts).where(inArray(bankAccounts.id, accIds)) : [];
   const how = (lines: (typeof entries)[number]["lines"]) =>
@@ -111,10 +113,12 @@ export async function getEmployee(id: string) {
     pay: {
       salaryPaise: e.salaryPaise,
       advanceBalancePaise: balance,
+      /** Points: earned, paid out and the balance (same privacy as pay). */
+      points: points.get(e.id)!,
       canManage: can(me, "payroll.manage"),
       salaries: entries
         .filter((x) => x.category === SALARY)
-        .map((x) => ({ id: x.id, expenseNo: x.expenseNo, month: x.salaryMonth ?? "", date: x.expenseDate, salaryPaise: x.salaryPaise ?? 0, advanceBackPaise: x.advanceBackPaise, incentivesPaise: x.incentivesPaise, netPaidPaise: x.netPaidPaise ?? 0, paid: how(x.lines), by: x.createdByName })),
+        .map((x) => ({ id: x.id, expenseNo: x.expenseNo, month: x.salaryMonth ?? "", date: x.expenseDate, salaryPaise: x.salaryPaise ?? 0, advanceBackPaise: x.advanceBackPaise, incentivesPaise: x.incentivesPaise, pointsPaidOut: payouts.get(x.id) ?? 0, netPaidPaise: x.netPaidPaise ?? 0, paid: how(x.lines), by: x.createdByName })),
       advances: entries.filter((x) => x.category === ADVANCE).map((x) => ({ id: x.id, expenseNo: x.expenseNo, date: x.expenseDate, amountPaise: x.amountPaise, reason: x.note, paid: how(x.lines), by: x.createdByName })),
     },
   };
@@ -137,8 +141,8 @@ export async function payrollFormData() {
   const firmIds = [...new Set(mine.map((r) => r.e.firmId))];
   const accs = firmIds.length ? await db.select().from(bankAccounts).where(and(inArray(bankAccounts.firmId, firmIds), eq(bankAccounts.isActive, true))).orderBy(asc(bankAccounts.nickname)) : [];
   return {
-    /** Unpaid incentives, to add to a salary. */
-    incentives: await unpaidIncentivesOf(mine.map((r) => r.e.id)),
+    /** Points that can be paid out with the salary: the Owner only. */
+    points: can(me, "incentives.manage") ? await salaryPointsOf(mine.map((r) => r.e.id)) : null,
     employees: mine.map(({ e, firm }) => ({ id: e.id, name: e.name, firm, firmId: e.firmId, job: JOBS[e.job as Job] ?? e.job, salaryPaise: e.salaryPaise, advancePaise: bal.get(e.id) ?? 0 })),
     banks: Object.fromEntries(firmIds.map((f) => [f, accs.filter((a) => a.firmId === f).sort((a, b) => Number(b.printOnInvoice) - Number(a.printOnInvoice)).map((a) => ({ id: a.id, label: bankLabel(a) }))])),
   };

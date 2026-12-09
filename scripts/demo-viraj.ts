@@ -6,7 +6,7 @@
  * A fixed random seed makes every reset tell the same story. Dates are relative to today, except
  * their own worked example (RT-101 and RT-102), which keeps 10 Jan 2026.
  */
-import { and, eq, lt } from "drizzle-orm";
+import { and, eq, lt, sql } from "drizzle-orm";
 import type { DB, Tx } from "../db/client";
 import { createItem, createSupplier } from "../db/inv-master-writer";
 import { createSupplierPurchase } from "../db/purchase-writer";
@@ -21,7 +21,7 @@ import { receiveSalePayment } from "../db/receipt-writer";
 import type { PaymentLine } from "../lib/payment-modes";
 import { addExpense, decideExpense } from "../db/expense-writer";
 import { giveAdvance, paySalary, saveEmployee } from "../db/payroll-writer";
-import { addIncentive, payIncentivesNow, saveIncentiveRule } from "../db/incentive-writer";
+import { addIncentive, payOutPoints, saveIncentiveRule, saveVisitPoints } from "../db/incentive-writer";
 import { createVisit, ensureWorkChoices, recordVisitResult } from "../db/service-writer";
 import { receiveCranePayment, saveCrane, saveCraneJob } from "../db/crane-writer";
 import { monthsBefore, type Job } from "../lib/payroll";
@@ -374,11 +374,12 @@ export const VIRAJ_EMPLOYEES: { firm: string; name: string; job: Job; salary: nu
   { firm: "B4", name: "Mallikarjun Hiremath", job: "SERVICE_MAN", salary: 15000, mobile: "9822100015" },
 ];
 
-/** Incentive rules (samples, the owner sets the real ones): ₹500 per rotavator, ₹300 per cultivator, from 7 months ago. */
+/** Points (samples, the owner sets the real ones): 500 per rotavator, 300 per cultivator, from 7 months ago; 250 per service visit; 1 point = ₹1. */
 export async function virajIncentiveRules(db: DB | Tx, x: VirajContext) {
   const from = `${monthsBefore(x.today, 7)}-01`;
-  for (const k of ["RT5", "RT6", "RT7"] as const) await saveIncentiveRule(db as DB, { itemId: x.products[k].id, kind: "FIXED", amountPaise: 500_00, isActive: true, fromDate: from });
-  await saveIncentiveRule(db as DB, { itemId: x.products.CV9.id, kind: "FIXED", amountPaise: 300_00, isActive: true, fromDate: from });
+  for (const k of ["RT5", "RT6", "RT7"] as const) await saveIncentiveRule(db as DB, { itemId: x.products[k].id, points: 500, isActive: true, fromDate: from });
+  await saveIncentiveRule(db as DB, { itemId: x.products.CV9.id, points: 300, isActive: true, fromDate: from });
+  await saveVisitPoints(db as DB, { WARRANTY_REPAIR: 250, FREE_SERVICE: 250, PAID_SERVICE: 250, INSTALLATION: 250 });
 }
 
 /** Who sells in each firm ("Sold by" on the demo's customer sales). */
@@ -482,32 +483,30 @@ export async function virajPayroll(db: DB | Tx, x: VirajContext) {
     const paid = addDays(nextFirst, 4) > x.today ? x.today : addDays(nextFirst, 4);
     if (k === 4) await advance("Mahesh Kamble", 10000, addDays(nextFirst, -12), "Sample: hospital bill for his mother");
     if (k === 2) await advance("Sachin Waghmare", 5000, addDays(nextFirst, -20), "Sample: house rent deposit");
-    if (k === 2) await addIncentive(db as DB, { employeeId: emp["Rahul More"].id, amountPaise: 2_000_00, date: addDays(nextFirst, -8), reason: "Sample: closed the 10-rotavator deal with Patil Farms" }, { by, today: x.today });
+    if (k === 2) {
+      // Rahul's hand-added 2,000 points, paid out on their own (Pay out points) before the salaries.
+      await addIncentive(db as DB, { employeeId: emp["Rahul More"].id, points: 2000, date: addDays(nextFirst, -8), reason: "Sample: closed the 10-rotavator deal with Patil Farms" }, { by, today: x.today });
+      await payOutPoints(db as DB, { employeeId: emp["Rahul More"].id, points: 2000, amountPaise: 2_000_00, date: addDays(nextFirst, -2), payments: [{ mode: "UPI", amountPaise: 2_000_00, bankAccountId: x.banks.MB[0], reference: "UPI 4410 2290 7781" }] }, opts(addDays(nextFirst, -2)));
+    }
     if (k <= 3) takeBack["Mahesh Kamble"][month] = 2500;
     if (k === 1) takeBack["Sachin Waghmare"][month] = 2000;
     for (const e of VIRAJ_EMPLOYEES) {
-      const earned = await db
-        .select({ id: s.incentives.id, amount: s.incentives.amountPaise })
-        .from(s.incentives)
-        .where(and(eq(s.incentives.employeeId, emp[e.name].id), eq(s.incentives.status, "EARNED"), lt(s.incentives.earnedOn, nextFirst)));
-      // Rahul's hand-added incentive is paid with Pay now (below), not with his salary.
-      const take = e.name === "Rahul More" && k <= 2 ? earned.filter((i) => i.amount !== 2_000_00) : earned;
-      const inc = take.reduce((a, i) => a + i.amount, 0);
-      if (inc) withIncentives++;
+      // Points earned before the 1st, less what was already paid out: paid out with the salary at 1 point = ₹1.
+      const [{ earned }] = await db.select({ earned: sql<number>`coalesce(sum(${s.incentives.points}), 0)::int` }).from(s.incentives).where(and(eq(s.incentives.employeeId, emp[e.name].id), lt(s.incentives.earnedOn, nextFirst)));
+      const [{ out }] = await db.select({ out: sql<number>`coalesce(sum(${s.pointPayouts.points}), 0)::int` }).from(s.pointPayouts).where(eq(s.pointPayouts.employeeId, emp[e.name].id));
+      const pts = Math.max(0, Number(earned) - Number(out));
+      const inc = pts * 100;
+      if (pts) withIncentives++;
       const back = (takeBack[e.name]?.[month] ?? 0) * 100;
       const net = e.salary * 100 - back + inc;
       const bank = x.banks[e.firm][0];
       const payments: PaymentLine[] = e.job === "HELPER" || e.job === "DRIVER" ? cash(net) : [{ mode: "NEFT", amountPaise: net, bankAccountId: bank, reference: `SAL${month.replace("-", "")}${String(salaries).padStart(4, "0")}` }];
-      await paySalary(db as DB, { employeeId: emp[e.name].id, month, date: paid, salaryPaise: e.salary * 100, advanceBackPaise: back, incentiveIds: take.map((i) => i.id), payments }, opts(paid));
+      await paySalary(db as DB, { employeeId: emp[e.name].id, month, date: paid, salaryPaise: e.salary * 100, advanceBackPaise: back, points: pts || undefined, pointsPaise: pts ? inc : undefined, payments }, opts(paid));
       salaries++;
-    }
-    if (k === 2) {
-      const [manual] = await db.select({ id: s.incentives.id }).from(s.incentives).where(and(eq(s.incentives.employeeId, emp["Rahul More"].id), eq(s.incentives.kind, "MANUAL")));
-      await payIncentivesNow(db as DB, { employeeId: emp["Rahul More"].id, incentiveIds: [manual.id], date: paid, payments: [{ mode: "UPI", amountPaise: 2_000_00, bankAccountId: x.banks.MB[0], reference: "UPI 4410 2290 7781" }] }, opts(paid));
     }
   }
   await advance("Sunil Pawar", 3000, x.today, "Sample: school fees for his daughter");
-  x.log(`  ${VIRAJ_EMPLOYEES.length} employees, ${salaries} salaries over 6 months (${withIncentives} with incentives), 3 advances (some taken back), 1 incentive paid with Pay now.`);
+  x.log(`  ${VIRAJ_EMPLOYEES.length} employees, ${salaries} salaries over 6 months (${withIncentives} with points paid out), 3 advances (some taken back), 2,000 points paid out on their own.`);
   return emp;
 }
 

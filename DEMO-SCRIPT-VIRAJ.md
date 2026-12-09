@@ -96,16 +96,22 @@ Follows their own worked example: RT-101 and RT-102 (Rotavator 5 ft).
 - Type the 12-digit **E-way bill number** with its dates. It prints on the invoice and dispatch can go ahead.
 - **E-way bills** in the menu lists the bills still waiting for one.
 
-## 11. Salary with advance and incentives (2 min). Owner: Anil Pawar
+## 11. Salary with advance and points (2 min). Owner: Anil Pawar
 - **Expenses > Give advance** to an employee: not counted as an expense.
-- **Pay salary**, same employee: fill **Take back from advance**, tick the unpaid incentives (e.g. ₹500 for a rotavator sold).
-- Net paid = salary − advance taken back + incentives. **Save salary**: the incentives are marked paid.
-- **Settings > Employees > (name)** shows salary history, advances and an Excel download.
+- **Pay salary**, same employee: fill **Take back from advance**. Under **Pay out points**, type the points (up to the balance). The rupees are suggested (1 point = ₹1) and can be changed.
+- Net paid = salary − advance taken back + rupees for the points. **Save salary**: the points balance drops at once.
+- **Settings > Employees > (name)** shows the points balance in large numbers, salary history, advances and an Excel download (with a Points sheet).
+- **Points > Pay out points** pays points on their own, e.g. 1,000 points (₹1,000 suggested). Paid-out points can't be undone.
+- **Settings > Points**: set Free service to 150. The next Free service visit earns 150; visits already done keep 250.
 
-## 12. Service visit, ₹250 to the service man (2 min). Branch manager, then Service man
+## 12. Service visit, 250 points to the service man (3 min). Branch manager, then Service man, on a phone
 - Ganesh Jadhav (Branch 3): **Service > New visit**, scan a sold unit's serial. Each part's warranty shows. Choose **Vijay Kale**, **Save visit**.
-- Switch to **Vijay Kale**: Home shows **My visits**. Open the visit, **Mark done** with work done and a photo.
-- ₹250 is added to **My incentives** at once. Pressing again changes nothing. The unit's history shows the visit.
+- Switch to **Vijay Kale**: Home shows **My visits** and **My points**. Open the visit (one shows "Customer not there" from an earlier try).
+- Tap **काम पूर्ण झाले / Done**, tap two work tiles, **फोटो काढा / Take photo**, **आवाज रेकॉर्ड करा / Record voice note**, then **पुढे / Next**.
+- The confirm screen shows the chosen pictures. **हो, सेव्ह करा / Yes, save**: a green tick and "+250 points". Nothing was typed.
+- Another visit: **ग्राहक भेटले नाहीत / Customer not there** keeps it open with that label and gives no points.
+- The visit page and the unit's history show the result, the tiles, the photo and a play button for the voice note.
+- Owner only: **Settings > Service** renames, reorders or switches off the work tiles. Saved visits keep their names.
 
 ## 13. Crane job (1 min). Accounts: Sneha Kulkarni
 - **Crane > New job**: Crane 1, party and place, **Charged by** Hours 3.5 × ₹1,800 = ₹6,300.
@@ -139,7 +145,9 @@ Follows their own worked example: RT-101 and RT-102 (Rotavator 5 ft).
 - The interfirm rates.
 - The number formats (e.g. `B2/2026-27/0081`, `B2/PUR/…`, `B2/DN/…`, `B2/EXP/…`).
 - Payment modes are Cash, UPI, RTGS and NEFT only. Do they need Cheque or Card?
-- ₹250 per service visit (in rupees), and the incentive amounts per product.
+- Points: 250 per visit. What is 1 point worth in rupees, or are points paid out case by case?
+- Points per product (the demo uses 500 per rotavator, 300 per cultivator).
+- The Mark done work tiles and their Marathi names.
 - Branch 4's state (the demo uses Karnataka).
 - E-way bill limits: ₹50,000 between states, ₹1,00,000 within Maharashtra.
 - Is any firm's turnover above ₹5 crore (e-invoicing)?

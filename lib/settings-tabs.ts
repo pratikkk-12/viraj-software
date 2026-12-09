@@ -9,7 +9,7 @@ export const SETTINGS_TABS: { href: string; label: string; perms: Permission[] }
   { href: "/settings/firms", label: "Firms", perms: ["settings.edit", "bank_accounts.manage"] },
   { href: "/settings/terms", label: "Terms", perms: ["terms.manage"] },
   { href: "/settings/employees", label: "Employees", perms: ["employees.manage", "payroll.view"] },
-  { href: "/settings/incentives", label: "Incentives", perms: ["incentives.manage"] },
+  { href: "/settings/incentives", label: "Points", perms: ["incentives.manage"] },
   { href: "/settings/service", label: "Service", perms: ["service.settings"] },
   { href: "/settings/cranes", label: "Cranes", perms: ["crane.manage"] },
   { href: "/settings/ewaybill", label: "E-way bill", perms: ["settings.edit"] },

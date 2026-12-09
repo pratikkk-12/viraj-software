@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Download } from "lucide-react";
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { Suspense } from "react";
 import { AreaGate } from "@/components/auth/area-gate";
 import { FormSkeleton } from "@/components/common/form-skeleton";
@@ -8,6 +9,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { EmployeeForm } from "@/components/payroll/employee-form";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/format";
+import { pointsText } from "@/lib/incentives";
 import { getEmployee, getEmployeeForm } from "@/lib/payroll-data";
 import { monthLabel } from "@/lib/payroll";
 import { formatINRShort } from "@/lib/pricing";
@@ -60,6 +62,16 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
               <dt className="text-sm text-muted-foreground">Advance to take back</dt>
               <dd className="text-2xl font-semibold tabular-nums">{formatINRShort(e.pay.advanceBalancePaise)}</dd>
             </div>
+            <div className="rounded-2xl border bg-card p-4">
+              <dt className="text-sm text-muted-foreground">Points balance</dt>
+              <dd className="text-3xl font-bold tabular-nums">{e.pay.points.balance.toLocaleString("en-IN")}</dd>
+              <dd className="text-sm text-muted-foreground">
+                {pointsText(e.pay.points.earned)} earned, {pointsText(e.pay.points.paid)} paid out ·{" "}
+                <Link href={`/incentives?employee=${e.id}`} className="text-primary underline-offset-2 hover:underline">
+                  See points
+                </Link>
+              </dd>
+            </div>
           </dl>
           <section className="rounded-2xl border bg-card p-4 text-sm">
             <h2 className="mb-2 text-lg font-semibold">Salary history</h2>
@@ -73,7 +85,7 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
                     <span className="text-muted-foreground">
                       Salary {formatINRShort(x.salaryPaise)}
                       {x.advanceBackPaise ? ` − advance ${formatINRShort(x.advanceBackPaise)}` : ""}
-                      {x.incentivesPaise ? ` + incentives ${formatINRShort(x.incentivesPaise)}` : ""} · paid {formatDate(x.date)} · {paidText(x.paid)} · {x.expenseNo}
+                      {x.pointsPaidOut ? ` + ${formatINRShort(x.incentivesPaise)} for ${pointsText(x.pointsPaidOut)}` : ""} · paid {formatDate(x.date)} · {paidText(x.paid)} · {x.expenseNo}
                     </span>
                   </li>
                 ))}

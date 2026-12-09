@@ -9,12 +9,12 @@ import { incentiveEmployees } from "@/lib/incentives-data";
 /** Checks who is signed in and what they may see (forbidden() otherwise), so it blocks on the server: no instant-navigation validation. */
 export const instant = false;
 
-export const metadata: Metadata = { title: "Add incentive" };
+export const metadata: Metadata = { title: "Add points" };
 
-export default function AddIncentivePage() {
+export default function AddPointsPage() {
   return (
-    <AreaGate perm="incentives.manage" area="Incentives">
-      <PageHeader title="Add incentive" description="For something the rules don't cover. The reason shows to the employee." />
+    <AreaGate perm="incentives.manage" area="Points">
+      <PageHeader title="Add points" description="For something the rules don't cover. The reason shows to the employee." />
       <Suspense fallback={<FormSkeleton />}>
         <Body />
       </Suspense>

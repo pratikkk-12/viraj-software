@@ -150,8 +150,8 @@ export async function recordVisitResult(db: DB, id: string, v: ResultInput, opts
           .update(serviceVisits)
           .set({ status: "DONE", workTiles: tiles, workDone: work.slice(0, 1000), notes, photoFileId, voiceFileId, lastOutcome: null, lastOutcomeAt: null, doneOn: today, doneAt: at, doneByName: opts.by?.name ?? null })
           .where(eq(serviceVisits.id, visit.id));
-        const earned = await addVisitIncentive(tx, { id: visit.id, firmId: visit.firmId, visitNo: visit.visitNo, employeeId: visit.employeeId, doneOn: today }, opts.by);
-        points = earned ? Math.round(earned.amountPaise / 100) : 0;
+        const earned = await addVisitIncentive(tx, { id: visit.id, firmId: visit.firmId, visitNo: visit.visitNo, visitType: visit.visitType, employeeId: visit.employeeId, doneOn: today }, opts.by);
+        points = earned?.points ?? 0;
       } else {
         await tx.update(serviceVisits).set({ lastOutcome: outcome, lastOutcomeAt: at }).where(eq(serviceVisits.id, visit.id));
       }

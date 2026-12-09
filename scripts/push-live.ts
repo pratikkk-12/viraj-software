@@ -7,8 +7,11 @@
  *   A wrong or empty answer stops here and changes nothing.
  * - Then runs drizzle-kit push with drizzle.live.config.ts, which reads only the live string this
  *   script hands it, so .env.local can't point it at another database.
+ * - Then turns incentives saved in rupees into points (₹1 = 1 point; safe to run again).
  */
 import { spawnSync } from "node:child_process";
+import { createDb, createPool } from "../db/client";
+import { convertIncentivesToPoints } from "../db/incentive-writer";
 import { livePushEnv } from "../lib/live-reset";
 import { confirmLiveHost, readNeon } from "./live-env";
 
@@ -27,10 +30,19 @@ async function main() {
     env: livePushEnv(process.env, live.neon),
   });
   process.exitCode = run.status ?? 1;
+  if (run.status !== 0) return;
+  // Incentives saved in rupees become points (₹1 = 1 point). Safe to run again: only rows not changed yet.
+  const pool = createPool(live.url, 1);
+  try {
+    const r = await convertIncentivesToPoints(createDb(pool));
+    console.log(r.incentives || r.payouts || r.rules ? `Changed to points: ${r.incentives} incentives, ${r.rules} rules, ${r.payouts} payouts (₹1 = 1 point).` : "Points: nothing to change.");
+  } finally {
+    await pool.end();
+  }
 }
 
 main().catch((e) => {
   console.error(e instanceof Error ? e.message : e);
-  console.error("\nThe live push did not start. Nothing was changed.");
+  console.error("\nThe live push stopped. If the tables were already added, running it again is safe.");
   process.exit(1);
 });

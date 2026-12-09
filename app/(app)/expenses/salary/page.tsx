@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Pay salary" };
 export default function Page() {
   return (
     <AreaGate perm="payroll.manage" area="payroll">
-      <PageHeader title="Pay salary" description="Salary minus advance taken back plus incentives, paid with one or more payment modes. Saved as approved." />
+      <PageHeader title="Pay salary" description="Salary minus advance taken back plus rupees for points paid out, paid with one or more payment modes. Saved as approved." />
       <Suspense fallback={<FormSkeleton />}>
         <Body />
       </Suspense>
@@ -25,5 +25,5 @@ export default function Page() {
 async function Body() {
   const d = await payrollFormData();
   if (!d.employees.length) return <p className="rounded-2xl border bg-amber-50 p-4 text-amber-900">No active employees in the firm on screen. Add them in Settings &gt; Employees.</p>;
-  return <SalaryForm employees={d.employees} banks={d.banks} incentives={d.incentives} />;
+  return <SalaryForm employees={d.employees} banks={d.banks} points={d.points} />;
 }

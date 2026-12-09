@@ -231,6 +231,14 @@ async function main() {
           const hit = re ? visible.match(re) : null;
           if (hit) problems.push(`${st.name}: ${u} contains "${hit[0]}" (…${visible.slice(Math.max(0, hit.index! - 60), hit.index! + 60).replace(/\s+/g, " ")}…)`);
         }
+        // Points are never money: no ₹ on the points pages, and never a ₹ next to points, for these people.
+        if (dealer && /^(Service man|Salesperson)/.test(st.name)) {
+          const main = visible.match(/<main[\s\S]*?<\/main>/)?.[0] ?? "";
+        const text = main.replace(/<[^>]+>/g, " ");
+          if (u.startsWith("/incentives") && text.includes("₹")) problems.push(`${st.name}: ${u} shows a ₹ sign on a points page (…${text.slice(Math.max(0, text.indexOf("₹") - 80), text.indexOf("₹") + 40).replace(/\s+/g, " ")}…)`);
+          const near = text.match(/₹\s*[\d,.]+\s*points?\b|\bpoints?\W{0,3}₹/i);
+          if (near) problems.push(`${st.name}: ${u} shows a ₹ next to points ("${near[0]}")`);
+        }
         // The simple Mark done form must really show for the people who mark visits done.
         if (dealer && ids["/service/[id]"] && u === `/service/${ids["/service/[id]"]}` && /^(Owner|Branch manager|Service man)/.test(st.name) && !body.includes("What happened?")) problems.push(`${st.name}: ${u} didn't show the Mark done form ("What happened?")`);
         const title = body.match(/<title>([^<]*)<\/title>/)?.[1] ?? "";

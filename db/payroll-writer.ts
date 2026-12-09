@@ -3,7 +3,7 @@
  *
  * - An advance is money the employee owes back: it is saved (category "Advance to employee") but is
  *   never an expense. The balance is advances given minus what salaries took back.
- * - A salary: salary − taken back from advance + incentives = net paid, paid with the payment rows.
+ * - A salary: salary − taken back from advance + rupees for points paid out = net paid, paid with the payment rows.
  *   One salary per employee per month (also a database rule). Saved by someone with payroll.manage,
  *   so approved straight away.
  * - The employee row is locked (SELECT ... FOR UPDATE) while an advance or salary is saved, so two
@@ -19,7 +19,7 @@ import { todayInIndia } from "../lib/tickets";
 import type { DB, Tx } from "./client";
 import { nextFirmNumber, resolveFirm } from "./firm-writer";
 import { checkPaymentLines } from "./receipt-writer";
-import { lockUnpaidIncentives, markIncentivesPaid } from "./incentive-writer";
+import { checkPayout, recordPayout } from "./incentive-writer";
 import { insertPayment, lockEmployee } from "./payroll-shared";
 import { once } from "./request-key";
 import { UserFacingError } from "./quote-writer";
@@ -131,8 +131,9 @@ export interface SalaryInput {
   date: string;
   salaryPaise: number;
   advanceBackPaise?: number;
-  /** Unpaid incentives of this employee to pay with the salary (marked paid in the same transaction). */
-  incentiveIds?: string[];
+  /** "Pay out points" with the salary (Owner only): how many points, and the rupees added for them. Paid out in the same transaction. */
+  points?: number;
+  pointsPaise?: number;
   payments: PaymentLine[];
 }
 
@@ -146,7 +147,7 @@ export async function paySalary(db: DB, v: SalaryInput, opts: { by?: PayrollBy; 
   if (!Number.isInteger(v.salaryPaise) || v.salaryPaise < 0 || v.salaryPaise > 10_00_000_00) throw new UserFacingError("Please enter the salary, e.g. 18000.");
   const back = v.advanceBackPaise ?? 0;
   if (!Number.isInteger(back) || back < 0) throw new UserFacingError("Please enter how much to take back from the advance, or 0.");
-  const ids = [...new Set(v.incentiveIds ?? [])];
+  const points = v.points ?? 0;
   return db.transaction(async (tx) =>
     once(tx, opts.requestKey, "salary", async () => {
       const e = await lockEmployee(tx, v.employeeId);
@@ -154,9 +155,10 @@ export async function paySalary(db: DB, v: SalaryInput, opts: { by?: PayrollBy; 
       if (dup) throw new UserFacingError(`${monthLabel(v.month)} salary for ${e.name.split(" ")[0]} is already saved.`);
       const balance = await advanceBalance(tx, e.id);
       if (back > balance) throw new UserFacingError(balance > 0 ? `Only ${formatINRShort(balance)} of advance is still to take back from ${e.name}.` : `${e.name} has no advance to take back.`);
-      const incentives = ids.length ? await lockUnpaidIncentives(tx, e.id, ids) : 0;
+      if (points) await checkPayout(tx, e, points, v.pointsPaise ?? 0);
+      const incentives = points ? (v.pointsPaise ?? 0) : 0;
       const gross = v.salaryPaise + incentives;
-      if (back > gross) throw new UserFacingError(`You can take back at most ${formatINRShort(gross)} (the salary and incentives).`);
+      if (back > gross) throw new UserFacingError(`You can take back at most ${formatINRShort(gross)} (the salary and points paid out).`);
       const net = salaryNet({ salaryPaise: v.salaryPaise, advanceBackPaise: back, incentivesPaise: incentives });
       const firm = await resolveFirm(tx, e.firmId);
       const lines = net > 0 ? await checkPaymentLines(tx, firm.id, v.payments) : [];
@@ -188,7 +190,7 @@ export async function paySalary(db: DB, v: SalaryInput, opts: { by?: PayrollBy; 
         })
         .returning();
       await insertPayment(tx, row.id, lines);
-      if (ids.length) await markIncentivesPaid(tx, ids, row.id, v.date);
+      if (points) await recordPayout(tx, { firmId: firm.id, employeeId: e.id, points, amountPaise: incentives, paidOn: v.date, expenseId: row.id, byName: opts.by?.name });
       await reportActivity(tx, { area: "Expenses", action: "salary", summary: `Salary ${num.no}: ${monthLabel(v.month)} for ${e.name}, net ${formatINRShort(net)}`, entityType: "expense", entityId: row.id });
       return { id: row.id, expenseNo: num.no, netPaidPaise: net, grossPaise: gross };
     }),
