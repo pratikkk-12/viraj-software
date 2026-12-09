@@ -1,15 +1,13 @@
 "use server";
 
-import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { UserFacingError } from "@/db/quote-writer";
-import { employees, serviceVisits } from "@/db/schema";
-import { createVisit, markVisitDone } from "@/db/service-writer";
-import { can } from "@/lib/auth/can";
+import { createVisit, recordVisitResult, saveWorkChoices } from "@/db/service-writer";
 import { allow } from "@/lib/auth/guard";
-import { actingFirm, assertFirmAccess } from "@/lib/firm-context";
+import { actingFirm } from "@/lib/firm-context";
+import { visitForUser } from "@/lib/service-access";
 import { visitSerialInfo } from "@/lib/service-data";
 
 type Result<T> = { ok: true; data: T } | { ok: false; message: string };
@@ -60,21 +58,42 @@ export async function createVisitAction(v: z.input<typeof visitSchema>, requestK
   }
 }
 
-const doneSchema = z.object({ workDone: z.string().max(1000), notes: z.string().max(1000).nullish(), photoFileId: uuid.nullish() });
+const resultSchema = z.object({
+  outcome: z.string().max(20),
+  workChoiceIds: z.array(uuid).max(30).nullish(),
+  notes: z.string().max(1000).nullish(),
+  photoFileId: uuid.nullish(),
+  voiceFileId: uuid.nullish(),
+});
 
-/** Mark done: the service man for his own visit (service.do), or a manager for him (service.manage). Once only. */
-export async function markVisitDoneAction(id: string, v: z.input<typeof doneSchema>, requestKey: string): Promise<Result<{ visitNo: string; incentivePaise: number; repeat?: boolean }>> {
+/**
+ * Mark done (or Part needed, Customer not there, Couldn't fix): the service man for his own visit
+ * (service.do), or a manager for him (service.manage, in the firms they may use). Done only once.
+ */
+export async function recordVisitResultAction(id: string, v: z.input<typeof resultSchema>, requestKey: string): Promise<Result<{ visitNo: string; outcome: string; points: number; repeat?: boolean }>> {
   const g = await allow(["service.manage", "service.do"]);
   if (!g.ok) return { ok: false, message: g.message };
   try {
-    const [visit] = await db.select({ firmId: serviceVisits.firmId, manUser: employees.userId }).from(serviceVisits).innerJoin(employees, eq(employees.id, serviceVisits.employeeId)).where(eq(serviceVisits.id, uuid.parse(id)));
-    if (!visit) throw new UserFacingError("This visit could not be found.");
-    if (can(g.me, "service.manage")) await assertFirmAccess(visit.firmId, "this visit");
-    else if (visit.manUser !== g.me.id) throw new UserFacingError("This visit could not be found.");
-    const r = await markVisitDone(db, id, doneSchema.parse(v), { by: { userId: g.me.id, name: g.me.name }, requestKey: key.parse(requestKey) });
+    if (!(await visitForUser(g.me, id))) throw new UserFacingError("This visit could not be found.");
+    const r = await recordVisitResult(db, id, resultSchema.parse(v), { by: { userId: g.me.id, name: g.me.name }, requestKey: key.parse(requestKey) });
     revalidatePath("/", "layout");
-    return { ok: true, data: { visitNo: r.visitNo, incentivePaise: r.incentivePaise, repeat: r.repeat } };
+    return { ok: true, data: { visitNo: r.visitNo, outcome: r.outcome, points: r.points, repeat: r.repeat } };
   } catch (e) {
-    return fail(e, "visit done");
+    return fail(e, "visit result");
+  }
+}
+
+const choicesSchema = z.array(z.object({ id: uuid.nullable(), en: z.string().max(60), mr: z.string().max(60), isActive: z.boolean() })).max(60);
+
+/** Settings > Service: the Mark done work tiles (Owner only). */
+export async function saveWorkChoicesAction(list: z.input<typeof choicesSchema>): Promise<Result<null>> {
+  const g = await allow("service.settings");
+  if (!g.ok) return { ok: false, message: g.message };
+  try {
+    await saveWorkChoices(db, choicesSchema.parse(list));
+    revalidatePath("/", "layout");
+    return { ok: true, data: null };
+  } catch (e) {
+    return fail(e, "work choices");
   }
 }

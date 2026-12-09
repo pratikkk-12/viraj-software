@@ -40,7 +40,7 @@ export const unitTypeEnum = pgEnum("unit_type", ["PER_CC", "PER_HOUR", "PER_SAMP
 export const customerStatusEnum = pgEnum("customer_status", ["DRAFT", "ACTIVE"]);
 export const quotationStatusEnum = pgEnum("quotation_status", ["DRAFT", "SENT", "ACCEPTED", "REJECTED"]);
 export const ticketStageEnum = pgEnum("ticket_stage", ["WAITING_PO", "BILLING", "PAYMENT", "PAID", "CANCELLED"]);
-export const fileKindEnum = pgEnum("file_kind", ["PO", "INVOICE", "BILL", "JOB", "PHOTO", "VISIT", "CRANE"]);
+export const fileKindEnum = pgEnum("file_kind", ["PO", "INVOICE", "BILL", "JOB", "PHOTO", "VISIT", "CRANE", "VOICE"]);
 export const unitStatusEnum = pgEnum("unit_status", ["AVAILABLE", "RESERVED", "IN_TRANSIT", "SOLD"]);
 export const saleKindEnum = pgEnum("sale_kind", ["RETAIL", "INTERFIRM"]);
 export const saleStatusEnum = pgEnum("sale_status", ["DRAFT", "FINAL"]);
@@ -425,6 +425,10 @@ export const files = pgTable("files", {
   fileName: text("file_name").notNull(),
   size: integer("size").notNull(),
   mime: text("mime").notNull(),
+  /** Who uploaded it (app user), when known. */
+  uploadedBy: uuid("uploaded_by"),
+  /** The record it was uploaded for, when the upload is tied to one (service visit photos and voice notes). */
+  refId: uuid("ref_id"),
   uploadedAt: timestamp("uploaded_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -1912,6 +1916,12 @@ export const serviceVisits = pgTable(
     workDone: text("work_done"),
     notes: text("notes"),
     photoFileId: uuid("photo_file_id").references(() => files.id),
+    voiceFileId: uuid("voice_file_id").references(() => files.id),
+    /** The work tiles picked when done, with the labels as they were then (renaming a choice never changes them). */
+    workTiles: jsonb("work_tiles").$type<WorkTile[]>().notNull().default([]),
+    /** While open: the last attempt that didn't finish it (PART_NEEDED, NOT_THERE, NOT_FIXED), for planning the next visit. */
+    lastOutcome: text("last_outcome"),
+    lastOutcomeAt: timestamp("last_outcome_at", { withTimezone: true }),
     doneOn: date("done_on"),
     doneAt: timestamp("done_at", { withTimezone: true }),
     doneByName: text("done_by_name"),
@@ -1922,6 +1932,45 @@ export const serviceVisits = pgTable(
   (t) => [uniqueIndex("service_visits_no_idx").on(t.firmId, t.visitNo), index("service_visits_employee_idx").on(t.employeeId, t.status), index("service_visits_unit_idx").on(t.unitId)],
 );
 export type ServiceVisit = typeof serviceVisits.$inferSelect;
+
+/** A work tile as saved on a visit: the choice and its labels at the time. */
+export interface WorkTile {
+  id: string;
+  en: string;
+  mr: string;
+}
+
+/** Every Mark done attempt on a visit: who, when, what happened (lib/service OUTCOMES), with its photo and voice note. Never changed. */
+export const serviceVisitAttempts = pgTable(
+  "service_visit_attempts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    visitId: uuid("visit_id")
+      .notNull()
+      .references(() => serviceVisits.id),
+    outcome: text("outcome").notNull(),
+    workTiles: jsonb("work_tiles").$type<WorkTile[]>().notNull().default([]),
+    notes: text("notes"),
+    photoFileId: uuid("photo_file_id").references(() => files.id),
+    voiceFileId: uuid("voice_file_id").references(() => files.id),
+    byUserId: uuid("by_user_id").references(() => appUsers.id),
+    byName: text("by_name"),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("service_visit_attempts_visit_idx").on(t.visitId, t.at)],
+);
+export type ServiceVisitAttempt = typeof serviceVisitAttempts.$inferSelect;
+
+/** Settings > Service (Owner only): the "What work did you do?" tiles. Switched off, never deleted. */
+export const serviceWorkChoices = pgTable("service_work_choices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  labelEn: text("label_en").notNull(),
+  labelMr: text("label_mr").notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+  isActive: boolean("is_active").notNull().default(true),
+  ...timestamps,
+});
+export type ServiceWorkChoice = typeof serviceWorkChoices.$inferSelect;
 
 /** Settings > Cranes (module "Crane"). */
 export const cranes = pgTable("cranes", {

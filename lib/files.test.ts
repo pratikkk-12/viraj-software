@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fileProblem, formatFileSize, isValidUploadPath, safeFileName, uploadPath } from "./files";
+import { baseType, fileProblem, formatFileSize, isValidUploadPath, safeFileName, typesFor, uploadPath } from "./files";
 
 describe("uploaded files", () => {
   it("accepts PDF, JPG and PNG up to 10 MB only", () => {
@@ -17,6 +17,15 @@ describe("uploaded files", () => {
     expect(isValidUploadPath("live/po/PO-1.pdf", "local")).toBe(false);
     expect(isValidUploadPath("local/po/../x.pdf", "local")).toBe(false);
     expect(isValidUploadPath("local/other/x.pdf", "local")).toBe(false);
+    // Every kind's folder, including photos, visit photos, crane photos and voice notes.
+    for (const f of ["photo", "visit", "crane", "voice"]) expect(isValidUploadPath(`local/${f}/x-AbC.jpg`, "local")).toBe(true);
+  });
+  it("lets each kind of file be only its own types", () => {
+    expect(typesFor("VISIT")).not.toContain("application/pdf");
+    expect(typesFor("VISIT")).toContain("image/jpeg");
+    expect(typesFor("VOICE")).toEqual(expect.arrayContaining(["audio/webm", "audio/mp4"]));
+    expect(typesFor("PO")).toContain("application/pdf");
+    expect(baseType("audio/webm;codecs=opus")).toBe("audio/webm");
   });
   it("formats sizes", () => {
     expect(formatFileSize(21911)).toBe("21 KB");

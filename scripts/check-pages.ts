@@ -231,6 +231,8 @@ async function main() {
           const hit = re ? visible.match(re) : null;
           if (hit) problems.push(`${st.name}: ${u} contains "${hit[0]}" (…${visible.slice(Math.max(0, hit.index! - 60), hit.index! + 60).replace(/\s+/g, " ")}…)`);
         }
+        // The simple Mark done form must really show for the people who mark visits done.
+        if (dealer && ids["/service/[id]"] && u === `/service/${ids["/service/[id]"]}` && /^(Owner|Branch manager|Service man)/.test(st.name) && !body.includes("What happened?")) problems.push(`${st.name}: ${u} didn't show the Mark done form ("What happened?")`);
         const title = body.match(/<title>([^<]*)<\/title>/)?.[1] ?? "";
         if (OLD_NAME.test(title)) problems.push(`${st.name}: ${u} has the old name in its browser tab title ("${title}")`);
         if (logged.length) problems.push(`${st.name}: ${u} printed in the server console:\n      ${logged.slice(0, 3).map((l) => l.trim().slice(0, 220)).join("\n      ")}`);

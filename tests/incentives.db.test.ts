@@ -108,8 +108,9 @@ describe.skipIf(skip)("incentives and service visits", () => {
   it("a visit numbers in the firm's SV series; Mark done twice (even at once) gives one ₹250 incentive", async () => {
     const v = await newVisit("Vijay Kale");
     expect(v.visitNo).toMatch(/^B3\/SV\/2026-27\/\d{4}$/);
-    const { markVisitDone } = await import("@/db/service-writer");
-    const go = () => markVisitDone(db, v.id, { workDone: "Changed the oil seal" }, { today: TODAY, by: { name: "Vijay Kale" } });
+    const { recordVisitResult } = await import("@/db/service-writer");
+    const seal = (await db.select().from(s.serviceWorkChoices).where(eq(s.serviceWorkChoices.labelEn, "Oil seal changed")))[0];
+    const go = () => recordVisitResult(db, v.id, { outcome: "DONE", workChoiceIds: [seal.id] }, { today: TODAY, by: { name: "Vijay Kale" } });
     const results = await Promise.allSettled([go(), go()]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     const failed = results.find((r) => r.status === "rejected") as PromiseRejectedResult;
@@ -120,7 +121,7 @@ describe.skipIf(skip)("incentives and service visits", () => {
     // The unit's history shows the visit.
     const [visit] = await db.select().from(s.serviceVisits).where(eq(s.serviceVisits.id, v.id));
     const events = await db.select().from(s.unitEvents).where(and(eq(s.unitEvents.unitId, visit.unitId!), eq(s.unitEvents.kind, "SERVICE")));
-    expect(events.map((e) => e.summary).join("\n")).toMatch(/Service visit done: Changed the oil seal/);
+    expect(events.map((e) => e.summary).join("\n")).toMatch(/Service visit done: Oil seal changed/);
   });
 
   it("only a service man of the visit's firm can be chosen", async () => {
@@ -141,11 +142,12 @@ describe.skipIf(skip)("incentives and service visits", () => {
     expect(list.own).toBe(true);
     expect([...list.open, ...list.done].every((v) => v.serviceMan === "Vijay Kale")).toBe(true);
     expect(JSON.stringify(list)).not.toMatch(/Paise|price|rate/i);
-    const { markVisitDoneAction, createVisitAction } = await import("@/lib/actions/service");
-    expect(await markVisitDoneAction(maheshVisit.id, { workDone: "Done" }, randomUUID())).toMatchObject({ ok: false, message: "This visit could not be found." });
+    const { recordVisitResultAction, createVisitAction } = await import("@/lib/actions/service");
+    const [tile] = await db.select().from(s.serviceWorkChoices).limit(1);
+    expect(await recordVisitResultAction(maheshVisit.id, { outcome: "DONE", workChoiceIds: [tile.id] }, randomUUID())).toMatchObject({ ok: false, message: "This visit could not be found." });
     expect(await createVisitAction({ visitType: "FREE_SERVICE", complaint: "x", employeeId: vijay.id, plannedDate: TODAY }, randomUUID())).toMatchObject({ ok: false, message: expect.stringMatching(/permission/) });
-    const mine = await markVisitDoneAction(vijayVisit.id, { workDone: "Tightened the blades" }, randomUUID());
-    expect(mine).toMatchObject({ ok: true, data: { incentivePaise: 250_00 } });
+    const mine = await recordVisitResultAction(vijayVisit.id, { outcome: "DONE", workChoiceIds: [tile.id] }, randomUUID());
+    expect(mine).toMatchObject({ ok: true, data: { points: 250 } });
 
     const { listIncentives } = await import("@/lib/incentives-data");
     const inc = await listIncentives({ employee: (await emp("Mahesh Kamble")).id });

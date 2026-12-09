@@ -4,17 +4,18 @@
  * No prices or costs are sent to anyone from here.
  */
 import "server-only";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { db } from "@/db";
-import { customers, employees, firms, invItems, sales, serviceVisits, warranties } from "@/db/schema";
-import { soldUnitBySerial } from "@/db/service-writer";
+import { customers, employees, firms, invItems, sales, serviceVisitAttempts, serviceVisits, serviceWorkChoices, warranties } from "@/db/schema";
+import { ensureWorkChoices, soldUnitBySerial } from "@/db/service-writer";
 import { can } from "@/lib/auth/can";
 import type { CurrentUser } from "@/lib/auth/current-user";
 import { need } from "@/lib/auth/guard";
 import { firmAllowed, getFirmContext } from "@/lib/firm-context";
 import { VISIT_STATUSES, VISIT_TYPES, type VisitType } from "@/lib/incentives";
 import { inFirms } from "@/lib/inventory/firm-view";
+import { isOutcome, OUTCOMES } from "@/lib/service";
 import { todayInIndia } from "@/lib/tickets";
 import { partStatus } from "@/lib/warranty";
 
@@ -76,6 +77,8 @@ export async function listVisits() {
     plannedDate: r.v.plannedDate,
     doneOn: r.v.doneOn,
     late: r.v.status === "OPEN" && r.v.plannedDate < todayInIndia(),
+    /** Open visits: the last attempt that didn't finish it ("Part needed", …), for planning the next visit. */
+    lastOutcome: r.v.status === "OPEN" && isOutcome(r.v.lastOutcome) ? OUTCOMES[r.v.lastOutcome].short : null,
   });
   const open = mine.filter((r) => r.v.status === "OPEN").map(view);
   const done = mine.filter((r) => r.v.status === "DONE").map(view);
@@ -101,6 +104,7 @@ export async function getVisit(id: string) {
   if (!r) return null;
   if (sc.all ? !firmAllowed(me, r.v.firmId) : r.v.employeeId !== sc.employeeId) return null;
   const v = r.v;
+  const attempts = await db.select().from(serviceVisitAttempts).where(eq(serviceVisitAttempts.visitId, v.id)).orderBy(desc(serviceVisitAttempts.at));
   return {
     id: v.id,
     visitNo: v.visitNo,
@@ -118,8 +122,13 @@ export async function getVisit(id: string) {
     invoiceNo: r.invoiceNo,
     warranty: await warrantyOf(v.unitId, v.saleId, v.itemId),
     workDone: v.workDone,
+    workTiles: v.workTiles,
     notes: v.notes,
     photoFileId: v.photoFileId,
+    voiceFileId: v.voiceFileId,
+    lastOutcome: v.status === "OPEN" && isOutcome(v.lastOutcome) ? OUTCOMES[v.lastOutcome].short : null,
+    /** Every result given, newest first: who, when, what happened, with its photo and voice note. */
+    attempts: attempts.map((a) => ({ id: a.id, outcome: isOutcome(a.outcome) ? a.outcome : "NOT_FIXED", at: a.at.toISOString(), by: a.byName, workTiles: a.workTiles, notes: a.notes, photoFileId: a.photoFileId, voiceFileId: a.voiceFileId })),
     doneOn: v.doneOn,
     doneBy: v.doneByName,
     canMarkDone: v.status === "OPEN" && (can(me, "service.manage") || (can(me, "service.do") && r.manUser === me.id)),
@@ -127,6 +136,22 @@ export async function getVisit(id: string) {
   };
 }
 export type VisitDetail = NonNullable<Awaited<ReturnType<typeof getVisit>>>;
+
+/** Mark done: the work tiles in use, in order (a new database gets the default ones). */
+export async function markDoneChoices() {
+  await need(["service.manage", "service.do"]);
+  await ensureWorkChoices(db);
+  return db.select({ id: serviceWorkChoices.id, en: serviceWorkChoices.labelEn, mr: serviceWorkChoices.labelMr }).from(serviceWorkChoices).where(eq(serviceWorkChoices.isActive, true)).orderBy(asc(serviceWorkChoices.sortOrder), asc(serviceWorkChoices.labelEn));
+}
+
+/** Settings > Service (Owner only): every choice, switched off ones too. */
+export async function workChoicesSettings() {
+  await connection();
+  await need("service.settings");
+  await ensureWorkChoices(db);
+  const rows = await db.select().from(serviceWorkChoices).orderBy(asc(serviceWorkChoices.sortOrder), asc(serviceWorkChoices.labelEn));
+  return rows.map((r) => ({ id: r.id, en: r.labelEn, mr: r.labelMr, isActive: r.isActive }));
+}
 
 /** "New visit": the firm on screen and its service men. */
 export async function visitFormData() {

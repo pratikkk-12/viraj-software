@@ -7,12 +7,13 @@ import "server-only";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { db } from "@/db";
-import { customers, firms, invItems, invSuppliers, purchaseLines, purchases, sales, serialUnits, unitEvents, warranties } from "@/db/schema";
+import { customers, firms, invItems, invSuppliers, purchaseLines, purchases, sales, serialUnits, serviceVisitAttempts, serviceVisits, unitEvents, warranties } from "@/db/schema";
 import { can } from "@/lib/auth/can";
 import { need } from "@/lib/auth/guard";
 import { firmAllowed, getFirmContext } from "@/lib/firm-context";
 import { inFirms } from "@/lib/inventory/firm-view";
 import { normalizeSerial } from "@/lib/serials";
+import { isOutcome } from "@/lib/service";
 
 /** Who may open a unit page (any role that works with units). */
 export const UNIT_VIEWERS = ["inventory.view", "warranty.view", "sales.create", "stock.receive", "interfirm.bill"] as const;
@@ -62,6 +63,22 @@ export async function getUnitPage(serialParam: string) {
   ]);
   const firmName = new Map(toFirms.map((f) => [f.id, f.n]));
   const mine = (firmId: string | null) => !!firmId && ctx.firms.some((f) => f.id === firmId);
+  // Service visit results: what happened and the work tiles for everyone who sees the history; the
+  // photo, voice note and visit link only for service managers of that firm.
+  const attemptIds = events.filter((e) => e.refType === "service_attempt" && e.refId).map((e) => e.refId!);
+  const attempts = attemptIds.length
+    ? await db
+        .select({ a: serviceVisitAttempts, firmId: serviceVisits.firmId })
+        .from(serviceVisitAttempts)
+        .innerJoin(serviceVisits, eq(serviceVisits.id, serviceVisitAttempts.visitId))
+        .where(inArray(serviceVisitAttempts.id, attemptIds))
+    : [];
+  const visitOf = (attemptId: string | null) => {
+    const r = attemptId ? attempts.find((x) => x.a.id === attemptId) : undefined;
+    if (!r || !isOutcome(r.a.outcome)) return null;
+    const files = can(me, "service.manage") && firmAllowed(me, r.firmId);
+    return { visitId: files ? r.a.visitId : null, outcome: r.a.outcome, workTiles: r.a.workTiles, photoFileId: files ? r.a.photoFileId : null, voiceFileId: files ? r.a.voiceFileId : null };
+  };
   return {
     serial,
     units: rows.map(({ u, itemName, model, firm }) => {
@@ -111,6 +128,7 @@ export async function getUnitPage(serialParam: string) {
             refId: e.refType === "purchase" && !v.supplier ? null : e.refId,
             restricted: cleanRestricted(e.restricted, v),
             byName: e.byName,
+            visit: e.refType === "service_attempt" ? visitOf(e.refId) : null,
           })),
       };
     }),

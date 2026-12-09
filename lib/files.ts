@@ -3,10 +3,31 @@
 export const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
 export const ALLOWED_FILE_TYPES = ["application/pdf", "image/jpeg", "image/png"] as const;
 export const FILE_ACCEPT = ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png";
-export type FileKindName = "PO" | "INVOICE" | "BILL" | "JOB" | "PHOTO" | "VISIT" | "CRANE";
+export type FileKindName = "PO" | "INVOICE" | "BILL" | "JOB" | "PHOTO" | "VISIT" | "CRANE" | "VOICE";
+export const FILE_KINDS = ["PO", "INVOICE", "BILL", "JOB", "PHOTO", "VISIT", "CRANE", "VOICE"] as const satisfies readonly FileKindName[];
 
 /** Storage sub-folder for each kind of file. */
-export const KIND_FOLDER: Record<FileKindName, string> = { PO: "po", INVOICE: "invoice", BILL: "bill", JOB: "job", PHOTO: "photo", VISIT: "visit", CRANE: "crane" };
+export const KIND_FOLDER: Record<FileKindName, string> = { PO: "po", INVOICE: "invoice", BILL: "bill", JOB: "job", PHOTO: "photo", VISIT: "visit", CRANE: "crane", VOICE: "voice" };
+
+/** The kind of file a storage folder holds, or null. */
+export function kindOfFolder(folder: string | undefined): FileKindName | null {
+  return (Object.entries(KIND_FOLDER).find(([, f]) => f === folder)?.[0] as FileKindName | undefined) ?? null;
+}
+
+/** Service visit photos are images only; voice notes are what phones record (WebM on Android, MP4 on iPhone). */
+export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+export const AUDIO_TYPES = ["audio/webm", "audio/mp4", "audio/ogg", "audio/mpeg", "audio/aac"] as const;
+
+/** The file types each kind of file may be. */
+export function typesFor(kind: FileKindName): readonly string[] {
+  return kind === "VISIT" ? IMAGE_TYPES : kind === "VOICE" ? AUDIO_TYPES : ALLOWED_FILE_TYPES;
+}
+
+/** Kinds whose uploads belong to one service visit (checked against that visit on the server). */
+export const VISIT_FILE_KINDS: readonly FileKindName[] = ["VISIT", "VOICE"];
+
+/** "audio/webm;codecs=opus" -> "audio/webm" */
+export const baseType = (t: string) => t.split(";")[0].trim().toLowerCase();
 
 /** Blob folders. `local`, `preview` and `live` keep each environment's files apart. */
 export const BLOB_ENVS = ["local", "preview", "live"] as const;
@@ -58,5 +79,5 @@ export function uploadPath(env: BlobEnv, kind: FileKindName, fileName: string): 
 
 /** Checks a path the browser asks to upload to. */
 export function isValidUploadPath(path: string, env: BlobEnv): boolean {
-  return new RegExp(`^${env}/(po|invoice|bill|job)/[\\w.-]{1,140}$`).test(path) && !path.includes("..");
+  return new RegExp(`^${env}/(${Object.values(KIND_FOLDER).join("|")})/[\\w.-]{1,140}$`).test(path) && !path.includes("..");
 }

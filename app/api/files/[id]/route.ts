@@ -1,5 +1,6 @@
 /**
- * Shows an uploaded file (PO, tax invoice, supplier bill, job file) to people allowed to see it.
+ * Shows an uploaded file (PO, tax invoice, supplier bill, job file, photos, voice notes) to people allowed
+ * to see it. A visit photo or voice note: only that service man, or a manager of that firm.
  * The file is streamed from private Blob storage; the storage link never reaches the browser.
  */
 import { get } from "@vercel/blob";
@@ -9,6 +10,7 @@ import { files } from "@/db/schema";
 import { can } from "@/lib/auth/can";
 import { signedInUser } from "@/lib/auth/guard";
 import { blobAuth, blobConfigured } from "@/lib/blob";
+import { visitFileAllowed } from "@/lib/service-access";
 
 export async function GET(request: Request, ctx: RouteContext<"/api/files/[id]">) {
   const me = await signedInUser();
@@ -30,8 +32,8 @@ export async function GET(request: Request, ctx: RouteContext<"/api/files/[id]">
         ? (can(me, "inventory.view") || can(me, "suppliers.view")) && can(me, "money.stock_costs") && can(me, "suppliers.view")
         : f.kind === "PHOTO"
           ? can(me, "expenses.create") || can(me, "expenses.approve")
-          : f.kind === "VISIT"
-            ? can(me, "service.do") || can(me, "service.manage")
+          : f.kind === "VISIT" || f.kind === "VOICE"
+            ? await visitFileAllowed(me, f)
             : f.kind === "CRANE"
               ? can(me, "crane.view") || can(me, "crane.manage")
           : can(me, "orders.view") && can(me, "money.sale_prices");

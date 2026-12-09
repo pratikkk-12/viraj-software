@@ -33,6 +33,7 @@ function VisitRow({ v, own }: { v: Row; own: boolean }) {
           <span className="text-base font-semibold text-primary">{v.customer}</span>
           <span className="rounded-full bg-muted px-2 py-0.5 text-xs">{v.type}</span>
           {v.late ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">Late</span> : null}
+          {v.lastOutcome ? <span className="rounded-full border border-red-300 bg-red-50 px-2 py-0.5 text-xs font-medium text-red-900">{v.lastOutcome}</span> : null}
         </span>
         <span>
           {[v.village, v.mobile].filter(Boolean).join(" · ")}

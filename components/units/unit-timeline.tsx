@@ -1,4 +1,5 @@
-import { ArrowLeftRight, PackageCheck, PackagePlus, ShieldCheck, ShoppingBag, Truck, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, PackageCheck, PackagePlus, ShieldCheck, ShoppingBag, Truck, Wrench, type LucideIcon } from "lucide-react";
+import { VisitResult } from "@/components/service/visit-result";
 import Link from "next/link";
 import { formatINR } from "@/lib/pricing";
 import type { UnitView } from "@/lib/units-data";
@@ -11,6 +12,7 @@ const ICONS: Record<string, LucideIcon> = {
   SOLD: ShoppingBag,
   DELIVERED: Truck,
   WARRANTY: ShieldCheck,
+  SERVICE: Wrench,
 };
 
 const when = (iso: string) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(iso));
@@ -29,7 +31,7 @@ export function UnitTimeline({ events }: { events: UnitView["timeline"] }) {
       {events.map((e) => {
         const Icon = ICONS[e.kind] ?? PackagePlus;
         const r = e.restricted;
-        const href = e.refId && e.refType ? LINKS[e.refType]?.(e.refId) : null;
+        const href = e.visit ? (e.visit.visitId ? `/service/${e.visit.visitId}` : null) : e.refId && e.refType ? LINKS[e.refType]?.(e.refId) : null;
         return (
           <li key={e.id} className="relative">
             <span className="absolute -left-[2.15rem] grid size-8 place-items-center rounded-full border-2 bg-card text-primary">
@@ -52,6 +54,11 @@ export function UnitTimeline({ events }: { events: UnitView["timeline"] }) {
                 </>
               ) : null}
             </p>
+            {e.visit ? (
+              <div className="mt-2 rounded-lg bg-secondary px-3 py-2">
+                <VisitResult compact outcome={e.visit.outcome} workTiles={e.visit.workTiles} photoFileId={e.visit.photoFileId} voiceFileId={e.visit.voiceFileId} />
+              </div>
+            ) : null}
             {r ? (
               <p className="mt-1 rounded-lg bg-secondary px-2.5 py-1.5 text-sm">
                 {r.supplier ? <span>Supplier: {String(r.supplier)}. </span> : null}

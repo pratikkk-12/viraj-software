@@ -63,6 +63,7 @@ export const PERMISSIONS = {
   "incentives.view_own": { area: "Employees", label: "See their own incentives (My incentives, when linked to an employee)" },
   "service.manage": { area: "Service", label: "Add service visits, choose the service man, mark done for him" },
   "service.do": { area: "Service", label: "See their own service visits and mark them done" },
+  "service.settings": { area: "Service", label: "Settings > Service: the Mark done work choices (Owner only)" },
   "crane.manage": { area: "Crane", label: "Cranes, crane jobs and money received for them" },
   "crane.view": { area: "Crane", label: "See the Crane page: income, balance due, crane expenses and net" },
   "interfirm.bill": { area: "Interfirm", label: "Create, finalise and dispatch interfirm sales" },
@@ -154,6 +155,9 @@ export const DEFAULT_ROLES: DefaultRole[] = [
  * Default roles for a machinery dealer with several firms (DEMO_COMPANY=viraj). Each person is
  * limited to their own firms (Users > Firms) unless they have "All firms".
  */
+/** In the dealer roles, only the Owner gets these (not even Admin): the owner decides them. */
+export const OWNER_ONLY: Permission[] = ["service.settings"];
+
 export const DEALER_ROLES: DefaultRole[] = [
   {
     name: "Owner",
@@ -193,5 +197,5 @@ export const DEALER_ROLES: DefaultRole[] = [
   },
   { name: "Warranty desk", description: "Warranty lookup and service visits.", scopeOwnDepartments: false, permissions: ["warranty.view", "customers.view", "service.manage", "incentives.view_own"] },
   { name: "Service man", description: "His own service visits (with the unit's warranty), Mark done, and his own incentives. No prices or costs.", scopeOwnDepartments: false, permissions: ["service.do", "incentives.view_own"] },
-  { name: "Admin", description: "Everything, including users, roles and settings.", scopeOwnDepartments: false, permissions: ALL_PERMISSIONS.filter((p) => p !== "inventory.use_own_jobs") },
+  { name: "Admin", description: "Everything, including users, roles and settings, except what only the Owner decides.", scopeOwnDepartments: false, permissions: ALL_PERMISSIONS.filter((p) => p !== "inventory.use_own_jobs" && !OWNER_ONLY.includes(p)) },
 ];

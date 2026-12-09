@@ -15,7 +15,9 @@ import { cancelTicket, moveTicketBack } from "@/db/ticket-writer";
 import { allow } from "@/lib/auth/guard";
 import type { Permission } from "@/lib/auth/permissions";
 import { BLOB_NOT_SET_MESSAGE, blobAuth, blobConfigured, blobEnv } from "@/lib/blob";
-import { ALLOWED_FILE_TYPES, isValidUploadPath, KIND_FOLDER, MAX_FILE_BYTES, type UploadedFile } from "@/lib/files";
+import { baseType, FILE_KINDS, isValidUploadPath, KIND_FOLDER, MAX_FILE_BYTES, typesFor, VISIT_FILE_KINDS, type FileKindName, type UploadedFile } from "@/lib/files";
+import { visitForUser } from "@/lib/service-access";
+import { UPLOAD_PERMS } from "@/lib/upload-access";
 import { getTicketDetail, type TicketDetail } from "@/lib/orders-data";
 import { todayInIndia } from "@/lib/tickets";
 
@@ -61,32 +63,36 @@ export async function cancelTicketAction(ticketId: string, why: string) {
 
 // ---- files ------------------------------------------------------------------------
 
-/** Who may attach each kind of file. */
-const UPLOAD_PERMS: Record<string, Permission | Permission[]> = { PO: "orders.po", INVOICE: "orders.billing", BILL: ["inventory.receive", "purchases.manage"], JOB: ["planning.book", "planning.operate"], PHOTO: "expenses.create", VISIT: ["service.do", "service.manage"], CRANE: "crane.manage" };
 
 const uploadInput = z.object({
   pathname: z.string().min(1).max(200),
   fileName: z.string().trim().min(1).max(200),
-  kind: z.enum(["PO", "INVOICE", "BILL", "JOB", "PHOTO", "VISIT", "CRANE"]),
+  kind: z.enum(FILE_KINDS),
+  /** Visit photos and voice notes: the visit they are for. */
+  visitId: z.string().uuid().nullish(),
 });
 
 /** Records a file the browser just uploaded to Blob, after checking it really is there and allowed. */
 export async function registerUpload(input: z.input<typeof uploadInput>): Promise<Result<UploadedFile>> {
-  const g = await allow(UPLOAD_PERMS[String(input?.kind)] ?? "orders.po");
+  const g = await allow(UPLOAD_PERMS[String(input?.kind) as FileKindName] ?? "orders.po");
   if (!g.ok) return { ok: false, message: g.message };
-  if (!blobConfigured()) return { ok: false, message: BLOB_NOT_SET_MESSAGE };
   const parsed = uploadInput.safeParse(input);
   if (!parsed.success) return { ok: false, message: "That upload didn't look right. Please try again." };
-  const { pathname, fileName, kind } = parsed.data;
+  const { pathname, fileName, kind, visitId } = parsed.data;
+  // A visit photo or voice note: only for a visit this person may act on (a service man: his own).
+  const forVisit = VISIT_FILE_KINDS.includes(kind);
+  if (forVisit && !(await visitForUser(g.me, visitId))) return { ok: false, message: "This visit could not be found." };
+  if (!blobConfigured()) return { ok: false, message: BLOB_NOT_SET_MESSAGE };
   // Blob adds a random suffix before the extension, so check the folder part only.
   const folder = `${blobEnv()}/${KIND_FOLDER[kind]}/`;
   if (!pathname.startsWith(folder) || !isValidUploadPath(pathname, blobEnv())) return { ok: false, message: "That upload didn't look right. Please try again." };
   try {
     const info = await head(pathname, blobAuth());
-    if (!(ALLOWED_FILE_TYPES as readonly string[]).includes(info.contentType) || info.size > MAX_FILE_BYTES) {
-      return { ok: false, message: "Please choose a PDF, JPG or PNG file up to 10 MB." };
+    const type = baseType(info.contentType);
+    if (!typesFor(kind).includes(type) || info.size > MAX_FILE_BYTES) {
+      return { ok: false, message: kind === "VISIT" ? "Please take a photo (JPG or PNG) up to 10 MB." : kind === "VOICE" ? "That voice note didn't come through. Please record it again." : "Please choose a PDF, JPG or PNG file up to 10 MB." };
     }
-    const id = await registerFile(db, { kind, blobPath: pathname, fileName, size: info.size, mime: info.contentType });
+    const id = await registerFile(db, { kind, blobPath: pathname, fileName, size: info.size, mime: type, uploadedBy: g.me.id, refId: forVisit ? visitId! : null });
     return { ok: true, data: { id, name: fileName, size: info.size } };
   } catch (e) {
     console.error("registerUpload", e);

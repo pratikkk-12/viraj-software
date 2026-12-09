@@ -22,7 +22,7 @@ import type { PaymentLine } from "../lib/payment-modes";
 import { addExpense, decideExpense } from "../db/expense-writer";
 import { giveAdvance, paySalary, saveEmployee } from "../db/payroll-writer";
 import { addIncentive, payIncentivesNow, saveIncentiveRule } from "../db/incentive-writer";
-import { createVisit, markVisitDone } from "../db/service-writer";
+import { createVisit, ensureWorkChoices, recordVisitResult } from "../db/service-writer";
 import { receiveCranePayment, saveCrane, saveCraneJob } from "../db/crane-writer";
 import { monthsBefore, type Job } from "../lib/payroll";
 import { saveCountLine, startCount } from "../db/count-writer";
@@ -416,7 +416,16 @@ export async function virajServiceVisits(db: DB | Tx, x: VirajContext) {
     PAID_SERVICE: ["Blades worn, change set", "Bearing change after warranty"],
     INSTALLATION: ["Fit to the tractor and show how to use", "Demo on the farm"],
   };
-  const work: Record<(typeof types)[number], string> = { WARRANTY_REPAIR: "Changed oil seal and checked the gearbox", FREE_SERVICE: "Oil changed, bolts tightened, greased", PAID_SERVICE: "Fitted new blades and tested", INSTALLATION: "Fitted to the tractor, showed the farmer" };
+  // The work tiles (Settings > Service), by English name.
+  await ensureWorkChoices(db);
+  const tiles = Object.fromEntries((await db.select().from(s.serviceWorkChoices)).map((t) => [t.labelEn, t.id]));
+  const work: Record<(typeof types)[number], string[][]> = {
+    WARRANTY_REPAIR: [["Oil seal changed", "Gearbox oil changed"], ["Bearing changed"], ["Chain or gear repaired"]],
+    FREE_SERVICE: [["Gearbox oil changed", "Bolts tightened", "Greasing done"], ["Greasing done", "Checked, no fault"]],
+    PAID_SERVICE: [["Blades changed"], ["Bearing changed", "Greasing done"], ["Welding done"]],
+    INSTALLATION: [["Bolts tightened", "Checked, no fault"]],
+  };
+  let tries = 0;
   let made = 0;
   let done = 0;
   for (let k = 0; k < 40; k++) {
@@ -424,7 +433,9 @@ export async function virajServiceVisits(db: DB | Tx, x: VirajContext) {
     const open = k >= 35;
     const day = open ? addDays(x.today, k - 37) : addDays(x.today, -175 + Math.floor((k * 170) / 35));
     const madeOn = day > x.today ? x.today : day;
-    const ok = sold.filter((u) => u.delivered && u.delivered < madeOn);
+    const any = sold.filter((u) => u.delivered && u.delivered < madeOn);
+    // Visit 36 is Vijay Kale's (Branch 3): open, after "Customer not there", for the Service man demo.
+    const ok = k === 36 ? any.filter((u) => code[u.firmId] === "B3") : any;
     if (!ok.length) continue;
     const u = ok[Math.floor(rnd() * ok.length)];
     const c = code[u.firmId];
@@ -434,12 +445,20 @@ export async function virajServiceVisits(db: DB | Tx, x: VirajContext) {
     const v = await createVisit(db as DB, { firmId: u.firmId, serialNo: u.serialNo, visitType: type, complaint: list[Math.floor(rnd() * list.length)], employeeId: x.employees![SERVICE_MEN[c]].id, plannedDate: day }, { by, today: madeOn, at: ist(madeOn, 10) });
     made++;
     const doneDay = addDays(day, 1 + Math.floor(rnd() * 2));
+    const man = { name: SERVICE_MEN[c] };
+    // Some visits needed a second trip first: the farmer was out, or a part had to come.
+    if ((!open && rnd() < 0.2) || k === 36) {
+      const first = rnd() < 0.5 ? "NOT_THERE" : "PART_NEEDED";
+      await recordVisitResult(db as DB, v.id, { outcome: k === 36 ? "NOT_THERE" : first }, { by: man, today: day, at: ist(day > x.today ? x.today : day, 12) });
+      tries++;
+    }
     if (!open && doneDay < x.today) {
-      await markVisitDone(db as DB, v.id, { workDone: work[type], notes: rnd() < 0.3 ? "Farmer happy, sample note" : null }, { by: { name: SERVICE_MEN[c] }, today: doneDay, at: ist(doneDay, 16) });
+      const pick = work[type][Math.floor(rnd() * work[type].length)];
+      await recordVisitResult(db as DB, v.id, { outcome: "DONE", workChoiceIds: pick.map((n) => tiles[n]), notes: rnd() < 0.15 ? "Farmer happy" : null }, { by: man, today: doneDay, at: ist(doneDay, 16) });
       done++;
     }
   }
-  x.log(`  ${made} service visits (${done} done, ${made - done} open).`);
+  x.log(`  ${made} service visits (${done} done, ${made - done} open; ${tries} tries that didn't finish one).`);
 }
 
 /**

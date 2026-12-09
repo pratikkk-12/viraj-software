@@ -1,13 +1,14 @@
 /**
  * Hands the browser a short-lived upload ticket so files up to 10 MB go straight to Vercel Blob
- * (server functions only accept about 4.5 MB). Signed-in users only; PDF/JPG/PNG up to 10 MB.
+ * (server functions only accept about 4.5 MB). Signed-in users only, each kind of file with its own
+ * permission and types (lib/upload-access); a visit photo or voice note only for a visit they may act on.
  * The file is registered afterwards by the registerUpload server action.
  */
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
-import { can, canAny } from "@/lib/auth/can";
 import { signedInUser } from "@/lib/auth/guard";
 import { BLOB_NOT_SET_MESSAGE, blobEnv, blobToken } from "@/lib/blob";
-import { ALLOWED_FILE_TYPES, isValidUploadPath, MAX_FILE_BYTES } from "@/lib/files";
+import { isValidUploadPath, kindOfFolder, MAX_FILE_BYTES, typesFor } from "@/lib/files";
+import { uploadAllowed } from "@/lib/upload-access";
 
 export async function POST(request: Request) {
   const me = await signedInUser();
@@ -29,27 +30,12 @@ export async function POST(request: Request) {
       token,
       request,
       body,
-      onBeforeGenerateToken: async (pathname) => {
+      onBeforeGenerateToken: async (pathname, clientPayload) => {
         if (!isValidUploadPath(pathname, blobEnv())) throw new Error("Invalid upload path");
-        // Each folder needs the permission for that kind of file.
-        const folder = pathname.split("/")[1];
-        const ok =
-          folder === "po"
-            ? can(me, "orders.po")
-            : folder === "invoice"
-              ? can(me, "orders.billing")
-              : folder === "bill"
-                ? canAny(me, ["inventory.receive", "purchases.manage"])
-                : folder === "photo"
-                  ? can(me, "expenses.create")
-                  : folder === "visit"
-                    ? canAny(me, ["service.do", "service.manage"])
-                    : folder === "crane"
-                      ? can(me, "crane.manage")
-                    : canAny(me, ["planning.book", "planning.operate"]);
-        if (!ok) throw new Error("Not allowed to upload this kind of file");
+        const kind = kindOfFolder(pathname.split("/")[1]);
+        if (!kind || !(await uploadAllowed(me, kind, clientPayload))) throw new Error("Not allowed to upload this kind of file");
         return {
-          allowedContentTypes: [...ALLOWED_FILE_TYPES],
+          allowedContentTypes: [...typesFor(kind)],
           maximumSizeInBytes: MAX_FILE_BYTES,
           addRandomSuffix: true,
           validUntil: Date.now() + 10 * 60 * 1000,
