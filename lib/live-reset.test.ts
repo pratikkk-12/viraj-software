@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { confirmsHost, hostOf, liveResetEnv } from "./live-reset";
+import { confirmsHost, hostOf, LIVE_PUSH_VAR, livePushEnv, liveResetEnv, liveUrl } from "./live-reset";
 
 describe("db:reset:live confirmation", () => {
   const host = "ep-quiet-sky-123456.ap-southeast-1.aws.neon.tech";
@@ -44,5 +44,31 @@ describe("db:reset:live confirmation", () => {
     const env = liveResetEnv({}, { DATABASE_URL: "postgres://x", DEMO_MODE: "false", DEMO_COMPANY: "acdri" });
     expect(env.DEMO_MODE).toBe("false");
     expect(env.DEMO_COMPANY).toBe("acdri");
+  });
+
+  it("picks the direct live string first, then the pooled one", () => {
+    expect(liveUrl({ DATABASE_URL_UNPOOLED: "postgres://direct", DATABASE_URL: "postgres://pooled" })).toBe("postgres://direct");
+    expect(liveUrl({ DATABASE_URL: "postgres://pooled" })).toBe("postgres://pooled");
+    expect(liveUrl({ DATABASE_URL_UNPOOLED: "", DATABASE_URL: "" })).toBeUndefined();
+  });
+});
+
+describe("db:push:live settings", () => {
+  const host = "ep-quiet-sky-123456.ap-southeast-1.aws.neon.tech";
+
+  it("hands drizzle-kit only the live string, even with only DATABASE_URL in .env.neon", () => {
+    const env = livePushEnv(
+      { PATH: "/bin", DATABASE_URL: "postgres://local/one", DATABASE_URL_UNPOOLED: "postgres://local/two", [LIVE_PUSH_VAR]: "postgres://stale" },
+      { DATABASE_URL: `postgres://u:p@${host}/db` },
+    );
+    expect(env[LIVE_PUSH_VAR]).toBe(`postgres://u:p@${host}/db`);
+    expect(hostOf(env[LIVE_PUSH_VAR])).toBe(host);
+    expect(env.DATABASE_URL_UNPOOLED).toBeUndefined();
+    expect(env.PATH).toBe("/bin");
+  });
+
+  it("never carries an old live string over when .env.neon has none", () => {
+    const env = livePushEnv({ [LIVE_PUSH_VAR]: "postgres://stale" }, {});
+    expect(env[LIVE_PUSH_VAR]).toBeUndefined();
   });
 });

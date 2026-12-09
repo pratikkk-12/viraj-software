@@ -67,6 +67,7 @@ npm run build
 npm run test:pages  # opens every page as every demo person; fails on any error
 npm run inv:verify  # recalculates all stock from its movements and reports any difference
 npm run db:reset    # wipes and reloads the demo (demo databases only)
+npm run db:push:live   # adds new tables to the live demo in .env.neon (type its host name to confirm); run before db:reset:live
 npm run db:reset:live  # same reset on the live demo in .env.neon (type its host name to confirm)
 ```
 

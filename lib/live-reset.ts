@@ -21,6 +21,23 @@ export function confirmsHost(answer: string | null | undefined, host: string | n
   return a.length > 0 && h.length > 0 && a === h;
 }
 
+/** The live database string from .env.neon: the direct (unpooled) one first, as every script uses. */
+export function liveUrl(neon: Record<string, string | undefined>): string | undefined {
+  return neon.DATABASE_URL_UNPOOLED || neon.DATABASE_URL || undefined;
+}
+
+/** The one setting drizzle.live.config.ts reads. No env file ever sets it, so .env.local can't change it. */
+export const LIVE_PUSH_VAR = "LIVE_PUSH_DATABASE_URL";
+
+/** Settings for drizzle-kit in npm run db:push:live: the live reset's settings plus the live string under LIVE_PUSH_VAR. */
+export function livePushEnv(base: Record<string, string | undefined>, neon: Record<string, string>): NodeJS.ProcessEnv {
+  const env = liveResetEnv(base, neon);
+  delete env[LIVE_PUSH_VAR];
+  const url = liveUrl(neon);
+  if (url) env[LIVE_PUSH_VAR] = url;
+  return env;
+}
+
 /**
  * The settings the reset runs with: the caller's own (PATH and the like) with every database string
  * removed, then the values from .env.neon. The live site is a demo, so DEMO_MODE and DEMO_COMPANY
