@@ -53,14 +53,24 @@ export default function SalesPage({ searchParams }: { searchParams: Sp }) {
 async function Body({ searchParams }: { searchParams: Sp }) {
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q : "";
-  const rows = await listSales(q);
+  const due = sp.due === "1";
+  const rows = await listSales(q, { due });
   return (
     <div className="flex flex-col gap-4">
       <form action="/sales">
+        {due ? <input type="hidden" name="due" value="1" /> : null}
         <input name="q" defaultValue={q} placeholder="Search bill number, customer, mobile or serial number" aria-label="Search sales" className="h-11 w-full rounded-xl border bg-card px-3" />
       </form>
+      <nav aria-label="Show" className="flex gap-2">
+        <Link href={q ? `/sales?q=${encodeURIComponent(q)}` : "/sales"} aria-current={!due ? "page" : undefined} className={`h-10 rounded-full border px-4 text-sm font-medium leading-10 ${!due ? "border-primary bg-primary text-primary-foreground" : "bg-card"}`}>
+          All bills
+        </Link>
+        <Link href={`/sales?due=1${q ? `&q=${encodeURIComponent(q)}` : ""}`} aria-current={due ? "page" : undefined} className={`h-10 rounded-full border px-4 text-sm font-medium leading-10 ${due ? "border-primary bg-primary text-primary-foreground" : "bg-card"}`}>
+          Balance due
+        </Link>
+      </nav>
       {!rows.length ? (
-        <EmptyState icon={ShoppingBag} title={q ? "No sale found" : "No sales yet"} description="Scan the unit, pick the customer, then Save and deliver." />
+        <EmptyState icon={ShoppingBag} title={due ? "No balance due" : q ? "No sale found" : "No sales yet"} description="Scan the unit, pick the customer, then Save and deliver." />
       ) : (
         <ul className="flex flex-col gap-2">
           {rows.map((r) => (

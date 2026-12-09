@@ -84,6 +84,7 @@ const NEEDS: Record<string, Need[]> = {
   saveEmployeeAction: p("employees.manage"), giveAdvanceAction: p("payroll.manage"), paySalaryAction: p("payroll.manage"),
   saveIncentiveRuleAction: p("incentives.manage"), saveServiceVisitAmountAction: p("incentives.manage"), addIncentiveAction: p("incentives.manage"), payIncentivesNowAction: p("incentives.manage"),
   visitSerialAction: p("service.manage"), createVisitAction: p("service.manage"), markVisitDoneAction: p("service.manage", "service.do"),
+  saveCraneAction: p("crane.manage"), saveCraneJobAction: p("crane.manage"), receiveCranePaymentAction: p("crane.manage"),
   searchCustomersAction: p("sales.create", "customers.view", "warranty.view"), customerByMobileAction: p("sales.create", "customers.edit"), saveRetailCustomerAction: p("customers.edit", "sales.create"),
   finaliseInterfirmAction: p("interfirm.bill"), dispatchInterfirmAction: p("interfirm.bill"), retryInterfirmLinkAction: p("interfirm.bill"), receiveShipmentAction: p("stock.receive"),
   // Customers and quotations
@@ -101,6 +102,7 @@ const NEEDS: Record<string, Need[]> = {
     { any: ["inventory.receive", "purchases.manage"], args: [{ kind: "BILL" }] },
     { any: ["expenses.create"], args: [{ kind: "PHOTO" }] },
     { any: ["service.do", "service.manage"], args: [{ kind: "VISIT" }] },
+    { any: ["crane.manage"], args: [{ kind: "CRANE" }] },
     { any: ["planning.book", "planning.operate"], args: [{ kind: "JOB" }] },
   ],
   // Planning
@@ -158,6 +160,7 @@ const ROUTE_NEEDS: Record<string, Need[]> = {
   "sales/payments/export:GET": p("payments.receive", "money.sale_prices"),
   "receipts/[id]/pdf:GET": p("payments.receive", "sales.create", "money.sale_prices"),
   "employees/[id]/export:GET": p("payroll.view"),
+  "crane/export:GET": p("crane.view", "crane.manage"),
   // Who may see a document depends on its kind (filled in with real files below).
   "files/[id]:GET": [],
 };
@@ -184,6 +187,8 @@ const DEALER_NEW: Record<string, string[]> = {
   "incentives.view_own": ["Owner", "Accounts", "Salesperson", "Branch manager", "Interfirm billing", "Stock receipt", "Warranty desk", "Service man", "Admin"],
   "service.manage": ["Owner", "Branch manager", "Warranty desk", "Admin"],
   "service.do": ["Owner", "Service man", "Admin"],
+  "crane.manage": ["Owner", "Accounts", "Admin"],
+  "crane.view": ["Owner", "Accounts", "Branch manager", "Admin"],
 };
 /** The new actions and routes, and what they need (checked as every dealer role). */
 const DEALER_ACTIONS: Record<string, Need[]> = {
@@ -208,11 +213,15 @@ const DEALER_ACTIONS: Record<string, Need[]> = {
   visitSerialAction: p("service.manage"),
   createVisitAction: p("service.manage"),
   markVisitDoneAction: p("service.manage", "service.do"),
+  saveCraneAction: p("crane.manage"),
+  saveCraneJobAction: p("crane.manage"),
+  receiveCranePaymentAction: p("crane.manage"),
 };
 const DEALER_ROUTES: Record<string, Need[]> = {
   "sales/payments/export:GET": p("payments.receive", "money.sale_prices"),
   "receipts/[id]/pdf:GET": p("payments.receive", "sales.create", "money.sale_prices"),
   "employees/[id]/export:GET": p("payroll.view"),
+  "crane/export:GET": p("crane.view", "crane.manage"),
 };
 
 // ---- Helpers ---------------------------------------------------------------------------------------

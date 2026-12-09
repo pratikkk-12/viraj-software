@@ -116,9 +116,13 @@ async function Body({ searchParams }: { searchParams: Sp }) {
                   {formatDate(r.date)} · {r.customer ?? "—"}
                   {r.billNo ? (
                     <>
-                      {" · bill "}
+                      {r.saleId ? " · bill " : " · "}
                       {d.canOpenBills && r.saleId ? (
                         <Link href={`/sales/${r.saleId}`} className="underline">
+                          {r.billNo}
+                        </Link>
+                      ) : d.canOpenCrane && r.craneJobId ? (
+                        <Link href={`/crane/${r.craneJobId}`} className="underline">
                           {r.billNo}
                         </Link>
                       ) : (

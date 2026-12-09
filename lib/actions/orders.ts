@@ -62,12 +62,12 @@ export async function cancelTicketAction(ticketId: string, why: string) {
 // ---- files ------------------------------------------------------------------------
 
 /** Who may attach each kind of file. */
-const UPLOAD_PERMS: Record<string, Permission | Permission[]> = { PO: "orders.po", INVOICE: "orders.billing", BILL: ["inventory.receive", "purchases.manage"], JOB: ["planning.book", "planning.operate"], PHOTO: "expenses.create", VISIT: ["service.do", "service.manage"] };
+const UPLOAD_PERMS: Record<string, Permission | Permission[]> = { PO: "orders.po", INVOICE: "orders.billing", BILL: ["inventory.receive", "purchases.manage"], JOB: ["planning.book", "planning.operate"], PHOTO: "expenses.create", VISIT: ["service.do", "service.manage"], CRANE: "crane.manage" };
 
 const uploadInput = z.object({
   pathname: z.string().min(1).max(200),
   fileName: z.string().trim().min(1).max(200),
-  kind: z.enum(["PO", "INVOICE", "BILL", "JOB", "PHOTO", "VISIT"]),
+  kind: z.enum(["PO", "INVOICE", "BILL", "JOB", "PHOTO", "VISIT", "CRANE"]),
 });
 
 /** Records a file the browser just uploaded to Blob, after checking it really is there and allowed. */

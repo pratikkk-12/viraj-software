@@ -44,6 +44,8 @@ export async function POST(request: Request) {
                   ? can(me, "expenses.create")
                   : folder === "visit"
                     ? canAny(me, ["service.do", "service.manage"])
+                    : folder === "crane"
+                      ? can(me, "crane.manage")
                     : canAny(me, ["planning.book", "planning.operate"]);
         if (!ok) throw new Error("Not allowed to upload this kind of file");
         return {

@@ -8,13 +8,14 @@ import { Field } from "@/components/forms/field";
 import { newPaymentRow, PaymentRows, rowsProblem, rowsToLines, type PaymentRow } from "@/components/payments/payment-rows";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { receiveCranePaymentAction } from "@/lib/actions/crane";
 import { receivePaymentAction } from "@/lib/actions/receipts";
 import { formatINRShort } from "@/lib/pricing";
 import { newRequestKey } from "@/lib/request-key-client";
 import { todayInIndia } from "@/lib/tickets";
 
-/** "Receive payment" on a bill with a balance due: the same payment rows as Save and deliver. */
-export function PaymentPanel({ saleId, leftPaise, bankOptions }: { saleId: string; leftPaise: number; bankOptions: { id: string; label: string }[] }) {
+/** "Receive payment" on a bill (or a crane job) with a balance due: the same payment rows as Save and deliver. */
+export function PaymentPanel({ saleId, craneJobId, leftPaise, bankOptions }: { saleId?: string; craneJobId?: string; leftPaise: number; bankOptions: { id: string; label: string }[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [rows, setRows] = useState<PaymentRow[]>(() => [newPaymentRow()]);
@@ -47,7 +48,7 @@ export function PaymentPanel({ saleId, leftPaise, bankOptions }: { saleId: strin
             if (!lines.length) return setError("Please enter the amount received.");
             const problem = rowsProblem(rows, leftPaise);
             if (problem) return setError(problem);
-            const r = await receivePaymentAction(saleId, lines, key, receivedOn);
+            const r = craneJobId ? await receiveCranePaymentAction(craneJobId, lines, key, receivedOn) : await receivePaymentAction(saleId!, lines, key, receivedOn);
             if (!r.ok) return setError(r.message);
             setKey(newRequestKey());
             setRows([newPaymentRow()]);

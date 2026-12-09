@@ -9,7 +9,7 @@ import type { DB, Tx } from "./client";
 import { nextFirmNumber, resolveFirm } from "./firm-writer";
 import { once } from "./request-key";
 import { UserFacingError } from "./quote-writer";
-import { expenses, files } from "./schema";
+import { cranes, expenses, files } from "./schema";
 
 export const EXPENSE_CATEGORIES = ["Fuel", "Travel", "Repairs", "Office", "Other"] as const;
 
@@ -20,6 +20,8 @@ export interface ExpenseInput {
   amountPaise: number;
   note?: string | null;
   fileId?: string | null;
+  /** "For crane" (optional): a crane of this firm. */
+  craneId?: string | null;
   by?: { userId?: string | null; name?: string | null };
   requestKey?: string | null;
 }
@@ -40,10 +42,14 @@ export async function addExpense(db: DB | Tx, v: ExpenseInput, opts: { today?: s
         const [f] = await tx.select().from(files).where(eq(files.id, v.fileId));
         if (!f) throw new UserFacingError("The photo of the bill could not be found. Please upload it again.");
       }
+      if (v.craneId) {
+        const [c] = await tx.select({ firmId: cranes.firmId }).from(cranes).where(eq(cranes.id, v.craneId));
+        if (!c || c.firmId !== firm.id) throw new UserFacingError("That crane doesn't belong to this firm. Please choose it again.");
+      }
       const num = await nextFirmNumber(tx, firm, "EXP", v.expenseDate);
       const [row] = await tx
         .insert(expenses)
-        .values({ firmId: firm.id, expenseNo: num.no, expenseDate: v.expenseDate, category: v.category, amountPaise: v.amountPaise, note, fileId: v.fileId ?? null, createdBy: v.by?.userId ?? null, createdByName: v.by?.name ?? null, ...(opts.at ? { createdAt: opts.at } : {}) })
+        .values({ firmId: firm.id, expenseNo: num.no, expenseDate: v.expenseDate, category: v.category, amountPaise: v.amountPaise, note, fileId: v.fileId ?? null, craneId: v.craneId ?? null, createdBy: v.by?.userId ?? null, createdByName: v.by?.name ?? null, ...(opts.at ? { createdAt: opts.at } : {}) })
         .returning();
       await reportActivity(tx, { area: "Expenses", action: "added", summary: `Expense ${num.no} (${v.category}) at ${firm.shortName}`, entityType: "expense", entityId: row.id });
       return { id: row.id, expenseNo: num.no };

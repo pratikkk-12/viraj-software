@@ -1,4 +1,4 @@
-# Viraj Agro Products: 15-minute demo
+# Viraj Agro Products: 25-minute demo
 
 Follows their own worked example: RT-101 and RT-102 (Rotavator 5 ft).
 
@@ -17,6 +17,7 @@ Follows their own worked example: RT-101 and RT-102 (Rotavator 5 ft).
 | Kiran Deshmukh, Interfirm billing | Main Branch |
 | Santosh Gaikwad, Stock receipt | Branch 2 |
 | Pooja Bhosale, Warranty desk | all |
+| Vijay Kale, Service man | Branch 3 |
 
 ---
 
@@ -82,14 +83,48 @@ Follows their own worked example: RT-101 and RT-102 (Rotavator 5 ft).
 - Scan a few Branch 3 units, scan one twice ("Already scanned"), and scan a Main Branch unit ("recorded at Main Branch: unexpected here").
 - **Review** lists **missing** (expected, not scanned) and **unexpected** units.
 
-## 9. Coming soon (1 min)
-- The sidebar's **Coming soon** list has 8 pages:
+## 9. Split payment into a bank (2 min). Salesperson: Rahul More (Main Branch)
+- **New sale**: pick any customer, scan an Available Main Branch rotavator, rate ₹78,000 (₹87,360 with GST). Sold by: Rahul More.
+- Under payment: **Cash ₹30,000**, then **Add another mode**: **NEFT ₹48,000**, bank account **SBI Current**, with the UTR as reference.
+- The line under the rows shows the balance left: ₹9,360. **Save and deliver**.
+- On the bill, **Receive payment** takes the rest later. **Payments received** lists both parts with their bank.
+
+## 10. E-way bill, Main Branch to Branch 4 (2 min). Accounts: Sneha Kulkarni
+- Firm: **Main Branch**. **New interfirm sale** to **Branch 4** (Karnataka, so IGST) above ₹50,000.
+- The bill shows the **E-way bill** box: "Dispatch waits for the e-way bill number."
+- Enter distance and vehicle number, **Save details**, then **Download e-way bill file** and upload it on the government e-way bill site.
+- Type the 12-digit **E-way bill number** with its dates. It prints on the invoice and dispatch can go ahead.
+- **E-way bills** in the menu lists the bills still waiting for one.
+
+## 11. Salary with advance and incentives (2 min). Owner: Anil Pawar
+- **Expenses > Give advance** to an employee: not counted as an expense.
+- **Pay salary**, same employee: fill **Take back from advance**, tick the unpaid incentives (e.g. ₹500 for a rotavator sold).
+- Net paid = salary − advance taken back + incentives. **Save salary**: the incentives are marked paid.
+- **Settings > Employees > (name)** shows salary history, advances and an Excel download.
+
+## 12. Service visit, ₹250 to the service man (2 min). Branch manager, then Service man
+- Ganesh Jadhav (Branch 3): **Service > New visit**, scan a sold unit's serial. Each part's warranty shows. Choose **Vijay Kale**, **Save visit**.
+- Switch to **Vijay Kale**: Home shows **My visits**. Open the visit, **Mark done** with work done and a photo.
+- ₹250 is added to **My incentives** at once. Pressing again changes nothing. The unit's history shows the visit.
+
+## 13. Crane job (1 min). Accounts: Sneha Kulkarni
+- **Crane > New job**: Crane 1, party and place, **Charged by** Hours 3.5 × ₹1,800 = ₹6,300.
+- Part paid by UPI, **Save crane job**. Later, **Receive payment** on the job takes the rest.
+- Tag diesel as **For crane** in Expenses. **Crane** shows income, received, balance due, expenses and net, with Excel.
+- The dashboard keeps **Crane income** apart from sales.
+
+## 14. Coming soon (1 min)
+- The sidebar's **Coming soon** list has 12 pages:
   - Subsidy & MahaDBT cases
-  - Receipts, refunds & bank matching
+  - Refunds, customer advances, interfirm settlement & bank matching
   - Firm accounts & ledgers
   - Corrections, returns & credit notes
   - CA registers & exports
-  - Warranty claims & service
+  - Warranty claims to the maker, parts used & paid service bills
+  - E-way bill made straight from the app (needs a GST Suvidha Provider account)
+  - E-invoice (IRN), if any firm's yearly turnover is above ₹5 crore
+  - Salary slips
+  - GST bill for crane hire (if the CA says it's needed)
   - Tally sync
   - Purchase orders & approvals
 - Each shows what it will do and what it works with.
@@ -103,3 +138,11 @@ Follows their own worked example: RT-101 and RT-102 (Rotavator 5 ft).
 - The warranty start rule (delivery date) and the "Partly covered" wording.
 - The interfirm rates.
 - The number formats (e.g. `B2/2026-27/0081`, `B2/PUR/…`, `B2/DN/…`, `B2/EXP/…`).
+- Payment modes are Cash, UPI, RTGS and NEFT only. Do they need Cheque or Card?
+- ₹250 per service visit (in rupees), and the incentive amounts per product.
+- Branch 4's state (the demo uses Karnataka).
+- E-way bill limits: ₹50,000 between states, ₹1,00,000 within Maharashtra.
+- Is any firm's turnover above ₹5 crore (e-invoicing)?
+- The terms text on invoices (sample now).
+- Which firm owns the crane, and whether crane hire needs a GST bill.
+- The owner decides each month how much advance to take back.

@@ -75,6 +75,7 @@ async function main() {
     "/settings/firms/[id]": await one(sql`select id from firms order by sort_order limit 1`),
     "/settings/employees/[id]": await one(sql`select e.id from employees e where exists (select 1 from expenses x where x.employee_id = e.id and x.advance_back_paise > 0) limit 1`),
     "/service/[id]": await one(sql`select v.id from service_visits v join employees e on e.id = v.employee_id where e.name = 'Vijay Kale' and v.status = 'OPEN' limit 1`),
+    "/crane/[id]": await one(sql`select id from crane_jobs order by job_date desc limit 1`),
     "/inventory/purchases/[id]": await one(sql`select id from purchases order by purchase_date limit 1`),
     "/interfirm/receive/[id]": await one(sql`select id from sales where kind = 'INTERFIRM' and dispatched_at is not null order by invoice_date limit 1`),
     "/interfirm/[id]": await one(sql`select id from sales where kind = 'INTERFIRM' order by invoice_date limit 1`),

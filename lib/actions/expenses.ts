@@ -24,6 +24,7 @@ const schema = z.object({
   amountPaise: z.number().int().min(0).max(1e12),
   note: z.string().max(500).nullish(),
   fileId: z.string().uuid().nullish(),
+  craneId: z.string().uuid().nullish(),
   requestKey: z.string().min(8).max(80),
 });
 export type ExpenseFormInput = z.input<typeof schema>;

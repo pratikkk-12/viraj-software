@@ -28,7 +28,7 @@ export async function isDealerProfile() {
 }
 
 /** Customer sales of the firms on screen, newest first, with what's been paid. */
-export async function listSales(q = "") {
+export async function listSales(q = "", opts: { due?: boolean } = {}) {
   await connection();
   await need(["sales.create", "money.sale_prices"]);
   const ctx = await getFirmContext();
@@ -40,6 +40,7 @@ export async function listSales(q = "") {
     from sales s join firms f on f.id = s.firm_id
     where s.kind = 'RETAIL' and s.status = 'FINAL' and ${inFirms("s.firm_id", ctx.inView)}
     ${t ? sql`and (s.invoice_no ilike ${`%${t}%`} or s.buyer->>'name' ilike ${`%${t}%`} or s.buyer->>'mobile' like ${`%${t.replace(/\D/g, "") || "~"}%`} or exists (select 1 from sale_lines l where l.sale_id = s.id and ${t.toUpperCase()} = any(l.serials)))` : sql``}
+    ${opts.due ? sql`and s.total_paise > (select coalesce(sum(r.total_paise), 0) from receipts r where r.sale_id = s.id)` : sql``}
     order by s.invoice_date desc, s.created_at desc limit 300`);
   return rows.rows.map((r) => ({ id: r.id, invoiceNo: r.invoice_no, date: r.invoice_date, deliveryDate: r.delivery_date, customer: r.buyer?.name ?? "", mobile: r.buyer?.mobile ?? null, village: r.buyer?.village ?? null, totalPaise: Number(r.total_paise), paidPaise: Number(r.paid), units: Number(r.units), firm: r.firm, by: r.by }));
 }

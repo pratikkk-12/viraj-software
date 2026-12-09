@@ -23,6 +23,7 @@ import { addExpense, decideExpense } from "../db/expense-writer";
 import { giveAdvance, paySalary, saveEmployee } from "../db/payroll-writer";
 import { addIncentive, payIncentivesNow, saveIncentiveRule } from "../db/incentive-writer";
 import { createVisit, markVisitDone } from "../db/service-writer";
+import { receiveCranePayment, saveCrane, saveCraneJob } from "../db/crane-writer";
 import { monthsBefore, type Job } from "../lib/payroll";
 import { saveCountLine, startCount } from "../db/count-writer";
 import { completeCount } from "../db/stock-writer";
@@ -491,6 +492,68 @@ export async function virajPayroll(db: DB | Tx, x: VirajContext) {
   return emp;
 }
 
+/**
+ * Main Branch's crane (sample: the owner confirms which firm owns it): about 60 jobs over 6 months,
+ * charged by hours, days or a fixed amount, mostly paid (some split, some still due), with diesel
+ * and repair expenses tagged to it.
+ */
+export async function virajCrane(db: DB | Tx, x: VirajContext) {
+  const rnd = seeded(20260720);
+  const crane = await saveCrane(db as DB, null, { firmId: x.firms.MB.id, name: "Crane 1", vehicleNo: "MH 42 T 9090" });
+  const farmers = await db.select().from(s.customers).where(eq(s.customers.stateCode, "27"));
+  const others = [
+    { name: "Shree Ganesh Borewells", mobile: "9822300101" },
+    { name: "Baramati Sugar Co-op (sample)", mobile: "9822300102" },
+    { name: "Patil Construction", mobile: "9822300103" },
+    { name: "Gram Panchayat Malegaon", mobile: null },
+  ];
+  const work = ["Lifted borewell pipes", "Unloaded rotavators from the truck", "Shifted a transformer", "Lifted a water tank onto the roof", "Pulled a tractor out of the canal", "Placed RCC pipes for the culvert"];
+  const places = ["Malegaon", "Supe", "Morgaon", "Jejuri", "Indapur", "Baramati MIDC"];
+  const operator = x.employees?.["Dattatray Lokhande"]?.id ?? null;
+  const by = { name: "Sneha Kulkarni" };
+  let jobs = 0;
+  let due = 0;
+  for (let k = 0; k < 60; k++) {
+    const day = addDays(x.today, -178 + Math.floor((k * 176) / 60));
+    const r = rnd();
+    const charge = r < 0.65 ? "HOURS" : r < 0.85 ? "DAYS" : "FIXED";
+    const qty = charge === "HOURS" ? String(2 + Math.floor(rnd() * 9) / 2) : charge === "DAYS" ? String(1 + Math.floor(rnd() * 2)) : null;
+    const rate = charge === "HOURS" ? 1_800_00 : charge === "DAYS" ? 12_000_00 : [3_500_00, 4_000_00, 5_000_00][Math.floor(rnd() * 3)];
+    const party = rnd() < 0.55 ? { customerId: farmers[Math.floor(rnd() * farmers.length)].id } : (() => { const o = others[Math.floor(rnd() * others.length)]; return { partyName: o.name, partyMobile: o.mobile }; })();
+    const amount = charge === "FIXED" ? rate : Math.round(Number(qty) * rate);
+    const pay = rnd();
+    const cashPart = Math.round(amount * 0.4 / 100) * 100;
+    const payments: PaymentLine[] | null =
+      pay < 0.55
+        ? [{ mode: "CASH", amountPaise: amount }]
+        : pay < 0.75
+          ? [{ mode: "UPI", amountPaise: amount, bankAccountId: x.banks.MB[0], reference: `UPI 77${String(k).padStart(4, "0")} 1290` }]
+          : pay < 0.88
+            ? [{ mode: "CASH", amountPaise: cashPart }, { mode: "UPI", amountPaise: amount - cashPart, bankAccountId: x.banks.MB[0], reference: `UPI 88${String(k).padStart(4, "0")} 4410` }]
+            : null;
+    const j = await saveCraneJob(db as DB, { craneId: crane.id, jobDate: day, ...party, place: places[Math.floor(rnd() * places.length)], workDone: work[Math.floor(rnd() * work.length)], chargeBy: charge, qty, ratePaise: rate, operatorId: operator, payments }, { by, today: day, at: ist(day, 17) });
+    jobs++;
+    // Some unpaid jobs are paid a week later; the most recent stay due.
+    if (!payments && addDays(day, 7) < x.today && rnd() < 0.6) await receiveCranePayment(db as DB, j.id, { lines: [{ mode: "CASH", amountPaise: j.amountPaise }], receivedOn: addDays(day, 7) }, { by, today: addDays(day, 7), at: ist(addDays(day, 7), 12) });
+    else if (!payments) due++;
+  }
+  // Diesel about every 10 days, and a few repairs, tagged to the crane.
+  let exp = 0;
+  for (let d = -175; d < -2; d += 9 + Math.floor(rnd() * 4)) {
+    const day = addDays(x.today, d);
+    const e = await addExpense(db, { firmId: x.firms.MB.id, expenseDate: day, category: "Fuel", amountPaise: (2_500 + Math.floor(rnd() * 15) * 100) * 100, note: "Diesel for Crane 1 (sample)", craneId: crane.id, by: { name: "Dattatray Lokhande" } }, { today: day, at: ist(day, 9) });
+    await decideExpense(db, e.id, { approve: true, byName: "Sneha Kulkarni", at: ist(addDays(day, 1), 10) });
+    exp++;
+  }
+  for (const [d, rupees, note] of [[-140, 8_500, "Hydraulic hose changed"], [-90, 3_200, "Wire rope greased and checked"], [-35, 14_000, "Boom cylinder seal kit"]] as const) {
+    const day = addDays(x.today, d);
+    const e = await addExpense(db, { firmId: x.firms.MB.id, expenseDate: day, category: "Repairs", amountPaise: rupees * 100, note: `${note} (sample)`, craneId: crane.id, by: { name: "Dattatray Lokhande" } }, { today: day, at: ist(day, 15) });
+    await decideExpense(db, e.id, { approve: true, byName: "Sneha Kulkarni", at: ist(addDays(day, 1), 10) });
+    exp++;
+  }
+  x.log(`  Crane 1: ${jobs} jobs (${due} still due), ${exp} expenses tagged to it.`);
+}
+
 /** India time on a day, e.g. ist("2026-01-08", 11, 30). */
 export const ist = (day: string, hh = 11, mm = 0) => new Date(`${day}T${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:00+05:30`);
 
@@ -665,6 +728,8 @@ export async function loadVirajDemo(db: DB | Tx, opts: { log?: (m: string) => vo
   await virajEwayBills(db, x);
   log("Service visits...");
   await virajServiceVisits(db, x);
+  log("Crane jobs...");
+  await virajCrane(db, x);
   log("Salaries (with incentives) and advances...");
   await virajPayroll(db, x);
   // A stock count done at Branch 3 last month (the spares shelf).

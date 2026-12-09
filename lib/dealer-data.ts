@@ -9,6 +9,7 @@ import { db } from "@/db";
 import { can } from "@/lib/auth/can";
 import { need } from "@/lib/auth/guard";
 import { getFirmContext } from "@/lib/firm-context";
+import { cranesOfFirm, craneIncome } from "@/lib/crane-data";
 import { INCENTIVE_PAYMENT } from "@/lib/incentives";
 import { ADVANCE, SALARY } from "@/lib/payroll";
 import { inFirms } from "@/lib/inventory/firm-view";
@@ -77,9 +78,9 @@ export async function listExpenses(status?: string) {
   // Salaries and advances only with payroll.view: removed here for everyone else.
   const pay = can(me, "payroll.view");
   const st = ["PENDING", "APPROVED", "REJECTED"].includes(status ?? "") ? status : null;
-  const rows = await db.execute<{ id: string; expense_no: string; expense_date: string; category: string; amount_paise: string; note: string | null; file_id: string | null; status: string; reject_reason: string | null; decided_by_name: string | null; created_by_name: string | null; firm: string }>(sql`
-    select e.id, e.expense_no, e.expense_date::text, e.category, e.amount_paise, e.note, e.file_id, e.status, e.reject_reason, e.decided_by_name, e.created_by_name, f.short_name as firm
-    from expenses e join firms f on f.id = e.firm_id
+  const rows = await db.execute<{ id: string; expense_no: string; expense_date: string; category: string; amount_paise: string; note: string | null; file_id: string | null; status: string; reject_reason: string | null; decided_by_name: string | null; created_by_name: string | null; firm: string; crane: string | null }>(sql`
+    select e.id, e.expense_no, e.expense_date::text, e.category, e.amount_paise, e.note, e.file_id, e.status, e.reject_reason, e.decided_by_name, e.created_by_name, f.short_name as firm, c.name as crane
+    from expenses e join firms f on f.id = e.firm_id left join cranes c on c.id = e.crane_id
     where ${inFirms("e.firm_id", ctx.inView)} ${all ? sql`` : sql`and e.created_by = ${me.id}`} ${st ? sql`and e.status = ${st}` : sql``} ${pay ? sql`` : sql`and e.category not in (${SALARY}, ${ADVANCE}, ${INCENTIVE_PAYMENT})`}
     order by e.expense_date desc, e.created_at desc limit 500`);
   return {
@@ -87,8 +88,10 @@ export async function listExpenses(status?: string) {
     /** "Salaries not included" (no payroll.view). */
     payrollHidden: !pay,
     canPay: can(me, "payroll.manage"),
+    /** "For crane" on Add expense: the cranes of the firm on screen. */
+    cranes: await cranesOfFirm(ctx.current?.id),
     firm: ctx.current ? { id: ctx.current.id, shortName: ctx.current.shortName } : null,
-    rows: rows.rows.map((r) => ({ id: r.id, expenseNo: r.expense_no, date: r.expense_date, category: r.category, amountPaise: Number(r.amount_paise), note: r.note, fileId: r.file_id, status: r.status as "PENDING" | "APPROVED" | "REJECTED", rejectReason: r.reject_reason, decidedBy: r.decided_by_name, by: r.created_by_name, firm: r.firm })),
+    rows: rows.rows.map((r) => ({ id: r.id, expenseNo: r.expense_no, date: r.expense_date, category: r.category, amountPaise: Number(r.amount_paise), note: r.note, fileId: r.file_id, status: r.status as "PENDING" | "APPROVED" | "REJECTED", rejectReason: r.reject_reason, decidedBy: r.decided_by_name, by: r.created_by_name, firm: r.firm, crane: r.crane })),
   };
 }
 export type ExpenseRow = Awaited<ReturnType<typeof listExpenses>>["rows"][number];
@@ -204,6 +207,8 @@ export async function getDashboard(f: { from: string; to: string }) {
       /** Advances given this month (payroll.view only; never part of expenses). */
       advancesMonthPaise: pay ? Number(exp.rows[0]?.advances ?? 0) : null,
       salariesHidden: !pay,
+      /** Crane hire in the dates on screen (crane.view): kept apart from sales. */
+      crane: can(me, "crane.view") ? await craneIncome(ids, f.from, f.to) : null,
       receivedCashPaise: received.cashPaise,
       receivedUpiPaise: received.upiPaise,
       receivedBankPaise: received.bankPaise,

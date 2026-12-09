@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ArrowLeftRight, Boxes, HandCoins, Hourglass, IndianRupee, PackageCheck, ReceiptIndianRupee, ShoppingBag, Truck, Wallet } from "lucide-react";
+import { ArrowLeftRight, Boxes, Construction, HandCoins, Hourglass, IndianRupee, PackageCheck, ReceiptIndianRupee, ShoppingBag, Truck, Wallet } from "lucide-react";
 import { Suspense } from "react";
 import { AreaGate } from "@/components/auth/area-gate";
 import { PageHeader } from "@/components/common/page-header";
@@ -75,6 +75,7 @@ async function Body({ searchParams }: { searchParams: Sp }) {
           value={formatINR(c.expensesMonthPaise)}
           note={`${c.expensesPendingCount ? `${c.expensesPendingCount} waiting for approval (${formatINR(c.expensesPendingPaise)})` : "None waiting for approval"}${c.salariesHidden ? `. ${SALARIES_NOT_INCLUDED}` : ""}`}
         />
+        {c.crane && (c.crane.jobs || c.crane.incomePaise) ? <Card icon={Construction} label="Crane income" value={formatINR(c.crane.incomePaise)} note={`${c.crane.jobs} job${c.crane.jobs === 1 ? "" : "s"} in these dates, not part of sales${c.crane.duePaise ? `. Balance due ${formatINR(c.crane.duePaise)}` : ""}`} /> : null}
         {c.advancesMonthPaise != null ? <Card icon={HandCoins} label="Advances given this month" value={formatINR(c.advancesMonthPaise)} note="Not an expense: employees pay them back from salary" /> : null}
       </section>
 

@@ -3,10 +3,10 @@
  * the full number only reaches Settings (bank_accounts.manage) and the invoice PDF's bank block.
  */
 import "server-only";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { connection } from "next/server";
 import { db } from "@/db";
-import { bankAccounts, firms, receiptLines, receipts, sales } from "@/db/schema";
+import { bankAccounts, craneJobs, firms, receiptLines, receipts, sales } from "@/db/schema";
 import { can } from "@/lib/auth/can";
 import { need } from "@/lib/auth/guard";
 import type { Permission } from "@/lib/auth/permissions";
@@ -48,7 +48,16 @@ export async function invoiceBankAccount(firmId: string) {
 
 /** Receipts on a sale, with lines (bank accounts masked). The caller has already checked the sale may be seen. */
 export async function receiptsForSale(saleId: string) {
-  const rs = await db.select().from(receipts).where(eq(receipts.saleId, saleId)).orderBy(asc(receipts.receivedOn), asc(receipts.createdAt));
+  return receiptsWhere(eq(receipts.saleId, saleId));
+}
+
+/** Receipts on a crane job (the caller has checked the job may be seen). */
+export async function receiptsForCraneJob(jobId: string) {
+  return receiptsWhere(eq(receipts.craneJobId, jobId));
+}
+
+async function receiptsWhere(where: SQL) {
+  const rs = await db.select().from(receipts).where(where).orderBy(asc(receipts.receivedOn), asc(receipts.createdAt));
   if (!rs.length) return [];
   const ls = await db
     .select({ l: receiptLines, nickname: bankAccounts.nickname, accountNo: bankAccounts.accountNo })
@@ -92,11 +101,11 @@ export async function listPaymentsReceived(f: PaymentFilters) {
   await connection();
   const me = await need(["payments.receive", "money.sale_prices"]);
   const ctx = await getFirmContext();
-  const rows = await db.execute<{ receipt_id: string; receipt_no: string; received_on: string; firm: string; sale_id: string | null; invoice_no: string | null; customer: string | null; mode: string; amount_paise: string; reference: string | null; nickname: string | null; account_no: string | null; by: string | null }>(sql`
-    select r.id as receipt_id, r.receipt_no, r.received_on::text, f.short_name as firm, r.sale_id, s.invoice_no, s.buyer->>'name' as customer,
+  const rows = await db.execute<{ receipt_id: string; receipt_no: string; received_on: string; firm: string; sale_id: string | null; crane_job_id: string | null; invoice_no: string | null; customer: string | null; mode: string; amount_paise: string; reference: string | null; nickname: string | null; account_no: string | null; by: string | null }>(sql`
+    select r.id as receipt_id, r.receipt_no, r.received_on::text, f.short_name as firm, r.sale_id, r.crane_job_id, coalesce(s.invoice_no, 'crane job ' || cj.job_no) as invoice_no, coalesce(s.buyer->>'name', cj.party_name) as customer,
       l.mode, l.amount_paise, l.reference, b.nickname, b.account_no, r.received_by_name as by
     from receipt_lines l join receipts r on r.id = l.receipt_id join firms f on f.id = r.firm_id
-    left join sales s on s.id = r.sale_id left join bank_accounts b on b.id = l.bank_account_id
+    left join sales s on s.id = r.sale_id left join crane_jobs cj on cj.id = r.crane_job_id left join bank_accounts b on b.id = l.bank_account_id
     where ${inFirms("r.firm_id", ctx.inView)} and r.received_on between ${f.from} and ${f.to}
       ${f.mode ? sql`and l.mode = ${f.mode}` : sql``} ${f.bank ? sql`and l.bank_account_id = ${f.bank}::uuid` : sql``}
     order by r.received_on desc, r.receipt_no desc, l.line_no limit 2000`);
@@ -106,6 +115,7 @@ export async function listPaymentsReceived(f: PaymentFilters) {
     date: r.received_on,
     firm: r.firm,
     saleId: r.sale_id,
+    craneJobId: r.crane_job_id,
     billNo: r.invoice_no,
     customer: r.customer,
     mode: r.mode,
@@ -127,9 +137,26 @@ export async function listPaymentsReceived(f: PaymentFilters) {
     byGroup: MODE_GROUPS.map((g) => ({ group: g, paise: list.filter((l) => l.group === g).reduce((a, l) => a + l.amountPaise, 0) })),
     banks: banks.map((b) => ({ id: b.id, label: `${bankLabel(b)}${ctx.current ? "" : ` (${b.firm})`}` })),
     canOpenBills: can(me, "sales.create") || can(me, "money.sale_prices"),
+    canOpenCrane: can(me, "crane.view") || can(me, "crane.manage"),
   };
 }
 export type PaymentsReceived = Awaited<ReturnType<typeof listPaymentsReceived>>;
+
+/**
+ * Home tiles: "Payments received" this month (Owner and Accounts: payments.receive with the group view)
+ * and "Balance due" (people with the dashboard and sale prices). Null when neither is theirs.
+ */
+export async function moneyHomeTiles() {
+  await connection();
+  const me = await need();
+  const showReceived = can(me, "payments.receive") && can(me, "firms.group_view");
+  const showDue = can(me, "dashboard.view") && can(me, "money.sale_prices");
+  if (!showReceived && !showDue) return null;
+  const ctx = await getFirmContext();
+  const today = todayInIndia();
+  const m = await moneyReceivedSummary(ctx.inView, `${today.slice(0, 7)}-01`, today);
+  return { received: showReceived ? m.cashPaise + m.upiPaise + m.bankPaise : null, due: showDue ? m.duePaise : null, dueBills: m.dueBills };
+}
 
 /** Received (Cash / UPI / Bank) in a date range and Balance due from customers, for the dashboard. */
 export async function moneyReceivedSummary(ids: string[], from: string, to: string) {
@@ -167,16 +194,22 @@ export async function getReceiptView(id: string) {
     const [{ n }] = (await db.execute<{ n: string }>(sql`select coalesce(sum(total_paise), 0) as n from receipts where sale_id = ${sale.id} and (created_at, id) <= (${r.createdAt.toISOString()}::timestamptz, ${r.id}::uuid)`)).rows;
     balanceAfter = sale.totalPaise - Number(n);
   }
+  // Money received for a crane job: the job takes the bill's place (not a GST bill).
+  const [job] = r.craneJobId ? await db.select().from(craneJobs).where(eq(craneJobs.id, r.craneJobId)) : [];
+  if (job) {
+    const [{ n }] = (await db.execute<{ n: string }>(sql`select coalesce(sum(total_paise), 0) as n from receipts where crane_job_id = ${job.id} and (created_at, id) <= (${r.createdAt.toISOString()}::timestamptz, ${r.id}::uuid)`)).rows;
+    balanceAfter = job.amountPaise - Number(n);
+  }
   return {
     receiptNo: r.receiptNo,
     receivedOn: r.receivedOn,
     totalPaise: r.totalPaise,
     by: r.receivedByName,
     firm: { legalName: firm.legalName, gstin: firm.gstin, address: firm.address, phone: firm.phone },
-    customer: sale?.buyer ?? null,
-    billNo: sale?.invoiceNo ?? null,
-    billDate: sale?.invoiceDate ?? null,
-    billTotalPaise: sale?.totalPaise ?? null,
+    customer: sale?.buyer ?? (job ? { name: job.partyName, mobile: job.partyMobile, village: job.place } : null),
+    billNo: sale?.invoiceNo ?? (job ? `Crane job ${job.jobNo}` : null),
+    billDate: sale?.invoiceDate ?? job?.jobDate ?? null,
+    billTotalPaise: sale?.totalPaise ?? job?.amountPaise ?? null,
     balanceAfterPaise: balanceAfter,
     lines,
   };

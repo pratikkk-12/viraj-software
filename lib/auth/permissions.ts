@@ -63,6 +63,8 @@ export const PERMISSIONS = {
   "incentives.view_own": { area: "Employees", label: "See their own incentives (My incentives, when linked to an employee)" },
   "service.manage": { area: "Service", label: "Add service visits, choose the service man, mark done for him" },
   "service.do": { area: "Service", label: "See their own service visits and mark them done" },
+  "crane.manage": { area: "Crane", label: "Cranes, crane jobs and money received for them" },
+  "crane.view": { area: "Crane", label: "See the Crane page: income, balance due, crane expenses and net" },
   "interfirm.bill": { area: "Interfirm", label: "Create, finalise and dispatch interfirm sales" },
   "warranty.view": { area: "Warranty", label: "Look up warranties" },
   "expenses.create": { area: "Expenses", label: "Add expenses" },
@@ -163,7 +165,7 @@ export const DEALER_ROLES: DefaultRole[] = [
     name: "Accounts",
     description: "Supplier purchases, costs, suppliers, expense approval and the group view.",
     scopeOwnDepartments: false,
-    permissions: ["firms.group_view", "suppliers.view", "purchases.manage", "stock.receive", "inventory.view", "inventory.receive", "inventory.adjust", "inventory.suppliers", "inventory.items", "insights.inventory", "customers.view", "warranty.view", "expenses.create", "expenses.approve", "dashboard.view", "money.sale_prices", "money.stock_costs", "ca.export", "payments.receive", "bank_accounts.manage", "terms.manage", "terms.edit_on_document", "ewaybill.manage", "ewaybill.not_needed", "employees.manage", "incentives.view_own"],
+    permissions: ["firms.group_view", "suppliers.view", "purchases.manage", "stock.receive", "inventory.view", "inventory.receive", "inventory.adjust", "inventory.suppliers", "inventory.items", "insights.inventory", "customers.view", "warranty.view", "expenses.create", "expenses.approve", "dashboard.view", "money.sale_prices", "money.stock_costs", "ca.export", "payments.receive", "bank_accounts.manage", "terms.manage", "terms.edit_on_document", "ewaybill.manage", "ewaybill.not_needed", "employees.manage", "incentives.view_own", "crane.manage", "crane.view"],
   },
   {
     name: "Salesperson",
@@ -175,7 +177,7 @@ export const DEALER_ROLES: DefaultRole[] = [
     name: "Branch manager",
     description: "Sales, warranty lookup and stock, without costs or suppliers.",
     scopeOwnDepartments: false,
-    permissions: ["sales.create", "payments.receive", "terms.edit_on_document", "ewaybill.manage", "customers.view", "customers.edit", "inventory.view", "inventory.count", "warranty.view", "expenses.create", "dashboard.view", "money.sale_prices", "service.manage", "incentives.view_own"],
+    permissions: ["sales.create", "payments.receive", "terms.edit_on_document", "ewaybill.manage", "customers.view", "customers.edit", "inventory.view", "inventory.count", "warranty.view", "expenses.create", "dashboard.view", "money.sale_prices", "service.manage", "incentives.view_own", "crane.view"],
   },
   {
     name: "Interfirm billing",

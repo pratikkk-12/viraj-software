@@ -40,7 +40,7 @@ export const unitTypeEnum = pgEnum("unit_type", ["PER_CC", "PER_HOUR", "PER_SAMP
 export const customerStatusEnum = pgEnum("customer_status", ["DRAFT", "ACTIVE"]);
 export const quotationStatusEnum = pgEnum("quotation_status", ["DRAFT", "SENT", "ACCEPTED", "REJECTED"]);
 export const ticketStageEnum = pgEnum("ticket_stage", ["WAITING_PO", "BILLING", "PAYMENT", "PAID", "CANCELLED"]);
-export const fileKindEnum = pgEnum("file_kind", ["PO", "INVOICE", "BILL", "JOB", "PHOTO", "VISIT"]);
+export const fileKindEnum = pgEnum("file_kind", ["PO", "INVOICE", "BILL", "JOB", "PHOTO", "VISIT", "CRANE"]);
 export const unitStatusEnum = pgEnum("unit_status", ["AVAILABLE", "RESERVED", "IN_TRANSIT", "SOLD"]);
 export const saleKindEnum = pgEnum("sale_kind", ["RETAIL", "INTERFIRM"]);
 export const saleStatusEnum = pgEnum("sale_status", ["DRAFT", "FINAL"]);
@@ -1620,6 +1620,8 @@ export const receipts = pgTable(
     receiptNo: text("receipt_no").notNull(),
     receivedOn: date("received_on").notNull(),
     saleId: uuid("sale_id").references(() => sales.id),
+    /** Money received for a crane job (module Crane): not a sale, never in sales totals. */
+    craneJobId: uuid("crane_job_id").references((): AnyPgColumn => craneJobs.id),
     totalPaise: paise("total_paise").notNull(),
     receivedByName: text("received_by_name"),
     createdBy: uuid("created_by").references(() => appUsers.id),
@@ -1631,6 +1633,7 @@ export const receipts = pgTable(
     uniqueIndex("receipts_firm_no_idx").on(t.firmId, t.receiptNo),
     uniqueIndex("receipts_legacy_idx").on(t.legacyPaymentId),
     index("receipts_sale_idx").on(t.saleId),
+    index("receipts_crane_job_idx").on(t.craneJobId),
     index("receipts_firm_date_idx").on(t.firmId, t.receivedOn),
   ],
 );
@@ -1775,6 +1778,8 @@ export const expenses = pgTable(
     category: text("category").notNull(),
     amountPaise: paise("amount_paise").notNull(),
     note: text("note"),
+    /** "For crane": diesel, repairs and operator costs tagged to a crane (counted in the crane's Net). */
+    craneId: uuid("crane_id").references((): AnyPgColumn => cranes.id),
     fileId: uuid("file_id").references(() => files.id),
     status: expenseStatusEnum("status").notNull().default("PENDING"),
     rejectReason: text("reject_reason"),
@@ -1917,6 +1922,53 @@ export const serviceVisits = pgTable(
   (t) => [uniqueIndex("service_visits_no_idx").on(t.firmId, t.visitNo), index("service_visits_employee_idx").on(t.employeeId, t.status), index("service_visits_unit_idx").on(t.unitId)],
 );
 export type ServiceVisit = typeof serviceVisits.$inferSelect;
+
+/** Settings > Cranes (module "Crane"). */
+export const cranes = pgTable("cranes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  firmId: uuid("firm_id")
+    .notNull()
+    .references(() => firms.id),
+  name: text("name").notNull(),
+  vehicleNo: text("vehicle_no"),
+  isActive: boolean("is_active").notNull().default(true),
+  ...timestamps,
+});
+export type Crane = typeof cranes.$inferSelect;
+
+/** A crane hire job (MB/CRN/2026-27/0001): income tracking, not a GST tax invoice. Never changed after saving. */
+export const craneJobs = pgTable(
+  "crane_jobs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    firmId: uuid("firm_id")
+      .notNull()
+      .references(() => firms.id),
+    jobNo: text("job_no").notNull(),
+    jobDate: date("job_date").notNull(),
+    craneId: uuid("crane_id")
+      .notNull()
+      .references(() => cranes.id),
+    customerId: uuid("customer_id").references(() => customers.id),
+    partyName: text("party_name").notNull(),
+    partyMobile: text("party_mobile"),
+    place: text("place"),
+    workDone: text("work_done").notNull(),
+    /** lib/crane: HOURS, DAYS or FIXED. */
+    chargeBy: text("charge_by").notNull(),
+    qty: numeric("qty", { precision: 10, scale: 2 }).notNull(),
+    ratePaise: paise("rate_paise").notNull(),
+    amountPaise: paise("amount_paise").notNull(),
+    operatorId: uuid("operator_id").references(() => employees.id),
+    notes: text("notes"),
+    photoFileId: uuid("photo_file_id").references(() => files.id),
+    createdBy: uuid("created_by").references(() => appUsers.id),
+    createdByName: text("created_by_name"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("crane_jobs_no_idx").on(t.firmId, t.jobNo), index("crane_jobs_crane_date_idx").on(t.craneId, t.jobDate)],
+);
+export type CraneJob = typeof craneJobs.$inferSelect;
 
 export type SerialUnit = typeof serialUnits.$inferSelect;
 export type Sale = typeof sales.$inferSelect;

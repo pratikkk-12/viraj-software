@@ -67,7 +67,7 @@ export function overpaidMessage(duePaise: number, what = "bill") {
  */
 export async function postReceipt(
   tx: Tx,
-  bill: { firm: StockFirm; saleId?: string | null; duePaise: number; what?: string; label: string },
+  bill: { firm: StockFirm; saleId?: string | null; craneJobId?: string | null; duePaise: number; what?: string; label: string; area?: string },
   input: ReceiptInput,
   opts: { by?: ReceiptBy; today?: string; at?: Date } = {},
 ) {
@@ -81,10 +81,10 @@ export async function postReceipt(
   const num = await nextFirmNumber(tx, bill.firm, "RCT", receivedOn);
   const [r] = await tx
     .insert(receipts)
-    .values({ firmId: bill.firm.id, receiptNo: num.no, receivedOn, saleId: bill.saleId ?? null, totalPaise: total, receivedByName: opts.by?.name ?? null, createdBy: opts.by?.userId ?? null, ...(opts.at ? { createdAt: opts.at } : {}) })
+    .values({ firmId: bill.firm.id, receiptNo: num.no, receivedOn, saleId: bill.saleId ?? null, craneJobId: bill.craneJobId ?? null, totalPaise: total, receivedByName: opts.by?.name ?? null, createdBy: opts.by?.userId ?? null, ...(opts.at ? { createdAt: opts.at } : {}) })
     .returning();
   await tx.insert(receiptLines).values(lines.map((l, n) => ({ receiptId: r.id, lineNo: n + 1, mode: l.mode, amountPaise: l.amountPaise, bankAccountId: l.bankAccountId ?? null, reference: l.reference ?? null })));
-  await reportActivity(tx, { area: "Sales", action: "payment", summary: `Receipt ${num.no}: ${formatINRShort(total)} on ${bill.label} (${lines.map((l) => modeLabel(l.mode)).join(" + ")})`, entityType: "receipt", entityId: r.id });
+  await reportActivity(tx, { area: bill.area ?? "Sales", action: "payment", summary: `Receipt ${num.no}: ${formatINRShort(total)} on ${bill.label} (${lines.map((l) => modeLabel(l.mode)).join(" + ")})`, entityType: "receipt", entityId: r.id });
   return { id: r.id, receiptNo: num.no, totalPaise: total, duePaise: bill.duePaise - total };
 }
 

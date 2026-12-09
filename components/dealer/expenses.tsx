@@ -24,13 +24,14 @@ const CATEGORIES = ["Fuel", "Travel", "Repairs", "Office", "Other"] as const;
 const STATUS = { PENDING: { t: "Waiting for approval", c: "border-amber-200 bg-amber-50 text-amber-900" }, APPROVED: { t: "Approved", c: "border-emerald-200 bg-emerald-50 text-emerald-800" }, REJECTED: { t: "Rejected", c: "border-red-200 bg-red-50 text-red-700" } } as const;
 
 /** "Add expense" for the firm on screen: date, category, amount, note, optional photo of the bill. */
-export function AddExpense({ firm, uploadEnv }: { firm: string | null; uploadEnv: BlobEnv }) {
+export function AddExpense({ firm, uploadEnv, cranes = [] }: { firm: string | null; uploadEnv: BlobEnv; cranes?: { id: string; name: string }[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState(todayInIndia());
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>("Fuel");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
+  const [crane, setCrane] = useState("");
   const [file, setFile] = useState<UploadedFile | null>(null);
   const [busy, setBusy] = useState(false);
   const [key, setKey] = useState(newRequestKey);
@@ -66,6 +67,20 @@ export function AddExpense({ firm, uploadEnv }: { firm: string | null; uploadEnv
             <Field label="Note" optional={category !== "Other"} required={category === "Other"} className="col-span-2">
               {(p) => <Textarea {...p} rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />}
             </Field>
+            {cranes.length ? (
+              <Field label="For crane" optional className="col-span-2" helper="Diesel, repairs or operator costs of a crane">
+                {(p) => (
+                  <select {...p} value={crane} onChange={(e) => setCrane(e.target.value)} className="h-11 rounded-xl border bg-card px-3 text-base">
+                    <option value="">Not for a crane</option>
+                    {cranes.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+            ) : null}
             <Field label="Photo of the bill" optional className="col-span-2">
               {(p) => <FileField id={p.id} kind="PHOTO" env={uploadEnv} value={file} onChange={setFile} onBusyChange={setBusy} />}
             </Field>
@@ -82,7 +97,7 @@ export function AddExpense({ firm, uploadEnv }: { firm: string | null; uploadEnv
                   setError(null);
                   const paise = rupeesToPaise(amount);
                   if (!paise) return setError("Please enter the amount, e.g. 450.");
-                  const r = await addExpenseAction({ expenseDate: date, category, amountPaise: paise, note: note || null, fileId: file?.id ?? null, requestKey: key });
+                  const r = await addExpenseAction({ expenseDate: date, category, amountPaise: paise, note: note || null, fileId: file?.id ?? null, craneId: crane || null, requestKey: key });
                   if (!r.ok) return setError(r.message);
                   toast.success(`Expense ${r.data.expenseNo} added`);
                   setKey(newRequestKey());
@@ -130,7 +145,8 @@ export function ExpenseList({ rows, canApprove }: { rows: ExpenseRow[]; canAppro
                 <span className={cn("rounded-full border px-2 py-0.5 text-xs font-medium", STATUS[e.status].c)}>{STATUS[e.status].t}</span>
               </span>
               <span className="block text-sm text-muted-foreground">
-                {formatDate(e.date)} · {e.firm} · by {e.by ?? "—"}
+                {formatDate(e.date)} · {e.firm}
+                {e.crane ? ` · for ${e.crane}` : ""} · by {e.by ?? "—"}
                 {e.note ? ` · ${e.note}` : ""}
                 {e.status === "REJECTED" && e.rejectReason ? ` · Reason: ${e.rejectReason}` : ""}
               </span>

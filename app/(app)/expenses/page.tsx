@@ -71,7 +71,7 @@ async function Body({ searchParams }: { searchParams: Sp }) {
               </>
             ) : null}
             <Can perm="expenses.create">
-              <AddExpense firm={d.firm?.shortName ?? null} uploadEnv={blobEnv()} />
+              <AddExpense firm={d.firm?.shortName ?? null} uploadEnv={blobEnv()} cranes={d.cranes} />
             </Can>
           </>
         }
