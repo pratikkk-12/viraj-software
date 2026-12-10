@@ -76,7 +76,7 @@ export const PERMISSIONS = {
   "expenses.create": { area: "Expenses", label: "Add expenses" },
   "expenses.approve": { area: "Expenses", label: "Approve or reject expenses" },
   "dashboard.view": { area: "Firm dashboard", label: "See the Firm dashboard" },
-  "ca.export": { area: "Coming soon", label: "CA registers and exports (coming soon)" },
+  "ca.export": { area: "Reports", label: "CA exports: Excel registers per firm and period" },
   // Rate Card
   "ratecard.view": { area: "Rate Card", label: "See the Rate Card" },
   "ratecard.rates": { area: "Rate Card", label: "Change rates and switch services on or off" },
@@ -198,6 +198,12 @@ export const DEALER_ROLES: DefaultRole[] = [
     description: "Receive stock sent by another firm (no costs, no suppliers).",
     scopeOwnDepartments: false,
     permissions: ["stock.receive", "inventory.view", "inventory.count", "incentives.view_own"],
+  },
+  {
+    name: "CA",
+    description: "The CA (read only): downloads every register for the firms in their scope, and sees purchases, costs and suppliers. Can't save, change or delete anything.",
+    scopeOwnDepartments: false,
+    permissions: ["ca.export", "firms.group_view", "suppliers.view", "inventory.view", "money.sale_prices", "money.stock_costs", "customers.view", "dashboard.view"],
   },
   { name: "Warranty desk", description: "Warranty lookup and service visits.", scopeOwnDepartments: false, permissions: ["warranty.view", "customers.view", "service.manage", "incentives.view_own"] },
   { name: "Service man", description: "His own service visits (with the unit's warranty), Mark done, and his own points. No prices or costs.", scopeOwnDepartments: false, permissions: ["service.do", "incentives.view_own"] },

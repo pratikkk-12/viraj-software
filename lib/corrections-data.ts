@@ -165,3 +165,12 @@ export async function stockCorrectionForm(firmIdWanted?: string | null) {
   ]);
   return { firm: { id: firm.id, shortName: firm.shortName }, firms: ctx.firms.map((f) => ({ id: f.id, shortName: f.shortName })), items, units: units.map((u) => ({ ...u, lost: u.status === "LOST" })) };
 }
+
+/** CA exports page: the firms in scope, and "GST filed up to" for those who set it (gst_lock.manage). */
+export async function caExportPage() {
+  const me = await need(["ca.export"]);
+  const ctx = await getFirmContext();
+  const canLock = can(me, "gst_lock.manage");
+  const rows = canLock ? await db.select({ id: firms.id, shortName: firms.shortName, month: firms.gstFiledUpTo }).from(firms).where(inArray(firms.id, ctx.inView.length ? ctx.inView : ["00000000-0000-0000-0000-000000000000"])) : [];
+  return { firms: ctx.firms.map((f) => ({ id: f.id, shortName: f.shortName })), current: ctx.current?.id ?? "all", locks: rows, canUnlock: can(me, "gst_lock.unlock") };
+}

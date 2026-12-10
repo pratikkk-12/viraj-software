@@ -9,7 +9,7 @@ import type { DB, Tx } from "@/db/client";
 import { activityLog } from "@/db/schema";
 import { currentActor, setActivityHook } from "@/lib/auth/actor";
 
-export type ActivityArea = "Users" | "Roles" | "Sign-in" | "Settings" | "CRM" | "Customers" | "Quotations" | "Orders" | "Planning" | "Inventory" | "Rate Card" | "Firms" | "Sales" | "Interfirm" | "Purchases" | "Warranty" | "Expenses";
+export type ActivityArea = "Users" | "Roles" | "Sign-in" | "Settings" | "CRM" | "Customers" | "Quotations" | "Orders" | "Planning" | "Inventory" | "Rate Card" | "Firms" | "Sales" | "Interfirm" | "Purchases" | "Warranty" | "Expenses" | "Reports";
 
 export interface ActivityEntry {
   area: ActivityArea;

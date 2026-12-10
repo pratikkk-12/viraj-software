@@ -61,6 +61,7 @@ export const VIRAJ_DEMO_USERS: DealerDemoUser[] = [
   { name: "Santosh Gaikwad", roles: ["Stock receipt"], firms: ["B2"], tryAs: "Stock receipt, Branch 2", pin: true },
   { name: "Pooja Bhosale", roles: ["Warranty desk"], firms: "all", tryAs: "Warranty desk (all firms)" },
   { name: "Vijay Kale", roles: ["Service man"], firms: ["B3"], tryAs: "Service man, Branch 3" },
+  { name: "Mehta & Co (CA)", roles: ["CA"], firms: "all", tryAs: "CA (all firms)" },
 ];
 export const VIRAJ_TRY_AS = VIRAJ_DEMO_USERS.map((u) => ({ role: u.tryAs, name: u.name }));
 
@@ -87,10 +88,10 @@ export async function setUpDealerDemoUsers(db: DB, auth: Auth, opts: { log?: (m:
   }
   // Their employee record, when there is one with the same name (My points, My visits).
   for (const [name, u] of Object.entries(ids)) await db.update(employees).set({ userId: u.id }).where(eq(employees.name, name));
-  opts.log?.(`Added ${VIRAJ_DEMO_USERS.length} demo users (Owner, Accounts, Salesperson x2, Branch manager, Interfirm billing, Stock receipt, Warranty desk, Service man).`);
+  opts.log?.(`Added ${VIRAJ_DEMO_USERS.length} demo users (Owner, Accounts, Salesperson x2, Branch manager, Interfirm billing, Stock receipt, Warranty desk, Service man, CA).`);
   return ids;
 }
-export const demoEmail = (name: string) => `${name.toLowerCase().replace(/[^a-z]+/g, ".")}@${DEMO_EMAIL_DOMAIN}`;
+export const demoEmail = (name: string) => `${name.toLowerCase().replace(/[^a-z]+/g, ".").replace(/^\.+|\.+$/g, "")}@${DEMO_EMAIL_DOMAIN}`;
 const OPERATORS_BEFORE = ["Amit Patil", "Rohan Deshpande", "Priya Shah"];
 
 /** Adds the demo users. `hashPin` stores the demo PIN as a hash, like any PIN. */

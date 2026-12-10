@@ -18,6 +18,7 @@ Follows their own worked example: RT-101 and RT-102 (Rotavator 5 ft).
 | Santosh Gaikwad, Stock receipt | Branch 2 |
 | Pooja Bhosale, Warranty desk | all |
 | Vijay Kale, Service man | Branch 3 |
+| Mehta & Co (CA), CA (read only) | all |
 
 ---
 
@@ -138,11 +139,17 @@ Follows their own worked example: RT-101 and RT-102 (Rotavator 5 ft).
 - As **Ganesh Jadhav (Branch manager)**: **Return goods** is there, but **Cancel bill** and **Price cut** aren't.
 - Credit and debit note numbers are `MB/CN/26-27/0001` and `MB/DB/26-27/0001`: the e-invoice site allows only 16 characters, so the year is short.
 
-## 16. Coming soon (1 min)
-- The sidebar's **Coming soon** list has 4 pages, each built in this round:
+## 16. CA exports (2 min). CA: Mehta & Co (CA), then Accounts
+- Sign in as **Mehta & Co (CA)**. Home shows **CA exports**; the CA can't save anything anywhere.
+- Pick **Main Branch** (or **All firms**: one workbook with a Firm column), last month, **Download Excel**.
+- The workbook: **Read me** (firm, GSTIN, period, GST filed up to, who downloaded it and when), **Sales** (B2B or B2C, IRN, e-way bill number; cancelled bills listed as Cancelled at 0), **Credit and debit notes**, **Purchases** (GST that can be claimed), **Expenses**, **Receipts** (by mode and bank account, refunds as minus), **Stock summary** (opening, received, sold or used, closing, in quantity and value) and **HSN summary**.
+- Salaries and advances are in the expense register only for someone who also sees pay.
+- As **Sneha (Accounts)**, after the CA files GST, set **GST filed up to** on the same page.
+
+## 17. Coming soon (1 min)
+- The sidebar's **Coming soon** list has 3 pages, each built in this round:
   - Refunds, customer advances, interfirm settlement & bank matching
   - Firm accounts & ledgers
-  - CA registers & exports
   - Warranty claims to the maker, parts used & paid service bills
 - Each shows what it will do and what it works with.
 - Planning, Quotations, Orders & Billing, Rate Card and CRM are switched off (**Settings > Modules**).

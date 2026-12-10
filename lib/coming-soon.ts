@@ -2,7 +2,7 @@
  * "Coming soon" modules: shown in the sidebar and on /soon/<slug> so people can see the full plan.
  * Nothing here is a working feature and nothing touches the database.
  */
-import { BookOpen, Building2, FileCheck2, FileSpreadsheet, FlaskConical, Globe, GraduationCap, Landmark, LayoutDashboard, Lightbulb, RefreshCw, ShoppingCart, Wrench, type LucideIcon } from "lucide-react";
+import { BookOpen, Building2, FileCheck2, FlaskConical, Globe, GraduationCap, Landmark, LayoutDashboard, Lightbulb, RefreshCw, ShoppingCart, Wrench, type LucideIcon } from "lucide-react";
 import { isModuleOn, moduleOfPath } from "./modules";
 
 /** The shape of the faded sketch on the module's page (grey placeholders only, no data). */
@@ -176,15 +176,6 @@ export const DEALER_COMING_SOON: ComingSoonModule[] = [
     bullets: ["Receivables and payables per firm", "Interfirm settlement", "Bank and cash books", "Expense ledger", "Trial balance per firm"],
     worksWith: [INTERFIRM, EXPENSES],
     sketch: "dashboard",
-  },
-  {
-    slug: "ca-registers",
-    name: "CA registers & exports",
-    icon: FileSpreadsheet,
-    summary: "Everything your CA needs, by firm and GSTIN.",
-    bullets: ["Monthly GST registers per firm", "GSTR-1 sheets for the CA", "Read-only CA login", "Invoice-wise totals with no double counting"],
-    worksWith: [SALES, INTERFIRM],
-    sketch: "register",
   },
   {
     slug: "warranty-claims",
