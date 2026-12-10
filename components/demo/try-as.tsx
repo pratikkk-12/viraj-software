@@ -30,9 +30,9 @@ export function TryAsButtons({ roles }: { roles: Role[] }) {
       <p className="mb-3 text-xs text-muted-foreground">Signs straight in. Each role sees only what it may.</p>
       <div className="grid grid-cols-2 gap-2">
         {roles.map((r) => (
-          <Button key={r.role} type="button" variant="outline" className="h-auto flex-col items-start gap-0 py-2 text-left" disabled={pending} onClick={() => go(r.role)}>
-            <span className="font-semibold">{r.role}</span>
-            <span className="text-xs font-normal text-muted-foreground">{r.name}</span>
+          <Button key={r.role} type="button" variant="outline" className="h-auto min-w-0 flex-col items-start gap-0 whitespace-normal py-2 text-left" disabled={pending} onClick={() => go(r.role)}>
+            <span className="w-full break-words font-semibold leading-snug">{r.role}</span>
+            <span className="w-full break-words text-xs font-normal text-muted-foreground">{r.name}</span>
           </Button>
         ))}
       </div>
