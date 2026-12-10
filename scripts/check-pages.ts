@@ -92,6 +92,7 @@ async function main() {
     "/inventory/suppliers/[id]": await one(sql`select id from inv_suppliers limit 1`),
     "/inventory/movements/[id]": await one(sql`select id from inv_documents limit 1`),
     "/inventory/counts/[id]": await one(sql`select id from inv_counts limit 1`),
+    "/warranty/claims/[id]": await one(sql`select id from warranty_claims limit 1`),
     "/settings/users/[id]": await one(sql`select id from app_users limit 1`),
     "/settings/roles/[id]": await one(sql`select id::text as id from roles limit 1`),
     "/soon/[slug]": COMING_SOON[0]?.slug,
@@ -126,6 +127,8 @@ async function main() {
       sql`select case when s.kind = 'INTERFIRM' then '/interfirm/' else '/sales/' end || s.id as id from trade_notes n join sales s on s.id = n.sale_id limit 1`,
       sql`select '/interfirm/' || sale_id as id from serial_units where serial_no = 'RT-102' and status = 'IN_TRANSIT'`,
       sql`select '/inventory/correct' as id`,
+      sql`select '/service/' || visit_id as id from service_visit_parts limit 1`,
+      sql`select '/service/' || v.id as id from service_visits v where v.service_bill_id is not null limit 1`,
       sql`select '/statements?customer=' || customer_id as id from sales where kind = 'RETAIL' and customer_id is not null order by invoice_date limit 1`,
       sql`select '/statements?a=' || (select id from firms where code = 'MB') || '&b=' || (select id from firms where code = 'B2') as id`,
     ]) {
@@ -244,7 +247,7 @@ async function main() {
         // Settings tabs each have their own permission: a tab the person's role doesn't have may refuse.
         const tab = area === "/settings" ? [...SETTINGS_TABS].sort((a, b) => b.href.length - a.href.length).find((t) => u === t.href || u.startsWith(`${t.href}/`)) : undefined;
         const tabNotTheirs = !!tab && !!st.perms && !tab.perms.some((p) => st.perms!.includes(p));
-        if (refused && area !== "/" && !tabNotTheirs && body.includes(`href="${area}"`) && !/\/(new|edit|import)(\/|$)|\/insights|\/inventory\/(purchases|suppliers|correct)|\/expenses\/(salary|advance)|\/incentives\/pay|\/interfirm\/(receive|pay|[0-9a-f-]{36})/.test(u)) problems.push(`${st.name}: ${u} showed "no access" although their menu offers ${area}`);
+        if (refused && area !== "/" && !tabNotTheirs && body.includes(`href="${area}"`) && !/\/(new|edit|import)(\/|$)|\/insights|\/inventory\/(purchases|suppliers|correct)|\/warranty\/claims|\/expenses\/(salary|advance)|\/incentives\/pay|\/interfirm\/(receive|pay|[0-9a-f-]{36})/.test(u)) problems.push(`${st.name}: ${u} showed "no access" although their menu offers ${area}`);
         // Words that must not appear anywhere in a page (its HTML and the data streamed with it): the old
         // product name always (the app is "Viraj Agro Products"), plus PAGES_FORBID="acdri|auto ?cluster".
         // The dev server's debug info carries this project's folder path (which has the old name in it);

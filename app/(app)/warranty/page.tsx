@@ -9,6 +9,8 @@ import { WarrantySearch } from "@/components/dealer/warranty-search";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WarrantyParts } from "@/components/units/warranty-parts";
 import { searchWarranty } from "@/lib/dealer-data";
+import { claimTiles } from "@/lib/claims-data";
+import { formatINR } from "@/lib/pricing";
 import { formatDate } from "@/lib/format";
 import { unitPath } from "@/lib/serials";
 import { cn } from "@/lib/utils";
@@ -25,6 +27,9 @@ export default function WarrantyPage({ searchParams }: { searchParams: Sp }) {
     <AreaGate perm="warranty.view" area="Warranty">
       <div className="mx-auto max-w-4xl">
         <PageHeader title="Warranty" description="Look up any unit's warranty by customer name, mobile, bill number or serial number." />
+        <Suspense fallback={null}>
+          <ClaimTiles />
+        </Suspense>
         <Suspense fallback={<Skeleton className="h-64 rounded-2xl" />}>
           <Body searchParams={searchParams} />
         </Suspense>
@@ -86,5 +91,23 @@ async function Body({ searchParams }: { searchParams: Sp }) {
         ))}
       </ul>
     </div>
+  );
+}
+
+/** Claims open and claimed this year, for Owner and Accounts (warranty.claims). */
+async function ClaimTiles() {
+  const t = await claimTiles();
+  if (!t) return null;
+  return (
+    <Link href="/warranty/claims" className="mb-5 grid gap-3 sm:grid-cols-2">
+      <span className="rounded-2xl border bg-card p-4 hover:border-primary">
+        <span className="block text-sm text-muted-foreground">Claims open</span>
+        <span className="text-2xl font-semibold">{t.open}</span>
+      </span>
+      <span className="rounded-2xl border bg-card p-4 hover:border-primary">
+        <span className="block text-sm text-muted-foreground">Claimed this year</span>
+        <span className="text-2xl font-semibold">{formatINR(t.yearPaise)}</span>
+      </span>
+    </Link>
   );
 }

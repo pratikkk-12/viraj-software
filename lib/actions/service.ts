@@ -64,20 +64,21 @@ const resultSchema = z.object({
   notes: z.string().max(1000).nullish(),
   photoFileId: uuid.nullish(),
   voiceFileId: uuid.nullish(),
+  parts: z.array(z.object({ itemId: z.string().uuid(), qty: z.number().int().min(1).max(99) })).max(20).nullish(),
 });
 
 /**
  * Mark done (or Part needed, Customer not there, Couldn't fix): the service man for his own visit
  * (service.do), or a manager for him (service.manage, in the firms they may use). Done only once.
  */
-export async function recordVisitResultAction(id: string, v: z.input<typeof resultSchema>, requestKey: string): Promise<Result<{ visitNo: string; outcome: string; points: number; repeat?: boolean }>> {
+export async function recordVisitResultAction(id: string, v: z.input<typeof resultSchema>, requestKey: string): Promise<Result<{ visitNo: string; outcome: string; points: number; partsSkipped: string[]; repeat?: boolean }>> {
   const g = await allow(["service.manage", "service.do"]);
   if (!g.ok) return { ok: false, message: g.message };
   try {
     if (!(await visitForUser(g.me, id))) throw new UserFacingError("This visit could not be found.");
     const r = await recordVisitResult(db, id, resultSchema.parse(v), { by: { userId: g.me.id, name: g.me.name }, requestKey: key.parse(requestKey) });
     revalidatePath("/", "layout");
-    return { ok: true, data: { visitNo: r.visitNo, outcome: r.outcome, points: r.points, repeat: r.repeat } };
+    return { ok: true, data: { visitNo: r.visitNo, outcome: r.outcome, points: r.points, partsSkipped: r.partsSkipped ?? [], repeat: r.repeat } };
   } catch (e) {
     return fail(e, "visit result");
   }

@@ -15,6 +15,7 @@ import type { DB, Tx } from "./client";
 import { nextFirmNumber, resolveFirm } from "./firm-writer";
 import { addVisitIncentive } from "./incentive-writer";
 import { UserFacingError } from "./quote-writer";
+import { usePartsOnVisit, type PartUse } from "./service-parts-writer";
 import { once } from "./request-key";
 import { customers, employees, files, sales, serialUnits, serviceVisitAttempts, serviceVisits, serviceWorkChoices, type WorkTile } from "./schema";
 import { addUnitEvents } from "./unit-writer";
@@ -101,6 +102,8 @@ export interface ResultInput {
   notes?: string | null;
   photoFileId?: string | null;
   voiceFileId?: string | null;
+  /** Parts used (Done only): taken out of the firm's stock. */
+  parts?: PartUse[] | null;
 }
 
 /** A photo or voice note given with a result: the right kind, uploaded for this visit. */
@@ -145,11 +148,13 @@ export async function recordVisitResult(db: DB, id: string, v: ResultInput, opts
         .returning({ id: serviceVisitAttempts.id });
       const work = tiles.map((t) => t.en).join(", ");
       let points = 0;
+      let partsResult: { used: string[]; skipped: string[] } = { used: [], skipped: [] };
       if (outcome === "DONE") {
         await tx
           .update(serviceVisits)
           .set({ status: "DONE", workTiles: tiles, workDone: work.slice(0, 1000), notes, photoFileId, voiceFileId, lastOutcome: null, lastOutcomeAt: null, doneOn: today, doneAt: at, doneByName: opts.by?.name ?? null })
           .where(eq(serviceVisits.id, visit.id));
+        partsResult = await usePartsOnVisit(tx, visit, v.parts ?? [], today);
         const earned = await addVisitIncentive(tx, { id: visit.id, firmId: visit.firmId, visitNo: visit.visitNo, visitType: visit.visitType, employeeId: visit.employeeId, doneOn: today }, opts.by);
         points = earned?.points ?? 0;
       } else {
@@ -158,7 +163,7 @@ export async function recordVisitResult(db: DB, id: string, v: ResultInput, opts
       const said = outcome === "DONE" ? `Service visit done: ${work}` : `Service visit not finished: ${OUTCOMES[outcome].en}`;
       if (visit.unitId) await addUnitEvents(tx, [visit.unitId], { kind: "SERVICE", firmId: visit.firmId, summary: said.slice(0, 200), refType: "service_attempt", refId: attempt.id, refNo: visit.visitNo, byName: opts.by?.name ?? null, at });
       await reportActivity(tx, { area: "Service", action: outcome === "DONE" ? "visit done" : "visit attempt", summary: `Service visit ${visit.visitNo}: ${OUTCOMES[outcome].en}`, entityType: "service_visit", entityId: visit.id });
-      return { id: visit.id, visitNo: visit.visitNo, outcome, points };
+      return { id: visit.id, visitNo: visit.visitNo, outcome, points, partsUsed: partsResult.used, partsSkipped: partsResult.skipped };
     }),
   );
 }

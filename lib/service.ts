@@ -27,3 +27,29 @@ export const DEFAULT_WORK_CHOICES: { mr: string; en: string }[] = [
 
 /** Longest voice note, in seconds. */
 export const VOICE_MAX_SECONDS = 60;
+
+// ---- Parts used on a visit -------------------------------------------------------------------------
+
+/** Marathi names and the warranty part for the common spare parts, by the product's name. */
+const PARTS: { match: RegExp; mr: string; warrantyPart: string | null }[] = [
+  { match: /blade/i, mr: "ब्लेड", warrantyPart: "Blades" },
+  { match: /oil seal|seal/i, mr: "ऑईल सील", warrantyPart: "Gearbox" },
+  { match: /bearing/i, mr: "बेअरिंग", warrantyPart: "Gearbox" },
+  { match: /gearbox oil|oil/i, mr: "गिअरबॉक्स ऑईल", warrantyPart: "Gearbox" },
+  { match: /bolt/i, mr: "बोल्ट किट", warrantyPart: "Blades" },
+];
+export function partInfo(name: string): { mr: string; warrantyPart: string | null } {
+  const p = PARTS.find((x) => x.match.test(name));
+  return p ? { mr: p.mr, warrantyPart: p.warrantyPart } : { mr: name, warrantyPart: null };
+}
+
+export const PART_PAYS = { FREE: "Free (warranty)", CUSTOMER: "Customer pays" } as const;
+export type PartPays = keyof typeof PART_PAYS;
+
+/**
+ * Free on a warranty repair when the part's warranty part is Active on the unit's saved warranty;
+ * Customer pays otherwise. The service man never chooses.
+ */
+export function partPays(visitType: string, warrantyPart: string | null, activeParts: string[]): PartPays {
+  return visitType === "WARRANTY_REPAIR" && !!warrantyPart && activeParts.includes(warrantyPart) ? "FREE" : "CUSTOMER";
+}

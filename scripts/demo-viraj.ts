@@ -33,6 +33,7 @@ import { completeCount } from "../db/stock-writer";
 import { cancelBill, createNote } from "../db/correction-writer";
 import { openInterfirmBills, payFirm } from "../db/interfirm-pay-writer";
 import { takeBooking } from "../db/booking-amount-writer";
+import { makeClaim, makeServiceBill } from "../db/service-parts-writer";
 import * as s from "../db/schema";
 import { addDays, todayInIndia } from "../lib/tickets";
 import { EMPTY_ITEM_FORM, EMPTY_SUPPLIER_FORM } from "../lib/validation/inventory";
@@ -62,6 +63,8 @@ export const VIRAJ_PRODUCTS = [
   { key: "BLD", gstUnit: "SET", name: "Rotavator blades (set of 36)", model: "L-type", hsn: "8432", gst: "12", sell: "4800", buy: 3_600_00, unit: "set", cat: "Spare parts", serial: false, warranty: [], prefix: "" },
   { key: "OIL", gstUnit: "CAN", name: "Gearbox oil 5 L", model: "EP 90", hsn: "2710", gst: "18", sell: "1450", buy: 1_050_00, unit: "can", cat: "Oil & lubricants", serial: false, warranty: [], prefix: "" },
   { key: "BLT", gstUnit: "SET", name: "Bolt kit", model: "Blade bolts and nuts (36)", hsn: "7318", gst: "18", sell: "350", buy: 220_00, unit: "set", cat: "Spare parts", serial: false, warranty: [], prefix: "" },
+  { key: "SEAL", gstUnit: "NOS", name: "Oil seal", model: "Gearbox side", hsn: "4016", gst: "18", sell: "180", buy: 110_00, unit: "nos", cat: "Spare parts", serial: false, warranty: [], prefix: "" },
+  { key: "BRG", gstUnit: "NOS", name: "Gearbox bearing", model: "6308", hsn: "8482", gst: "18", sell: "950", buy: 640_00, unit: "nos", cat: "Spare parts", serial: false, warranty: [], prefix: "" },
 ] as const;
 export type ProductKey = (typeof VIRAJ_PRODUCTS)[number]["key"];
 
@@ -145,7 +148,7 @@ export async function loadVirajMasters(db: DB | Tx, log: (m: string) => void): P
   await db.insert(s.invUnits).values(["nos", "set", "can", "pcs", "litre"].map((name, i) => ({ name, sortOrder: i + 1 })));
   await db.insert(s.invPurposes).values(["Demo machine", "Workshop use", "Other"].map((name, i) => ({ name, sortOrder: i + 1 })));
 
-  log("Adding suppliers and 7 products (sample GST rates and HSN codes: confirm with the CA)...");
+  log("Adding suppliers and 9 products (sample GST rates and HSN codes: confirm with the CA)...");
   const machines = await createSupplier(db, { ...EMPTY_SUPPLIER_FORM, name: "Kisan Implements Pvt Ltd (sample supplier)", contactName: "Sales desk", phone: "9814000001", email: "sales@kisan-implements.example", gstin: "03AABCK1234F1Z2", address: "Sample address: Focal Point, Ludhiana, Punjab" });
   const spares = await createSupplier(db, { ...EMPTY_SUPPLIER_FORM, name: "Deccan Spares & Lubricants (sample supplier)", contactName: "Counter", phone: "9822000011", email: "orders@deccan-spares.example", gstin: "27AADFD5678G1Z9", address: "Sample address: Gultekdi, Pune, Maharashtra" });
   const cats = new Map((await db.select().from(s.invCategories)).map((c) => [c.name, c.id]));
@@ -640,6 +643,31 @@ export async function virajMoney(db: DB | Tx, x: VirajContext) {
   x.log(`  Money: Branch 2 paid Main Branch ${paid || "nothing"}; booking amount: ${booked || "none"}.`);
 }
 
+/** Parts used on visits: a warranty repair at Branch 2 (blades free, claimed to the maker as a Draft) and a paid service (oil, billed with a service charge). */
+export async function virajServiceParts(db: DB | Tx, x: VirajContext) {
+  const by = { name: "Ganesh Jadhav" };
+  const prod = x.products;
+  const recent = await db
+    .select({ serialNo: s.serialUnits.serialNo, firmId: s.sales.firmId, delivered: s.sales.deliveryDate })
+    .from(s.serialUnits)
+    .innerJoin(s.sales, eq(s.sales.id, s.serialUnits.saleId))
+    .where(and(eq(s.serialUnits.status, "SOLD"), eq(s.sales.firmId, x.firms.B3.id), sql`${s.sales.deliveryDate} >= ${addDays(x.today, -120)}`, sql`${s.serialUnits.serialNo} like 'R%'`))
+    .orderBy(sql`${s.sales.deliveryDate} desc`)
+    .limit(2);
+  if (recent.length < 2) return x.log("  Parts used: no recent rotavators at Branch 3.");
+  await ensureWorkChoices(db);
+  const tiles = Object.fromEntries((await db.select().from(s.serviceWorkChoices)).map((t) => [t.labelEn, t.id]));
+  const man = x.employees!["Vijay Kale"].id;
+  const day = addDays(x.today, -2);
+  const w = await createVisit(db as DB, { firmId: x.firms.B3.id, serialNo: recent[0].serialNo, visitType: "WARRANTY_REPAIR", complaint: "Two blades broke in normal soil", employeeId: man, plannedDate: day }, { by, today: day });
+  await recordVisitResult(db as DB, w.id, { outcome: "DONE", workChoiceIds: [tiles["Blades changed"], tiles["Bolts tightened"]], parts: [{ itemId: prod.BLD.id, qty: 1 }, { itemId: prod.BLT.id, qty: 1 }] }, { by: { name: "Vijay Kale" }, today: day });
+  const claim = await makeClaim(db as DB, w.id, { by: { name: "Sneha Kulkarni" }, today: x.today });
+  const p = await createVisit(db as DB, { firmId: x.firms.B3.id, serialNo: recent[1].serialNo, visitType: "PAID_SERVICE", complaint: "Oil change and greasing", employeeId: man, plannedDate: day }, { by, today: day });
+  await recordVisitResult(db as DB, p.id, { outcome: "DONE", workChoiceIds: [tiles["Gearbox oil changed"], tiles["Greasing done"]], parts: [{ itemId: prod.OIL.id, qty: 1 }] }, { by: { name: "Vijay Kale" }, today: day });
+  const bill = await makeServiceBill(db as DB, p.id, { serviceChargePaise: 300_00 }, { by, today: x.today });
+  x.log(`  Parts used: ${w.visitNo} (blades free under warranty, claim ${claim.claimNo} Draft); ${p.visitNo} (oil, service bill ${bill.invoiceNo}).`);
+}
+
 export async function virajCrane(db: DB | Tx, x: VirajContext) {
   const rnd = seeded(20260720);
   const crane = await saveCrane(db as DB, null, { firmId: x.firms.MB.id, name: "Crane 1", vehicleNo: "MH 42 T 9090" });
@@ -881,6 +909,8 @@ export async function loadVirajDemo(db: DB | Tx, opts: { log?: (m: string) => vo
   await virajCorrections(db, x);
   log("Interfirm payment and a booking amount...");
   await virajMoney(db, x);
+  log("Parts used on service visits, a service bill and a claim to the maker...");
+  await virajServiceParts(db, x);
   // A stock count done at Branch 3 last month (the spares shelf).
   const c = await startCount(db, { firmId: x.firms.B3.id, categoryId: (await db.select().from(s.invCategories).where(eq(s.invCategories.name, "Spare parts")))[0].id }, { today: addDays(x.today, -30) });
   for (const l of await db.select().from(s.invCountLines).where(eq(s.invCountLines.countId, c.id))) await saveCountLine(db, l.id, l.systemQty);

@@ -5,7 +5,7 @@ export const instant = false;
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <AreaGate perm={["service.manage", "service.do"]} area="Service">
+    <AreaGate perm={["service.manage", "service.do", "service.bill", "warranty.claims"]} area="Service">
       {children}
     </AreaGate>
   );

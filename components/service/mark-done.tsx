@@ -35,11 +35,27 @@ function Two({ mr, en }: { mr: string; en: string }) {
  * take a photo, maybe record a voice note, then confirm on a big summary. Nothing has to be typed.
  * The Owner and the Branch manager use the same form when they mark a visit for a service man.
  */
-export function MarkDone({ id, uploadEnv, choices }: { id: string; uploadEnv: BlobEnv; choices: Choice[] }) {
+export interface PartTile {
+  itemId: string;
+  en: string;
+  mr: string;
+  inStock: number;
+}
+
+export function MarkDone({ id, uploadEnv, choices, parts = [] }: { id: string; uploadEnv: BlobEnv; choices: Choice[]; parts?: PartTile[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [tiles, setTiles] = useState<string[]>([]);
+  // Parts used: big + and − per part, or "No parts". No typing.
+  const [qty, setQty] = useState<Record<string, number>>({});
+  const [noParts, setNoParts] = useState(false);
+  const [skipped, setSkipped] = useState<string[]>([]);
+  const usedParts = parts.filter((p) => (qty[p.itemId] ?? 0) > 0);
+  const bump = (itemId: string, d: number) => {
+    setNoParts(false);
+    setQty((q) => ({ ...q, [itemId]: Math.max(0, Math.min(99, (q[itemId] ?? 0) + d)) }));
+  };
   const [photo, setPhoto] = useState<{ file: UploadedFile; preview: string } | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [voice, setVoice] = useState<Recording | null>(null);
@@ -71,6 +87,7 @@ export function MarkDone({ id, uploadEnv, choices }: { id: string; uploadEnv: Bl
     setError(null);
     if (!outcome) return setError({ mr: "काय झाले ते निवडा.", en: "Please choose what happened." });
     if (outcome === "DONE" && !tiles.length) return setError({ mr: "कोणते काम केले ते निवडा.", en: "Please choose the work you did." });
+    if (outcome === "DONE" && parts.length && !usedParts.length && !noParts) return setError({ mr: "पार्ट लागले का ते निवडा, नाहीतर “पार्ट नाहीत” दाबा.", en: "Choose the parts used, or tap No parts." });
     if (photoBusy) return setError({ mr: "फोटो जात आहे, थोडे थांबा.", en: "The photo is still sending. Please wait." });
     setStep("confirm");
     window.scrollTo({ top: 0 });
@@ -90,19 +107,20 @@ export function MarkDone({ id, uploadEnv, choices }: { id: string; uploadEnv: Bl
         }
         voiceId = voiceFile.current.file.id;
       }
-      const r = await recordVisitResultAction(id, { outcome: outcome!, workChoiceIds: outcome === "DONE" ? tiles : [], notes: notes.trim() || null, photoFileId: photo?.file.id ?? null, voiceFileId: voiceId }, key);
+      const r = await recordVisitResultAction(id, { outcome: outcome!, workChoiceIds: outcome === "DONE" ? tiles : [], notes: notes.trim() || null, photoFileId: photo?.file.id ?? null, voiceFileId: voiceId, parts: outcome === "DONE" ? usedParts.map((p) => ({ itemId: p.itemId, qty: qty[p.itemId] })) : null }, key);
       if (!r.ok) return setError({ mr: "सेव्ह झाले नाही.", en: r.message });
       setKey(newRequestKey());
       setPoints(r.data.points);
+      setSkipped(r.data.partsSkipped);
       setStep("saved");
       navigator.vibrate?.(200);
     });
 
   useEffect(() => {
     if (step !== "saved") return;
-    const t = setTimeout(() => router.push("/service"), 2500);
+    const t = setTimeout(() => router.push("/service"), skipped.length ? 6000 : 2500);
     return () => clearTimeout(t);
-  }, [step, router]);
+  }, [step, router, skipped.length]);
 
   if (step === "saved") {
     return (
@@ -111,6 +129,11 @@ export function MarkDone({ id, uploadEnv, choices }: { id: string; uploadEnv: Bl
         <p className="text-4xl font-bold">सेव्ह झाले</p>
         <p className="text-2xl">Saved</p>
         {outcome === "DONE" && points > 0 ? <p className="text-5xl font-bold">+{points.toLocaleString("en-IN")} points</p> : null}
+        {skipped.length ? (
+          <p className="max-w-md rounded-2xl bg-white/15 p-3 text-lg">
+            स्टॉक नाही, ऑफिसला सांगा / Not enough stock, office will sort out: {skipped.join(", ")}
+          </p>
+        ) : null}
         <button type="button" className="min-h-16 rounded-2xl border-2 border-white px-8 text-xl font-semibold" onClick={() => router.push("/service")}>
           माझ्या भेटी / My visits
         </button>
@@ -143,6 +166,24 @@ export function MarkDone({ id, uploadEnv, choices }: { id: string; uploadEnv: Bl
                 </li>
               ))}
             </ul>
+          ) : null}
+          {outcome === "DONE" && parts.length ? (
+            <div className="rounded-2xl border-2 bg-card p-3 text-lg">
+              {usedParts.length ? (
+                <ul>
+                  {usedParts.map((p) => (
+                    <li key={p.itemId} className="flex justify-between gap-2 font-semibold">
+                      <span>
+                        {p.mr} <span className="font-normal">/ {p.en}</span>
+                      </span>
+                      <span>× {qty[p.itemId]}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <Two mr="पार्ट नाहीत" en="No parts" />
+              )}
+            </div>
           ) : null}
           <div className="flex flex-wrap items-center gap-4 text-lg">
             {photo ? (
@@ -234,6 +275,45 @@ export function MarkDone({ id, uploadEnv, choices }: { id: string; uploadEnv: Bl
                   <span className="break-words text-lg leading-tight">{c.en}</span>
                   {on ? <Check className="absolute right-2 top-2 size-6 text-primary" strokeWidth={3} aria-hidden /> : null}
                 </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+
+      {outcome === "DONE" && parts.length ? (
+        <div className="flex flex-col gap-3">
+          <h3>
+            <Two mr="पार्ट लागले का?" en="Parts used?" />
+          </h3>
+          <button
+            type="button"
+            aria-pressed={noParts}
+            onClick={() => (setNoParts(true), setQty({}))}
+            className={cn("flex min-h-16 items-center justify-center gap-2 rounded-2xl border-2 bg-background p-3 text-lg font-semibold", noParts ? "border-[5px] border-primary bg-primary/5" : "border-border")}
+          >
+            {noParts ? <Check className="size-6 text-primary" strokeWidth={3} aria-hidden /> : null}
+            पार्ट नाहीत / No parts
+          </button>
+          <div className="grid grid-cols-2 gap-3">
+            {parts.map((p) => {
+              const n = qty[p.itemId] ?? 0;
+              return (
+                <div key={p.itemId} className={cn("flex flex-col gap-2 rounded-2xl border-2 bg-background p-3", n > 0 ? "border-[5px] border-primary bg-primary/5" : "border-border")}>
+                  <span className="break-words text-lg font-semibold leading-tight">{p.mr}</span>
+                  <span className="break-words text-base leading-tight">{p.en}</span>
+                  <div className="flex items-center justify-between gap-1">
+                    <button type="button" aria-label={`Less ${p.en}`} disabled={n === 0} onClick={() => bump(p.itemId, -1)} className="flex size-14 items-center justify-center rounded-xl border-2 text-3xl font-bold disabled:opacity-40">
+                      −
+                    </button>
+                    <span className="text-2xl font-bold" aria-live="polite">
+                      {n}
+                    </span>
+                    <button type="button" aria-label={`More ${p.en}`} disabled={n >= p.inStock} onClick={() => bump(p.itemId, 1)} className="flex size-14 items-center justify-center rounded-xl border-2 text-3xl font-bold disabled:opacity-40">
+                      +
+                    </button>
+                  </div>
+                </div>
               );
             })}
           </div>

@@ -7,7 +7,7 @@ import "server-only";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { db } from "@/db";
-import { customers, employees, firms, invItems, sales, serviceVisitAttempts, serviceVisits, serviceWorkChoices, warranties } from "@/db/schema";
+import { customers, employees, firms, invItems, sales, serviceVisitAttempts, serviceVisitParts, serviceVisits, serviceWorkChoices, warranties, warrantyClaims } from "@/db/schema";
 import { ensureWorkChoices, soldUnitBySerial } from "@/db/service-writer";
 import { can } from "@/lib/auth/can";
 import type { CurrentUser } from "@/lib/auth/current-user";
@@ -15,7 +15,7 @@ import { need } from "@/lib/auth/guard";
 import { firmAllowed, getFirmContext } from "@/lib/firm-context";
 import { VISIT_STATUSES, VISIT_TYPES, type VisitType } from "@/lib/incentives";
 import { inFirms } from "@/lib/inventory/firm-view";
-import { isOutcome, OUTCOMES } from "@/lib/service";
+import { isOutcome, OUTCOMES, partInfo } from "@/lib/service";
 import { todayInIndia } from "@/lib/tickets";
 import { partStatus } from "@/lib/warranty";
 
@@ -30,7 +30,7 @@ export async function myEmployee(me: Pick<CurrentUser, "id">) {
 
 /** Who sees which visits: managers see the firms they may use; a service man only his own. */
 async function scope(me: CurrentUser) {
-  if (can(me, "service.manage")) return { all: true as const, employeeId: null };
+  if (can(me, "service.manage") || can(me, "service.bill") || can(me, "warranty.claims")) return { all: true as const, employeeId: null };
   const e = await myEmployee(me);
   return { all: false as const, employeeId: e?.id ?? NONE };
 }
@@ -47,7 +47,7 @@ async function warrantyOf(unitId: string | null, saleId: string | null, itemId: 
 /** "Service": open visits, and visits done this month per service man. */
 export async function listVisits() {
   await connection();
-  const me = await need(["service.manage", "service.do"]);
+  const me = await need(["service.manage", "service.do", "service.bill", "warranty.claims"]);
   const ctx = await getFirmContext();
   const sc = await scope(me);
   const month = todayInIndia().slice(0, 7);
@@ -89,7 +89,7 @@ export async function listVisits() {
 /** One visit: the customer, product, delivery date and the warranty of each part. Null when not theirs. */
 export async function getVisit(id: string) {
   await connection();
-  const me = await need(["service.manage", "service.do"]);
+  const me = await need(["service.manage", "service.do", "service.bill", "warranty.claims"]);
   if (!UUID.test(id)) return null;
   const sc = await scope(me);
   const [r] = await db
@@ -132,9 +132,28 @@ export async function getVisit(id: string) {
     doneOn: v.doneOn,
     doneBy: v.doneByName,
     canMarkDone: v.status === "OPEN" && (can(me, "service.manage") || (can(me, "service.do") && r.manUser === me.id)),
+    parts: await visitParts(me, v),
     createdBy: v.createdByName,
   };
 }
+/** Parts used on a done visit: Free (warranty) or Customer pays, the bill and the claim. No costs here. */
+async function visitParts(me: CurrentUser, v: typeof serviceVisits.$inferSelect) {
+  const rows = await db.select().from(serviceVisitParts).where(eq(serviceVisitParts.visitId, v.id)).orderBy(asc(serviceVisitParts.id));
+  const [bill] = v.serviceBillId ? await db.select({ id: sales.id, invoiceNo: sales.invoiceNo, totalPaise: sales.totalPaise }).from(sales).where(eq(sales.id, v.serviceBillId)) : [];
+  const claims = can(me, "warranty.claims");
+  const [claim] = claims ? await db.select({ id: warrantyClaims.id, claimNo: warrantyClaims.claimNo, status: warrantyClaims.status }).from(warrantyClaims).where(eq(warrantyClaims.visitId, v.id)) : [];
+  const done = v.status === "DONE";
+  const canBill = done && can(me, "service.bill") && firmAllowed(me, v.firmId);
+  return {
+    list: rows.map((p) => ({ id: p.id, name: p.name, mr: partInfo(p.name).mr, qty: Number(p.qty), pays: p.pays as "FREE" | "CUSTOMER", ratePaise: canBill ? p.ratePaise : null, changeReason: p.changeReason, changedBy: p.changedByName })),
+    bill: bill ? { id: bill.id, invoiceNo: bill.invoiceNo, totalPaise: canBill ? bill.totalPaise : null } : null,
+    claim: claim ? { id: claim.id, claimNo: claim.claimNo, status: claim.status } : null,
+    canChange: canBill && !v.serviceBillId && !claim,
+    canBill: canBill && !v.serviceBillId,
+    canClaim: done && claims && firmAllowed(me, v.firmId) && !claim && rows.some((p) => p.pays === "FREE"),
+  };
+}
+
 export type VisitDetail = NonNullable<Awaited<ReturnType<typeof getVisit>>>;
 
 /** Mark done: the work tiles in use, in order (a new database gets the default ones). */
@@ -142,6 +161,19 @@ export async function markDoneChoices() {
   await need(["service.manage", "service.do"]);
   await ensureWorkChoices(db);
   return db.select({ id: serviceWorkChoices.id, en: serviceWorkChoices.labelEn, mr: serviceWorkChoices.labelMr }).from(serviceWorkChoices).where(eq(serviceWorkChoices.isActive, true)).orderBy(asc(serviceWorkChoices.sortOrder), asc(serviceWorkChoices.labelEn));
+}
+
+/** "Parts used?" tiles: the spare parts and oil in the visit firm's stock (Marathi with English). No prices. */
+export async function markDoneParts(visitId: string) {
+  await need(["service.manage", "service.do"]);
+  const [v] = await db.select({ firmId: serviceVisits.firmId }).from(serviceVisits).where(eq(serviceVisits.id, visitId));
+  if (!v) return [];
+  const rows = await db.execute<{ id: string; name: string; qty: string }>(sql`
+    select i.id, i.name, st.qty_on_hand as qty from inv_items i join inv_categories c on c.id = i.category_id
+      join inv_stock st on st.item_id = i.id and st.firm_id = ${v.firmId}
+    where i.is_active and not i.has_serials and c.name in ('Spare parts', 'Oil & lubricants') and st.qty_on_hand > 0
+    order by i.name`);
+  return rows.rows.map((r) => ({ itemId: r.id, en: r.name, mr: partInfo(r.name).mr, inStock: Number(r.qty) }));
 }
 
 /** Settings > Service (Owner only): every choice, switched off ones too. */

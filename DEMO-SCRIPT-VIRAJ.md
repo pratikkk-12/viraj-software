@@ -159,10 +159,16 @@ Follows their own worked example: RT-101 and RT-102 (Rotavator 5 ft).
 - Tap a customer: their **statement** for the firm(s) on screen. Opening balance, then every bill, receipt, booking amount, credit note and refund with a running balance; closing "Owes ₹X" or "Booking balance ₹X". **PDF** (in the invoice style) and **Excel**. Also from the customer page: **Statement**.
 - As **Sneha (Accounts)**: **Statements > Between two firms**: Main Branch and Branch 2. Bills, payments (the ₹50,000) and credit notes with a running balance; both firms see the same numbers. Salespeople can't open this one.
 
-## 19. Coming soon (1 min)
-- The sidebar's **Coming soon** list has 2 pages, each built in this round:
+## 19. Parts used, service bill and claim to the maker (3 min). Service man, then Branch manager, then Accounts
+- As **Vijay Kale** on a phone: open a visit, tap **Done**, pick the work, then **Parts used?** Big tiles with **+** and **−** (blades, gearbox oil, oil seal, bearing, bolt kit), or **No parts**. No typing. Saving takes the parts out of Branch 3's stock. If a part has no stock, the green screen says so and the office sorts it out.
+- Each part is **Free (warranty)** or **Customer pays** on its own: Free on a warranty repair when that part is still covered (blades 6 months, gearbox 24 months).
+- Already in the demo: visit `B3/SV/2026-27/0012` (blades free, claim `B3/WC/2026-27/0001` as Draft) and visit `B3/SV/2026-27/0013` (oil, service bill `B3/2026-27/0014` with a ₹300 service charge).
+- As **Ganesh Jadhav (Branch manager)**: on a done visit, **Change to Customer pays** (with a reason) before a bill, then **Make service bill**: a normal GST invoice for the Customer pays parts plus an optional service charge (SAC 998719, 18%: a sample). Stock isn't taken twice, and it shows in the CA registers. He never sees claims or part costs.
+- As **Sneha (Accounts)**: **Warranty** shows **Claims open** and **Claimed this year**. Open the claim: maker, unit, problem, parts with cost, **Claim PDF**. **Mark sent to the maker**, then **Settled** with the credit from the maker and its credit note number.
+
+## 20. Coming soon (1 min)
+- The sidebar's **Coming soon** list has 1 page:
   - Firm accounts & ledgers
-  - Warranty claims to the maker, parts used & paid service bills
 - Each shows what it will do and what it works with.
 - Planning, Quotations, Orders & Billing, Rate Card and CRM are switched off (**Settings > Modules**).
 
@@ -193,4 +199,4 @@ Follows their own worked example: RT-101 and RT-102 (Rotavator 5 ft).
 - Phase 3: the GSTR-1 template copied sheet by sheet (the CA gets plain Excel registers instead).
 - Phase 4: picking interfirm bills by hand for a payment (payments go against the oldest bills first), and bank statement matching.
 - Phase 5: separate statement screens, age-bucket columns on the overdue list, and an overdue dashboard card.
-- Phase 6: replacement parts from the maker going into stock.
+- Phase 6: replacement parts from the maker going into stock; Approved and Rejected claim statuses; claim Excel; payment rows and booking amount on the service bill screen (take payment on the bill afterwards); choosing which products show as part tiles (now: every spare part and oil in stock).

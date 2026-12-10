@@ -2037,6 +2037,10 @@ export const serviceVisits = pgTable(
     voiceFileId: uuid("voice_file_id").references(() => files.id),
     /** The work tiles picked when done, with the labels as they were then (renaming a choice never changes them). */
     workTiles: jsonb("work_tiles").$type<WorkTile[]>().notNull().default([]),
+    /** Parts used: taken out of the firm's stock when the visit was marked done. */
+    partsDocId: uuid("parts_doc_id").references(() => invDocuments.id),
+    /** The paid service bill (a customer sale) for the "Customer pays" parts and the service charge. */
+    serviceBillId: uuid("service_bill_id").references((): AnyPgColumn => sales.id),
     /** While open: the last attempt that didn't finish it (PART_NEEDED, NOT_THERE, NOT_FIXED), for planning the next visit. */
     lastOutcome: text("last_outcome"),
     lastOutcomeAt: timestamp("last_outcome_at", { withTimezone: true }),
@@ -2519,3 +2523,65 @@ export const interfirmPayments = pgTable(
   (t) => [uniqueIndex("interfirm_payments_no_idx").on(t.payerFirmId, t.paymentNo), index("interfirm_payments_pair_idx").on(t.payerFirmId, t.payeeFirmId)],
 );
 export type InterfirmPayment = typeof interfirmPayments.$inferSelect;
+
+/** Parts used on a service visit. Free (warranty) or Customer pays is decided from the unit's warranty. */
+export const serviceVisitParts = pgTable(
+  "service_visit_parts",
+  {
+    id: serial("id").primaryKey(),
+    visitId: uuid("visit_id")
+      .notNull()
+      .references(() => serviceVisits.id),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => invItems.id),
+    name: text("name").notNull(),
+    qty: numeric("qty", { precision: 12, scale: 3 }).notNull(),
+    /** FREE (warranty) or CUSTOMER (customer pays). */
+    pays: text("pays").notNull(),
+    /** The warranty part it falls under (Blades, Gearbox, ...), when any. */
+    warrantyPart: text("warranty_part"),
+    /** Selling price per unit before GST when used (for the service bill). */
+    ratePaise: paise("rate_paise").notNull(),
+    gstPct: numeric("gst_pct", { precision: 5, scale: 2 }).notNull(),
+    /** What it cost (the value it left stock at), for claims to the maker. */
+    costPaise: paise("cost_paise").notNull().default(0),
+    /** Changed by the Branch manager or Owner before a bill, with a reason. */
+    changeReason: text("change_reason"),
+    changedByName: text("changed_by_name"),
+  },
+  (t) => [index("service_visit_parts_visit_idx").on(t.visitId)],
+);
+
+/** Claims to the maker for parts replaced free under warranty. Draft, Sent, Settled (credit from the maker). */
+export const warrantyClaims = pgTable(
+  "warranty_claims",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    firmId: uuid("firm_id")
+      .notNull()
+      .references(() => firms.id),
+    claimNo: text("claim_no").notNull(),
+    claimDate: date("claim_date").notNull(),
+    visitId: uuid("visit_id")
+      .notNull()
+      .references(() => serviceVisits.id),
+    supplierId: uuid("supplier_id").references(() => invSuppliers.id),
+    serialNo: text("serial_no"),
+    itemId: uuid("item_id").references(() => invItems.id),
+    deliveryDate: date("delivery_date"),
+    problem: text("problem").notNull(),
+    parts: jsonb("parts").$type<{ itemId: string; name: string; qty: string; costPaise: number }[]>().notNull(),
+    totalCostPaise: paise("total_cost_paise").notNull(),
+    /** DRAFT, SENT, SETTLED. */
+    status: text("status").notNull().default("DRAFT"),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    settledAt: timestamp("settled_at", { withTimezone: true }),
+    creditPaise: paise("credit_paise"),
+    makerCreditNoteNo: text("maker_credit_note_no"),
+    createdByName: text("created_by_name"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("warranty_claims_no_idx").on(t.firmId, t.claimNo), uniqueIndex("warranty_claims_visit_idx").on(t.visitId)],
+);
+export type WarrantyClaim = typeof warrantyClaims.$inferSelect;

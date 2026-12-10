@@ -147,8 +147,6 @@ export const COMING_SOON: ComingSoonModule[] = [
 // ---- A machinery dealer with several firms (DEMO_COMPANY=viraj) -----------------------------------
 
 const INTERFIRM = { label: "Interfirm", href: "/interfirm" };
-const STOCK = { label: "Stock", href: "/inventory" };
-const WARRANTY = { label: "Warranty", href: "/warranty" };
 const EXPENSES = { label: "Expenses", href: "/expenses" };
 
 export const DEALER_COMING_SOON: ComingSoonModule[] = [
@@ -161,16 +159,6 @@ export const DEALER_COMING_SOON: ComingSoonModule[] = [
     worksWith: [INTERFIRM, EXPENSES],
     sketch: "dashboard",
   },
-  {
-    slug: "warranty-claims",
-    name: "Warranty claims to the maker, parts used & paid service bills",
-    icon: Wrench,
-    summary: "After the service visit: what was used, what the maker pays back, and what the customer pays.",
-    bullets: ["Claims to the maker for parts replaced under warranty", "Parts used on a visit, taken out of stock", "Paid service bills for work outside warranty", "Claim status until the maker settles"],
-    worksWith: [WARRANTY, STOCK],
-    sketch: "documents",
-  },
-
 ];
 
 /** Which list shows (Settings coming_soon_set): "lab" (the testing institute) or "dealer". */

@@ -4,11 +4,12 @@ import { Suspense } from "react";
 import { FormSkeleton } from "@/components/common/form-skeleton";
 import { PageHeader } from "@/components/common/page-header";
 import { MarkDone } from "@/components/service/mark-done";
+import { VisitParts } from "@/components/service/visit-parts";
 import { VisitResult } from "@/components/service/visit-result";
 import { WarrantyParts } from "@/components/service/warranty-parts";
 import { blobEnv } from "@/lib/blob";
 import { formatDate } from "@/lib/format";
-import { getVisit, markDoneChoices } from "@/lib/service-data";
+import { getVisit, markDoneChoices, markDoneParts } from "@/lib/service-data";
 
 /** Reads who is signed in (and only their own visit for a service man), so it blocks on the server: no instant-navigation validation. */
 export const instant = false;
@@ -60,7 +61,8 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
         <h2 className="text-lg font-semibold">Warranty</h2>
         <WarrantyParts parts={v.warranty} />
       </section>
-      {v.canMarkDone ? <MarkDone id={v.id} uploadEnv={blobEnv()} choices={await markDoneChoices()} /> : null}
+      {v.status === "DONE" ? <VisitParts visitId={v.id} p={v.parts} /> : null}
+      {v.canMarkDone ? <MarkDone id={v.id} uploadEnv={blobEnv()} choices={await markDoneChoices()} parts={await markDoneParts(v.id)} /> : null}
       {v.attempts.length ? (
         <section className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold">{v.status === "DONE" ? `Done on ${v.doneOn ? formatDate(v.doneOn) : ""}` : "Attempts"}</h2>
