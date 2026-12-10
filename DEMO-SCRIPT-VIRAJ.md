@@ -188,6 +188,12 @@ Follows their own worked example: RT-101 and RT-102 (Rotavator 5 ft).
 - E-way bill limits: ₹50,000 between states, ₹1,00,000 within Maharashtra.
 - Which firms need e-invoices (turnover above ₹5 crore in any year since 2017-18), and are any at ₹10 crore or more (30-day reporting)?
 - One real result file from the e-invoice site, to check the result reader.
+- SAC code and GST rate for the service charge (the demo uses 998719 at 18%).
+- After a return or cancelled bill: refund straight away, or keep it as a booking amount by default?
+- Which months are already filed (for "GST filed up to")?
+- How each maker wants warranty claims sent (their form, email, portal).
+- Does the CA want any other columns in the workbook?
+- Debit and credit note numbers are `MB/DB/26-27/0001` and `MB/CN/26-27/0001` (the e-invoice site allows 16 characters). Is that format fine?
 - The terms text on invoices (sample now).
 - Which firm owns the crane, and whether crane hire needs a GST bill.
 - The owner decides each month how much advance to take back.
