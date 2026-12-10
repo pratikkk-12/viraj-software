@@ -126,6 +126,8 @@ async function main() {
       sql`select case when s.kind = 'INTERFIRM' then '/interfirm/' else '/sales/' end || s.id as id from trade_notes n join sales s on s.id = n.sale_id limit 1`,
       sql`select '/interfirm/' || sale_id as id from serial_units where serial_no = 'RT-102' and status = 'IN_TRANSIT'`,
       sql`select '/inventory/correct' as id`,
+      sql`select '/statements?customer=' || customer_id as id from sales where kind = 'RETAIL' and customer_id is not null order by invoice_date limit 1`,
+      sql`select '/statements?a=' || (select id from firms where code = 'MB') || '&b=' || (select id from firms where code = 'B2') as id`,
     ]) {
       const u = await one(q);
       if (u && !urls.includes(u)) urls.push(u);

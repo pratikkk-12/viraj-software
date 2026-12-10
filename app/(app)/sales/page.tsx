@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Plus, ShoppingBag, Wallet } from "lucide-react";
+import { Plus, ShoppingBag, Wallet, Clock } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Can } from "@/components/auth/permissions-provider";
@@ -30,6 +30,13 @@ export default function SalesPage({ searchParams }: { searchParams: Sp }) {
             <Button asChild size="lg" variant="outline">
               <Link href="/sales/payments">
                 <Wallet aria-hidden /> Payments received
+              </Link>
+            </Button>
+          </Can>
+          <Can perm="statements.customer">
+            <Button asChild size="lg" variant="outline">
+              <Link href="/sales/overdue">
+                <Clock aria-hidden /> Overdue
               </Link>
             </Button>
           </Can>

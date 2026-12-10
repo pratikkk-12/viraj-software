@@ -154,7 +154,12 @@ Follows their own worked example: RT-101 and RT-102 (Rotavator 5 ft).
 - As **Priya Shinde (Salesperson, Branch 2)**: **New sale** for Ashok Bhosale shows **Use booking amount ₹…**. Tick it: it counts as received on the bill, and the booking balance drops by the same amount.
 - Salespeople never see interfirm payments or rates.
 
-## 18. Coming soon (1 min)
+## 18. Statements and Overdue (2 min). Branch manager, then Accounts
+- **Sales > Overdue** (as **Ganesh Jadhav**): every customer with a balance due, oldest unpaid bill first, with **days overdue** and the mobile number (tap to call). Filter by village or taluka; **Excel**.
+- Tap a customer: their **statement** for the firm(s) on screen. Opening balance, then every bill, receipt, booking amount, credit note and refund with a running balance; closing "Owes ₹X" or "Booking balance ₹X". **PDF** (in the invoice style) and **Excel**. Also from the customer page: **Statement**.
+- As **Sneha (Accounts)**: **Statements > Between two firms**: Main Branch and Branch 2. Bills, payments (the ₹50,000) and credit notes with a running balance; both firms see the same numbers. Salespeople can't open this one.
+
+## 19. Coming soon (1 min)
 - The sidebar's **Coming soon** list has 2 pages, each built in this round:
   - Firm accounts & ledgers
   - Warranty claims to the maker, parts used & paid service bills

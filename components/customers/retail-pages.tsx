@@ -1,4 +1,4 @@
-import { Lock, Pencil, Plus, Users } from "lucide-react";
+import { FileText, Lock, Pencil, Plus, Users } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Can } from "@/components/auth/permissions-provider";
@@ -70,13 +70,22 @@ export async function RetailCustomerPage({ id }: { id: string }) {
         title={c.name}
         description={[c.type === "BUSINESS" ? "Business" : "Farmer", c.mobile, c.village, c.taluka, c.district].filter(Boolean).join(" · ")}
         actions={
-          <Can perm="customers.edit">
-            <Button asChild variant="outline">
-              <Link href={`/customers/${c.id}/edit`}>
-                <Pencil aria-hidden /> Edit
-              </Link>
-            </Button>
-          </Can>
+          <>
+            <Can perm="statements.customer">
+              <Button asChild variant="outline">
+                <Link href={`/statements?customer=${c.id}`}>
+                  <FileText aria-hidden /> Statement
+                </Link>
+              </Button>
+            </Can>
+            <Can perm="customers.edit">
+              <Button asChild variant="outline">
+                <Link href={`/customers/${c.id}/edit`}>
+                  <Pencil aria-hidden /> Edit
+                </Link>
+              </Button>
+            </Can>
+          </>
         }
       />
       {c.gstin ? <p className="font-mono text-sm">GSTIN {c.gstin}</p> : null}
