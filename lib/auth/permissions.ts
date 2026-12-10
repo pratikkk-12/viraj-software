@@ -71,7 +71,6 @@ export const PERMISSIONS = {
   "expenses.create": { area: "Expenses", label: "Add expenses" },
   "expenses.approve": { area: "Expenses", label: "Approve or reject expenses" },
   "dashboard.view": { area: "Firm dashboard", label: "See the Firm dashboard" },
-  "subsidy.manage": { area: "Coming soon", label: "Manage subsidy cases (coming soon)" },
   "ca.export": { area: "Coming soon", label: "CA registers and exports (coming soon)" },
   // Rate Card
   "ratecard.view": { area: "Rate Card", label: "See the Rate Card" },

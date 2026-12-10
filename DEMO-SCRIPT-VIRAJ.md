@@ -120,19 +120,13 @@ Follows their own worked example: RT-101 and RT-102 (Rotavator 5 ft).
 - The dashboard keeps **Crane income** apart from sales.
 
 ## 14. Coming soon (1 min)
-- The sidebar's **Coming soon** list has 12 pages:
-  - Subsidy & MahaDBT cases
+- The sidebar's **Coming soon** list has 6 pages, each built in this round:
   - Refunds, customer advances, interfirm settlement & bank matching
   - Firm accounts & ledgers
   - Corrections, returns & credit notes
   - CA registers & exports
   - Warranty claims to the maker, parts used & paid service bills
-  - E-way bill made straight from the app (needs a GST Suvidha Provider account)
   - E-invoice (IRN), if any firm's yearly turnover is above ₹5 crore
-  - Salary slips
-  - GST bill for crane hire (if the CA says it's needed)
-  - Tally sync
-  - Purchase orders & approvals
 - Each shows what it will do and what it works with.
 - Planning, Quotations, Orders & Billing, Rate Card and CRM are switched off (**Settings > Modules**).
 

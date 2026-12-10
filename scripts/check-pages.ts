@@ -118,6 +118,9 @@ async function main() {
     // Every coming-soon page, not just the first.
     if (key === "/soon/[slug]") for (const m of COMING_SOON.slice(1)) urls.push(`/soon/${m.slug}`);
   }
+  // A cancelled coming-soon page: old links show the normal "Page not found", with no errors.
+  const GONE = "/soon/subsidy";
+  if (set?.coming_soon_set === "dealer") urls.push(GONE);
 
   // ---- the states ----
   const cookieFrom = (res: Response) =>
@@ -234,11 +237,12 @@ async function main() {
         // Points are never money: no ₹ on the points pages, and never a ₹ next to points, for these people.
         if (dealer && /^(Service man|Salesperson)/.test(st.name)) {
           const main = visible.match(/<main[\s\S]*?<\/main>/)?.[0] ?? "";
-        const text = main.replace(/<[^>]+>/g, " ");
+          const text = main.replace(/<[^>]+>/g, " ");
           if (u.startsWith("/incentives") && text.includes("₹")) problems.push(`${st.name}: ${u} shows a ₹ sign on a points page (…${text.slice(Math.max(0, text.indexOf("₹") - 80), text.indexOf("₹") + 40).replace(/\s+/g, " ")}…)`);
           const near = text.match(/₹\s*[\d,.]+\s*points?\b|\bpoints?\W{0,3}₹/i);
           if (near) problems.push(`${st.name}: ${u} shows a ₹ next to points ("${near[0]}")`);
         }
+        if (u === GONE && !/not found/i.test(body)) problems.push(`${st.name}: ${u} should show "Page not found"`);
         // The simple Mark done form must really show for the people who mark visits done.
         if (dealer && ids["/service/[id]"] && u === `/service/${ids["/service/[id]"]}` && /^(Owner|Branch manager|Service man)/.test(st.name) && !body.includes("What happened?")) problems.push(`${st.name}: ${u} didn't show the Mark done form ("What happened?")`);
         const title = body.match(/<title>([^<]*)<\/title>/)?.[1] ?? "";

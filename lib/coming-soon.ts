@@ -2,7 +2,7 @@
  * "Coming soon" modules: shown in the sidebar and on /soon/<slug> so people can see the full plan.
  * Nothing here is a working feature and nothing touches the database.
  */
-import { BookOpen, Building2, FileCheck2, FileSpreadsheet, FileText, FlaskConical, Globe, GraduationCap, HandCoins, Landmark, LayoutDashboard, Lightbulb, Receipt, RefreshCw, ShoppingCart, Truck, Undo2, Wrench, type LucideIcon } from "lucide-react";
+import { BookOpen, Building2, FileCheck2, FileSpreadsheet, FlaskConical, Globe, GraduationCap, Landmark, LayoutDashboard, Lightbulb, RefreshCw, ShoppingCart, Undo2, Wrench, type LucideIcon } from "lucide-react";
 import { isModuleOn, moduleOfPath } from "./modules";
 
 /** The shape of the faded sketch on the module's page (grey placeholders only, no data). */
@@ -154,21 +154,6 @@ const EXPENSES = { label: "Expenses", href: "/expenses" };
 
 export const DEALER_COMING_SOON: ComingSoonModule[] = [
   {
-    slug: "subsidy",
-    name: "Subsidy & MahaDBT cases",
-    icon: HandCoins,
-    summary: "Track Pre-Consent and subsidy invoices for every delivered unit.",
-    bullets: [
-      "Pre-Consent number and date",
-      "Three separate statuses: subsidy request, GST invoice and handover",
-      "One-year follow-up deadline",
-      "One active invoice per sale item and serial number, even with requests at the same moment",
-      "Reprints keep the original number",
-    ],
-    worksWith: [SALES, WARRANTY, soon("ca-registers", "CA registers")],
-    sketch: "register",
-  },
-  {
     slug: "receipts-refunds",
     name: "Refunds, customer advances, interfirm settlement & bank matching",
     icon: Landmark,
@@ -189,7 +174,7 @@ export const DEALER_COMING_SOON: ComingSoonModule[] = [
     icon: BookOpen,
     summary: "Separate books for every firm.",
     bullets: ["Receivables and payables per firm", "Interfirm settlement", "Bank and cash books", "Expense ledger", "Trial balance per firm"],
-    worksWith: [INTERFIRM, EXPENSES, soon("tally-sync", "Tally sync")],
+    worksWith: [INTERFIRM, EXPENSES],
     sketch: "dashboard",
   },
   {
@@ -206,8 +191,8 @@ export const DEALER_COMING_SOON: ComingSoonModule[] = [
     name: "CA registers & exports",
     icon: FileSpreadsheet,
     summary: "Everything your CA needs, by firm and GSTIN.",
-    bullets: ["Subsidy GST invoice register", "CA review export", "Choice of reporting date (delivery, invoice or handover)", "Invoice-wise totals with no double counting"],
-    worksWith: [soon("subsidy", "Subsidy cases"), SALES],
+    bullets: ["Monthly GST registers per firm", "GSTR-1 sheets for the CA", "Read-only CA login", "Invoice-wise totals with no double counting"],
+    worksWith: [SALES, INTERFIRM],
     sketch: "register",
   },
   {
@@ -220,15 +205,6 @@ export const DEALER_COMING_SOON: ComingSoonModule[] = [
     sketch: "documents",
   },
   {
-    slug: "ewaybill-direct",
-    name: "E-way bill made straight from the app (needs a GST Suvidha Provider account)",
-    icon: Truck,
-    summary: "Make the e-way bill without downloading a file and uploading it on the government site.",
-    bullets: ["Needs an account with a GST Suvidha Provider (GSP)", "E-way bill number and validity saved back on the bill at once", "Extend or cancel from the bill"],
-    worksWith: [SALES, INTERFIRM],
-    sketch: "sync",
-  },
-  {
     slug: "e-invoice",
     name: "E-invoice (IRN), if any firm's yearly turnover is above ₹5 crore",
     icon: FileCheck2,
@@ -237,42 +213,7 @@ export const DEALER_COMING_SOON: ComingSoonModule[] = [
     worksWith: [SALES, INTERFIRM],
     sketch: "documents",
   },
-  {
-    slug: "salary-slips",
-    name: "Salary slips",
-    icon: FileText,
-    summary: "A printable slip for every salary paid.",
-    bullets: ["Salary, advance taken back and points paid out on one slip", "PDF to print or send on WhatsApp", "Yearly summary per employee"],
-    worksWith: [EXPENSES],
-    sketch: "documents",
-  },
-  {
-    slug: "crane-gst",
-    name: "GST bill for crane hire (if the CA says it's needed)",
-    icon: Receipt,
-    summary: "A GST tax invoice for crane jobs, if crane hire must be billed with GST.",
-    bullets: ["Only if the CA confirms crane hire needs a GST bill", "From a crane job in one tap", "Own number series"],
-    worksWith: [EXPENSES],
-    sketch: "register",
-  },
-  {
-    slug: "tally-sync",
-    name: "Tally sync",
-    icon: RefreshCw,
-    summary: "No double entry with TallyPrime.",
-    bullets: ["Sales, purchases and expenses posted to each firm's Tally company", "Ledger mapping per firm"],
-    worksWith: [soon("firm-accounts", "Firm accounts")],
-    sketch: "sync",
-  },
-  {
-    slug: "purchase-orders",
-    name: "Purchase orders & approvals",
-    icon: ShoppingCart,
-    summary: "Order from suppliers with approval limits.",
-    bullets: ["Reorder list to supplier purchase order", "Approval limits", "Receive against the purchase order"],
-    worksWith: [STOCK],
-    sketch: "approvals",
-  },
+
 ];
 
 /** Which list shows (Settings coming_soon_set): "lab" (the testing institute) or "dealer". */
