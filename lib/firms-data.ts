@@ -28,7 +28,7 @@ export async function getFirmPicker() {
 /** Every firm (inactive ones too), for Settings > Firms. */
 export async function listFirmsForSettings() {
   await connection();
-  await need(["settings.edit", "bank_accounts.manage"]);
+  await need(["settings.edit", "bank_accounts.manage", "gst_lock.manage"]);
   await ensurePrimaryFirm(db);
   return db.select().from(firms).orderBy(asc(firms.sortOrder), asc(firms.shortName));
 }
@@ -36,11 +36,11 @@ export async function listFirmsForSettings() {
 /** One firm for Settings: everything for "Change settings"; bank_accounts.manage alone gets its name only (for the bank accounts). */
 export async function getFirmForSettings(id: string) {
   await connection();
-  const me = await need(["settings.edit", "bank_accounts.manage"]);
+  const me = await need(["settings.edit", "bank_accounts.manage", "gst_lock.manage"]);
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const [f] = await db.select().from(firms).where(eq(firms.id, id));
   if (!f) return null;
-  return { ...f, canEditFirm: can(me, "settings.edit"), canManageBanks: can(me, "bank_accounts.manage") };
+  return { ...f, canEditFirm: can(me, "settings.edit"), canManageBanks: can(me, "bank_accounts.manage"), canGst: can(me, "gst_lock.manage") };
 }
 
 /** Which modules are on (Settings > Modules). */

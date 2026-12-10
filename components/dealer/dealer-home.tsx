@@ -1,7 +1,8 @@
-import { ArrowLeftRight, Award, Construction, Hourglass, Users, Wallet, Wrench, ArrowRight, LayoutDashboard, PackageCheck, ReceiptIndianRupee, ScanLine, ShieldCheck, ShoppingBag, Truck, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, Award, Construction, FileCheck2, Hourglass, Users, Wallet, Wrench, ArrowRight, LayoutDashboard, PackageCheck, ReceiptIndianRupee, ScanLine, ShieldCheck, ShoppingBag, Truck, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { can, type Grants } from "@/lib/auth/can";
 import { getDealerHome } from "@/lib/dealer-data";
+import { einvToMakeCount } from "@/lib/einvoice-data";
 import { ewbToMakeCount } from "@/lib/ewaybill-data";
 import { craneHomeTile } from "@/lib/crane-data";
 import { pointsText } from "@/lib/incentives";
@@ -28,7 +29,7 @@ function Tile({ href, icon: Icon, title, text, primary }: { href: string; icon: 
 
 /** Home for a dealer: what this person does, and a few numbers for the firm on screen. */
 export async function DealerHome({ grants }: { grants: Grants }) {
-  const [h, ewb, pay, svc, inc, crane, money] = await Promise.all([getDealerHome(), ewbToMakeCount(), payrollHomeTile(), serviceHomeTile(), incentivesHomeTile(), craneHomeTile(), moneyHomeTiles()]);
+  const [h, ewb, einv, pay, svc, inc, crane, money] = await Promise.all([getDealerHome(), ewbToMakeCount(), einvToMakeCount(), payrollHomeTile(), serviceHomeTile(), incentivesHomeTile(), craneHomeTile(), moneyHomeTiles()]);
   const c = (p: Parameters<typeof can>[1]) => can({ grants }, p);
   const tiles: React.ReactNode[] = [];
   if (c("sales.create")) tiles.push(<Tile key="sale" href="/sales/new" icon={ShoppingBag} title="New sale" text="Scan the unit, pick the customer, save and deliver" primary />);
@@ -36,6 +37,7 @@ export async function DealerHome({ grants }: { grants: Grants }) {
   if (units) tiles.push(<Tile key="scan" href="/scan" icon={ScanLine} title="Scan a label" text="See where a unit is and what you can do" primary={!c("sales.create")} />);
   if (c("stock.receive")) tiles.push(<Tile key="rec" href="/interfirm/receive" icon={PackageCheck} title="Receive stock" text={h.incoming ? `${h.incoming} unit${h.incoming === 1 ? "" : "s"} on the way to ${h.firm}` : "Nothing on the way right now"} />);
   if (c("interfirm.bill")) tiles.push(<Tile key="if" href="/interfirm/new" icon={ArrowLeftRight} title="New interfirm sale" text="Sell to another firm: its purchase is made for you" />);
+  if (einv != null) tiles.push(<Tile key="einv" href="/einvoices" icon={FileCheck2} title="E-invoices to make" text={einv ? `${einv} bill${einv === 1 ? "" : "s"} need${einv === 1 ? "s" : ""} an e-invoice` : "Every B2B bill has its e-invoice"} />);
   if (ewb != null) tiles.push(<Tile key="ewb" href="/ewaybills" icon={Truck} title="E-way bills to make" text={ewb ? `${ewb} bill${ewb === 1 ? "" : "s"} need${ewb === 1 ? "s" : ""} an e-way bill number` : "Every bill has its e-way bill"} />);
   if (svc)
     tiles.push(

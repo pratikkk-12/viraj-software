@@ -55,6 +55,8 @@ export const PERMISSIONS = {
   "terms.manage": { area: "Settings", label: "Add and change the terms printed on invoices and quotations" },
   "terms.edit_on_document": { area: "Sales", label: "Change the terms on one bill (Edit for this bill)" },
   "ewaybill.manage": { area: "Sales", label: "E-way bills: transport details, file download and e-way bill numbers" },
+  "gst_lock.manage": { area: "Settings", label: "E-invoice switches and GST filed up to, per firm" },
+  "einvoice.manage": { area: "Sales", label: "E-invoices: file download, result upload and IRN" },
   "ewaybill.not_needed": { area: "Sales", label: "Mark a bill's e-way bill as Not needed (with a reason)" },
   "employees.manage": { area: "Employees", label: "Add and change employees (names, jobs, firms; pay needs Payroll)" },
   "payroll.view": { area: "Employees", label: "See salaries, advances and incentives of everyone" },
@@ -168,7 +170,7 @@ export const DEALER_ROLES: DefaultRole[] = [
     name: "Accounts",
     description: "Supplier purchases, costs, suppliers, expense approval and the group view.",
     scopeOwnDepartments: false,
-    permissions: ["firms.group_view", "suppliers.view", "purchases.manage", "stock.receive", "inventory.view", "inventory.receive", "inventory.adjust", "inventory.suppliers", "inventory.items", "insights.inventory", "customers.view", "warranty.view", "expenses.create", "expenses.approve", "dashboard.view", "money.sale_prices", "money.stock_costs", "ca.export", "payments.receive", "bank_accounts.manage", "terms.manage", "terms.edit_on_document", "ewaybill.manage", "ewaybill.not_needed", "employees.manage", "incentives.view_own", "crane.manage", "crane.view"],
+    permissions: ["firms.group_view", "suppliers.view", "purchases.manage", "stock.receive", "inventory.view", "inventory.receive", "inventory.adjust", "inventory.suppliers", "inventory.items", "insights.inventory", "customers.view", "warranty.view", "expenses.create", "expenses.approve", "dashboard.view", "money.sale_prices", "money.stock_costs", "ca.export", "payments.receive", "bank_accounts.manage", "terms.manage", "terms.edit_on_document", "ewaybill.manage", "ewaybill.not_needed", "einvoice.manage", "gst_lock.manage", "employees.manage", "incentives.view_own", "crane.manage", "crane.view"],
   },
   {
     name: "Salesperson",
@@ -186,7 +188,7 @@ export const DEALER_ROLES: DefaultRole[] = [
     name: "Interfirm billing",
     description: "Create, finalise and dispatch interfirm sales.",
     scopeOwnDepartments: false,
-    permissions: ["interfirm.bill", "ewaybill.manage", "inventory.view", "money.sale_prices", "incentives.view_own"],
+    permissions: ["interfirm.bill", "ewaybill.manage", "einvoice.manage", "inventory.view", "money.sale_prices", "incentives.view_own"],
   },
   {
     name: "Stock receipt",

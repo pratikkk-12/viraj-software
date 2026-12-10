@@ -2,7 +2,7 @@ import { can, type Grants } from "@/lib/auth/can";
 import type { Permission } from "@/lib/auth/permissions";
 import { isModuleOn, type ModuleKey } from "@/lib/modules";
 import { SETTINGS_PERMS } from "@/lib/settings-tabs";
-import { ArrowLeftRight, Award, CalendarClock, Construction, FileText, Handshake, Home, LayoutDashboard, Package, ReceiptIndianRupee, ScanLine, Settings, ShieldCheck, ShoppingBag, SquareKanban, Tags, Truck, Users, Wrench, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, Award, CalendarClock, Construction, FileCheck2, FileText, Handshake, Home, LayoutDashboard, Package, ReceiptIndianRupee, ScanLine, Settings, ShieldCheck, ShoppingBag, SquareKanban, Tags, Truck, Users, Wrench, type LucideIcon } from "lucide-react";
 
 /**
  * `short` is used in the phone bottom bar. `bar: true` items sit in the phone bottom bar;
@@ -16,6 +16,7 @@ export const NAV: { href: string; label: string; short?: string; icon: LucideIco
   { href: "/crm", label: "CRM", icon: Handshake, bar: true, perms: ["crm.view"], module: "crm" },
   { href: "/sales", label: "Sales", icon: ShoppingBag, bar: true, perms: ["sales.create"], module: "sales" },
   { href: "/interfirm", label: "Interfirm", icon: ArrowLeftRight, bar: true, perms: ["interfirm.bill", "stock.receive"], module: "interfirm" },
+  { href: "/einvoices", label: "E-invoices", icon: FileCheck2, perms: ["einvoice.manage"], module: "sales" },
   { href: "/ewaybills", label: "E-way bills", icon: Truck, perms: ["ewaybill.manage"], module: "sales" },
   { href: "/customers", label: "Customers", icon: Users, perms: ["customers.view"], module: "customers" },
   { href: "/quotations", label: "Quotations", icon: FileText, perms: ["quotes.view"], module: "quotations" },

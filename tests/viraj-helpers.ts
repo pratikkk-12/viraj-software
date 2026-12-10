@@ -8,13 +8,15 @@ import { withoutOffModules } from "@/lib/modules";
 import { loadDemoData, wipe } from "@/scripts/demo-data";
 
 /** A fresh dealer demo (DEMO_COMPANY=viraj) in the test database. */
-export async function freshVirajData(db: DB) {
+export async function freshVirajData(db: DB, opts: { einvoice?: boolean } = {}) {
   await db.transaction(async (tx) => {
     await wipe(tx);
     await loadDemoData(tx, { quiet: true, company: "viraj" });
     // The person dealerUser() signs in as, so records that name who saved them point to a real user.
     await tx.insert(s.teamMembers).values({ id: TEST_TEAM_MEMBER_ID, name: "Test person" });
     await tx.insert(s.appUsers).values({ id: TEST_USER_ID, teamMemberId: TEST_TEAM_MEMBER_ID, fullName: "Test person" });
+    // E-invoices are off in tests unless a test switches them on (tests/einvoice.db.test.ts).
+    await tx.update(s.firms).set({ einvoiceNeeded: opts.einvoice ?? false });
   });
 }
 

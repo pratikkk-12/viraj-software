@@ -4,12 +4,14 @@
  * products, available serial numbers and selling prices only: never costs or suppliers.
  */
 import "server-only";
+import QRCode from "qrcode";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { db } from "@/db";
-import { customers, employees, ewayBills, firms, invItems, invStock, invUnits, saleLines, sales, serialUnits, settings, warranties } from "@/db/schema";
+import { customers, employees, ewayBills, firms, invItems, invStock, invUnits, saleLines, sales, serialUnits, settings, warranties, einvoices } from "@/db/schema";
 import { bankAccountOptions, invoiceBankAccount, receiptsForSale } from "@/lib/receipts-data";
 import { termsForForm } from "@/lib/terms-data";
+import { einvPanel } from "@/lib/einvoice-data";
 import { ewbPanel, ewbSaleArgs } from "@/lib/ewaybill-data";
 import { formatEwbNo } from "@/lib/ewaybill-rules";
 import { can } from "@/lib/auth/can";
@@ -62,6 +64,7 @@ export async function getSale(id: string) {
     canPay ? bankAccountOptions(s.firmId) : Promise.resolve([]),
   ]);
   const ewb = await ewbPanel(me, ewbSaleArgs(s, firm.stateCode));
+  const einv = await einvPanel(me, s);
   const paid = recs.reduce((a, r) => a + r.totalPaise, 0);
   return {
     id: s.id,
@@ -94,6 +97,7 @@ export async function getSale(id: string) {
     })),
     terms: s.termsLines?.length ? { name: s.termsName, lines: s.termsLines } : null,
     ewb,
+    einv,
     receipts: recs,
     paidPaise: paid,
     leftPaise: s.totalPaise - paid,
@@ -148,6 +152,8 @@ export interface InvoiceView {
   terms: { name: string | null; lines: string[] } | null;
   /** "1812 3456 7890" once the e-way bill number is entered (printed under the delivery details). */
   ewayBillNo: string | null;
+  /** The e-invoice, once it has an IRN (the QR code only from the site's result file). */
+  einvoice: { irn: string; ackNo: string | null; ackDate: string | null; qrDataUrl: string | null; sample: boolean } | null;
   /** The firm's "Print on invoice" bank account (full details: printed for the customer to pay into). */
   bank: { bankName: string; accountNo: string; ifsc: string; branch: string; upiId: string | null } | null;
 }
@@ -172,6 +178,7 @@ export async function getInvoiceView(id: string): Promise<InvoiceView | null> {
     invoiceBankAccount(s.firmId),
     db.select({ ewbNo: ewayBills.ewbNo, status: ewayBills.status }).from(ewayBills).where(eq(ewayBills.saleId, id)),
   ]);
+  const [ei] = await db.select().from(einvoices).where(eq(einvoices.saleId, id));
   return {
     title: "TAX INVOICE",
     kind: s.kind,
@@ -186,6 +193,7 @@ export async function getInvoiceView(id: string): Promise<InvoiceView | null> {
     bank,
     terms: s.termsLines?.length ? { name: s.termsName, lines: s.termsLines } : null,
     ewayBillNo: ewb?.status === "MADE" && ewb.ewbNo ? formatEwbNo(ewb.ewbNo) : null,
+    einvoice: ei?.status === "DONE" && ei.irn ? { irn: ei.irn, ackNo: ei.ackNo, ackDate: ei.ackDate, qrDataUrl: ei.signedQr ? await QRCode.toDataURL(ei.signedQr, { errorCorrectionLevel: "L", margin: 1, width: 300 }) : null, sample: ei.isSample } : null,
   };
 }
 

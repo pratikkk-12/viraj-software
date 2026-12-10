@@ -1,0 +1,788 @@
+[
+ {
+  "path": "Version",
+  "type": "string",
+  "max": 6,
+  "mandatory": true
+ },
+ {
+  "path": "TranDtls.TaxSch",
+  "type": "string",
+  "max": 10,
+  "mandatory": true
+ },
+ {
+  "path": "TranDtls.SupTyp",
+  "type": "string",
+  "max": 10,
+  "mandatory": true
+ },
+ {
+  "path": "TranDtls.RegRev",
+  "type": "string",
+  "max": 1,
+  "mandatory": false
+ },
+ {
+  "path": "TranDtls.EcmGstin",
+  "type": "string",
+  "max": 15,
+  "mandatory": false
+ },
+ {
+  "path": "TranDtls.IgstOnIntra",
+  "type": "string",
+  "max": 1,
+  "mandatory": false
+ },
+ {
+  "path": "DocDtls.Typ",
+  "type": "string",
+  "max": 3,
+  "mandatory": true
+ },
+ {
+  "path": "DocDtls.No",
+  "type": "string",
+  "max": 16,
+  "mandatory": true
+ },
+ {
+  "path": "DocDtls.Dt",
+  "type": "string",
+  "max": 10,
+  "mandatory": true
+ },
+ {
+  "path": "SellerDtls.Gstin",
+  "type": "string",
+  "max": 15,
+  "mandatory": true
+ },
+ {
+  "path": "SellerDtls.LglNm",
+  "type": "string",
+  "max": 100,
+  "mandatory": true
+ },
+ {
+  "path": "SellerDtls.TrdNm",
+  "type": "string",
+  "max": 100,
+  "mandatory": false
+ },
+ {
+  "path": "SellerDtls.Addr1",
+  "type": "string",
+  "max": 100,
+  "mandatory": true
+ },
+ {
+  "path": "SellerDtls.Addr2",
+  "type": "string",
+  "max": 100,
+  "mandatory": false
+ },
+ {
+  "path": "SellerDtls.Loc",
+  "type": "string",
+  "max": 50,
+  "mandatory": true
+ },
+ {
+  "path": "SellerDtls.Pin",
+  "type": "number",
+  "max": 6,
+  "mandatory": true
+ },
+ {
+  "path": "SellerDtls.Stcd",
+  "type": "string",
+  "max": 2,
+  "mandatory": true
+ },
+ {
+  "path": "SellerDtls.Ph",
+  "type": "string",
+  "max": 12,
+  "mandatory": false
+ },
+ {
+  "path": "SellerDtls.Em",
+  "type": "string",
+  "max": 100,
+  "mandatory": false
+ },
+ {
+  "path": "BuyerDtls.Gstin",
+  "type": "string",
+  "max": 15,
+  "mandatory": true
+ },
+ {
+  "path": "BuyerDtls.LglNm",
+  "type": "string",
+  "max": 100,
+  "mandatory": true
+ },
+ {
+  "path": "BuyerDtls.TrdNm",
+  "type": "string",
+  "max": 100,
+  "mandatory": false
+ },
+ {
+  "path": "BuyerDtls.Pos",
+  "type": "string",
+  "max": 2,
+  "mandatory": true
+ },
+ {
+  "path": "BuyerDtls.Addr1",
+  "type": "string",
+  "max": 100,
+  "mandatory": true
+ },
+ {
+  "path": "BuyerDtls.Addr2",
+  "type": "string",
+  "max": 100,
+  "mandatory": false
+ },
+ {
+  "path": "BuyerDtls.Loc",
+  "type": "string",
+  "max": 100,
+  "mandatory": true
+ },
+ {
+  "path": "BuyerDtls.Stcd",
+  "type": "string",
+  "max": 2,
+  "mandatory": true
+ },
+ {
+  "path": "BuyerDtls.Pin",
+  "type": "number",
+  "max": 6,
+  "mandatory": false
+ },
+ {
+  "path": "BuyerDtls.Ph",
+  "type": "string",
+  "max": 12,
+  "mandatory": false
+ },
+ {
+  "path": "BuyerDtls.Em",
+  "type": "string",
+  "max": 100,
+  "mandatory": false
+ },
+ {
+  "path": "DispDtls.Nm",
+  "type": "string",
+  "max": 100,
+  "mandatory": true
+ },
+ {
+  "path": "DispDtls.Addr1",
+  "type": "string",
+  "max": 100,
+  "mandatory": true
+ },
+ {
+  "path": "DispDtls.Addr2",
+  "type": "string",
+  "max": 100,
+  "mandatory": false
+ },
+ {
+  "path": "DispDtls.Loc",
+  "type": "string",
+  "max": 100,
+  "mandatory": true
+ },
+ {
+  "path": "DispDtls.Pin",
+  "type": "number",
+  "max": 6,
+  "mandatory": true
+ },
+ {
+  "path": "DispDtls.Stcd",
+  "type": "string",
+  "max": 2,
+  "mandatory": true
+ },
+ {
+  "path": "ShipDtls.Gstin",
+  "type": "string",
+  "max": 15,
+  "mandatory": false
+ },
+ {
+  "path": "ShipDtls.LglNm",
+  "type": "string",
+  "max": 100,
+  "mandatory": true
+ },
+ {
+  "path": "ShipDtls.TrdNm",
+  "type": "string",
+  "max": 100,
+  "mandatory": false
+ },
+ {
+  "path": "ShipDtls.Addr1",
+  "type": "string",
+  "max": 100,
+  "mandatory": true
+ },
+ {
+  "path": "ShipDtls.Addr2",
+  "type": "string",
+  "max": 100,
+  "mandatory": false
+ },
+ {
+  "path": "ShipDtls.Loc",
+  "type": "string",
+  "max": 100,
+  "mandatory": true
+ },
+ {
+  "path": "ShipDtls.Pin",
+  "type": "number",
+  "max": 6,
+  "mandatory": true
+ },
+ {
+  "path": "ShipDtls.Stcd",
+  "type": "string",
+  "max": 2,
+  "mandatory": true
+ },
+ {
+  "path": "ItemList.SlNo",
+  "type": "string",
+  "max": 6,
+  "mandatory": true
+ },
+ {
+  "path": "ItemList.PrdDesc",
+  "type": "string",
+  "max": 300,
+  "mandatory": false
+ },
+ {
+  "path": "ItemList.IsServc",
+  "type": "string",
+  "max": 1,
+  "mandatory": true
+ },
+ {
+  "path": "ItemList.HsnCd",
+  "type": "string",
+  "max": 8,
+  "mandatory": true
+ },
+ {
+  "path": "ItemList.BchDtls.Nm",
+  "type": "string",
+  "max": 20,
+  "mandatory": true
+ },
+ {
+  "path": "ItemList.BchDtls.ExpDt",
+  "type": "string",
+  "max": 10,
+  "mandatory": false
+ },
+ {
+  "path": "ItemList.BchDtls.WrDt",
+  "type": "string",
+  "max": 10,
+  "mandatory": false
+ },
+ {
+  "path": "ItemList.Barcde",
+  "type": "string",
+  "max": 30,
+  "mandatory": false
+ },
+ {
+  "path": "ItemList.Qty",
+  "type": "number",
+  "max": 10,
+  "mandatory": false
+ },
+ {
+  "path": "ItemList.FreeQty",
+  "type": "number",
+  "max": 10,
+  "mandatory": false
+ },
+ {
+  "path": "ItemList.Unit",
+  "type": "string",
+  "max": 8,
+  "mandatory": false
+ },
+ {
+  "path": "ItemList.UnitPrice",
+  "type": "number",
+  "max": 12,
+  "mandatory": true
+ },
+ {
+  "path": "ItemList.TotAmt",
+  "type": "number",
+  "max": 12,
+  "mandatory": true
+ },
+ {
+  "path": "ItemList.Discount",
+  "type": "number",
+  "max": 12,
+  "mandatory": false
+ },
+ {
+  "path": "ItemList.PreTaxVal",
+  "type": "number",
+  "max": 12,
+  "mandatory": false
+ },
+ {
+  "path": "ItemList.AssAmt",
+  "type": "number",
+  "max": 12,
+  "mandatory": true
+ },
+ {
+  "path": "ItemList.GstRt",
+  "type": "number",
+  "max": 3,
+  "mandatory": true
+ },
+ {
+  "path": "ItemList.IgstAmt",
+  "type": "number",
+  "max": 12,
+  "mandatory": false
+ },
+ {
+  "path": "ItemList.CgstAmt",
+  "type": "number",
+  "max": 12,
+  "mandatory": false
+ },
+ {
+  "path": "ItemList.SgstAmt",
+  "type": "number",
+  "max": 12,
+  "mandatory": false
+ },
+ {
+  "path": "ItemList.CesRt",
+  "type": "number",
+  "max": 3,
+  "mandatory": false
+ },
+ {
+  "path": "ItemList.CesAmt",
+  "type": "number",
+  "max": 12,
+  "mandatory": false
+ },
+ {
+  "path": "ItemList.CesNonAdvlAmt",
+  "type": "number",
+  "max": 12,
+  "mandatory": false
+ },
+ {
+  "path": "ItemList.StateCesRt",
+  "type": "number",
+  "max": 3,
+  "mandatory": false
+ },
+ {
+  "path": "ItemList.StateCesAmt",
+  "type": "number",
+  "max": 12,
+  "mandatory": false
+ },
+ {
+  "path": "ItemList.StateCesNonAdvlAmt",
+  "type": "number",
+  "max": 12,
+  "mandatory": false
+ },
+ {
+  "path": "ItemList.OthChrg",
+  "type": "number",
+  "max": 12,
+  "mandatory": false
+ },
+ {
+  "path": "ItemList.OrdLineRef",
+  "type": "string",
+  "max": 50,
+  "mandatory": false
+ },
+ {
+  "path": "ItemList.OrgCntry",
+  "type": "string",
+  "max": 2,
+  "mandatory": false
+ },
+ {
+  "path": "ItemList.PrdSlNo",
+  "type": "string",
+  "max": 20,
+  "mandatory": false
+ },
+ {
+  "path": "ItemList.TotItemVal",
+  "type": "number",
+  "max": 12,
+  "mandatory": true
+ },
+ {
+  "path": "ItemList.AttribDtls.Nm",
+  "type": "string",
+  "max": 100,
+  "mandatory": false
+ },
+ {
+  "path": "ItemList.AttribDtls.Val",
+  "type": "string",
+  "max": 100,
+  "mandatory": false
+ },
+ {
+  "path": "ValDtls.AssVal",
+  "type": "number",
+  "max": 14,
+  "mandatory": true
+ },
+ {
+  "path": "ValDtls.CgstVal",
+  "type": "number",
+  "max": 14,
+  "mandatory": false
+ },
+ {
+  "path": "ValDtls.SgstVal",
+  "type": "number",
+  "max": 14,
+  "mandatory": false
+ },
+ {
+  "path": "ValDtls.IgstVal",
+  "type": "number",
+  "max": 14,
+  "mandatory": false
+ },
+ {
+  "path": "ValDtls.CesVal",
+  "type": "number",
+  "max": 14,
+  "mandatory": false
+ },
+ {
+  "path": "ValDtls.StCesVal",
+  "type": "number",
+  "max": 14,
+  "mandatory": false
+ },
+ {
+  "path": "ValDtls.Discount",
+  "type": "number",
+  "max": 14,
+  "mandatory": false
+ },
+ {
+  "path": "ValDtls.OthChrg",
+  "type": "number",
+  "max": 14,
+  "mandatory": false
+ },
+ {
+  "path": "ValDtls.RndOffAmt",
+  "type": "number",
+  "max": 2,
+  "mandatory": false
+ },
+ {
+  "path": "ValDtls.TotInvVal",
+  "type": "number",
+  "max": 14,
+  "mandatory": true
+ },
+ {
+  "path": "ValDtls.TotInvValFc",
+  "type": "number",
+  "max": 14,
+  "mandatory": false
+ },
+ {
+  "path": "PayDtls.Nm",
+  "type": "string",
+  "max": 100,
+  "mandatory": false
+ },
+ {
+  "path": "PayDtls.Mode",
+  "type": "string",
+  "max": 18,
+  "mandatory": false
+ },
+ {
+  "path": "PayDtls.FinInsBr",
+  "type": "string",
+  "max": 11,
+  "mandatory": false
+ },
+ {
+  "path": "PayDtls.PayTerm",
+  "type": "string",
+  "max": 100,
+  "mandatory": false
+ },
+ {
+  "path": "PayDtls.PayInstr",
+  "type": "string",
+  "max": 100,
+  "mandatory": false
+ },
+ {
+  "path": "PayDtls.CrTrn",
+  "type": "string",
+  "max": 100,
+  "mandatory": false
+ },
+ {
+  "path": "PayDtls.DirDr",
+  "type": "string",
+  "max": 100,
+  "mandatory": false
+ },
+ {
+  "path": "PayDtls.CrDay",
+  "type": "number",
+  "max": 4,
+  "mandatory": false
+ },
+ {
+  "path": "PayDtls.PaidAmt",
+  "type": "number",
+  "max": 14,
+  "mandatory": false
+ },
+ {
+  "path": "PayDtls.PaymtDue",
+  "type": "number",
+  "max": 14,
+  "mandatory": false
+ },
+ {
+  "path": "PayDtls.AccDet",
+  "type": "string",
+  "max": 18,
+  "mandatory": false
+ },
+ {
+  "path": "RefDtls.InvRm",
+  "type": "string",
+  "max": 100,
+  "mandatory": false
+ },
+ {
+  "path": "RefDtls.InvStDt",
+  "type": "string",
+  "max": 10,
+  "mandatory": true
+ },
+ {
+  "path": "RefDtls.InvEndDt",
+  "type": "string",
+  "max": 10,
+  "mandatory": true
+ },
+ {
+  "path": "RefDtls.PrecDocDtls.InvNo",
+  "type": "string",
+  "max": 16,
+  "mandatory": true
+ },
+ {
+  "path": "RefDtls.PrecDocDtls.InvDt",
+  "type": "string",
+  "max": 10,
+  "mandatory": true
+ },
+ {
+  "path": "RefDtls.PrecDocDtls.OthRefNo",
+  "type": "string",
+  "max": 20,
+  "mandatory": false
+ },
+ {
+  "path": "RefDtls.ContrDtls.RecAdvRefr",
+  "type": "string",
+  "max": 20,
+  "mandatory": false
+ },
+ {
+  "path": "RefDtls.Contract.RecAdvDt",
+  "type": "string",
+  "max": 10,
+  "mandatory": false
+ },
+ {
+  "path": "RefDtls.ContrDtls.TendRefr",
+  "type": "string",
+  "max": 20,
+  "mandatory": false
+ },
+ {
+  "path": "RefDtls.ContrDtls.ContrRefr",
+  "type": "string",
+  "max": 20,
+  "mandatory": false
+ },
+ {
+  "path": "RefDtls.ContrDtls.ExtRefr",
+  "type": "string",
+  "max": 20,
+  "mandatory": false
+ },
+ {
+  "path": "RefDtls..ContrDtls.ProjRefr",
+  "type": "string",
+  "max": 20,
+  "mandatory": false
+ },
+ {
+  "path": "RefDtls.ContrDtls.PORefr",
+  "type": "string",
+  "max": 16,
+  "mandatory": false
+ },
+ {
+  "path": "RefDtls.Contract.PORefDt",
+  "type": "string",
+  "max": 10,
+  "mandatory": false
+ },
+ {
+  "path": "AddlDtls.AddlDocument.Url",
+  "type": "string",
+  "max": 100,
+  "mandatory": false
+ },
+ {
+  "path": "AddlDtls.AddlDocument.Docs",
+  "type": "string",
+  "max": 1000,
+  "mandatory": false
+ },
+ {
+  "path": "AddlDtls.AddlDocument.Info",
+  "type": "string",
+  "max": 1000,
+  "mandatory": false
+ },
+ {
+  "path": "ExpDtls.ShipBNo",
+  "type": "string",
+  "max": 20,
+  "mandatory": false
+ },
+ {
+  "path": "ExpDtls.ShipBDt",
+  "type": "string",
+  "max": 10,
+  "mandatory": false
+ },
+ {
+  "path": "ExpDtls.Port",
+  "type": "string",
+  "max": 10,
+  "mandatory": false
+ },
+ {
+  "path": "ExpDtls.RefClm",
+  "type": "string",
+  "max": 1,
+  "mandatory": false
+ },
+ {
+  "path": "ExpDtls.ForCur",
+  "type": "string",
+  "max": 16,
+  "mandatory": false
+ },
+ {
+  "path": "ExpDtls.CntCode",
+  "type": "string",
+  "max": 2,
+  "mandatory": false
+ },
+ {
+  "path": "ExpDtls.ExpDuty",
+  "type": "number",
+  "max": 12,
+  "mandatory": false
+ },
+ {
+  "path": "EwbDtls.TransId",
+  "type": "string",
+  "max": 15,
+  "mandatory": false
+ },
+ {
+  "path": "EwbDtls.TransName",
+  "type": "string",
+  "max": 100,
+  "mandatory": false
+ },
+ {
+  "path": "EwbDtls.TransMode",
+  "type": "string",
+  "max": 1,
+  "mandatory": false
+ },
+ {
+  "path": "EwbDtls.Distance",
+  "type": "number",
+  "max": 4,
+  "mandatory": true
+ },
+ {
+  "path": "EwbDtls.TransDocNo",
+  "type": "string",
+  "max": 15,
+  "mandatory": false
+ },
+ {
+  "path": "EwbDtls.TransDocDt",
+  "type": "string",
+  "max": 10,
+  "mandatory": false
+ },
+ {
+  "path": "EwbDtls.VehNo",
+  "type": "string",
+  "max": 20,
+  "mandatory": false
+ },
+ {
+  "path": "EwbDtls.VehType",
+  "type": "string",
+  "max": 1,
+  "mandatory": false
+ }
+]

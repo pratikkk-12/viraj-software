@@ -22,6 +22,7 @@ import { todayInIndia } from "../lib/tickets";
 import type { DB, Tx } from "./client";
 import { nextFirmNumber, resolveFirm } from "./firm-writer";
 import { productsFor } from "./purchase-writer";
+import { EINV_DISPATCH_BLOCKED, einvBlocksDispatch, openEinvOnSave } from "./einvoice-writer";
 import { DISPATCH_BLOCKED, ewbBlocksDispatch, openEwbOnSave } from "./ewaybill-writer";
 import { once } from "./request-key";
 import { resolveTerms, termsColumns, type TermsChoice } from "./terms-writer";
@@ -157,6 +158,8 @@ export async function finaliseInterfirmSale(db: DB | Tx, input: InterfirmInput, 
 
       // The e-way bill, when this bill needs one (dispatch waits for its number).
       const ewb = await openEwbOnSave(tx, sale, { from: seller.stateCode, to: buyer.stateCode });
+      // The e-invoice, when the selling firm needs them (dispatch waits for its IRN).
+      await openEinvOnSave(tx, sale, buyer.gstin);
 
       for (const [n, t] of totals.lines.entries()) {
         const l = input.lines[n];
@@ -285,6 +288,7 @@ async function dispatchInTx(tx: Tx, saleId: string, d: DispatchInput, by: By, to
   const sale = await lockSale(tx, saleId);
   if (sale.status !== "FINAL") throw new UserFacingError("Finalise the sale before dispatching it.");
   if (sale.dispatchedAt) throw new UserFacingError(`This sale was already dispatched on ${formatDate(sale.dispatchedAt.toISOString().slice(0, 10))}.`);
+  if (await einvBlocksDispatch(tx, sale.id)) throw new UserFacingError(EINV_DISPATCH_BLOCKED);
   if (await ewbBlocksDispatch(tx, sale.id)) throw new UserFacingError(DISPATCH_BLOCKED);
   const seller = await resolveFirm(tx, sale.firmId);
   const buyer = await resolveFirm(tx, sale.buyerFirmId);

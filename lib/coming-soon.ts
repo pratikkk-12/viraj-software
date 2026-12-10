@@ -204,15 +204,6 @@ export const DEALER_COMING_SOON: ComingSoonModule[] = [
     worksWith: [WARRANTY, STOCK],
     sketch: "documents",
   },
-  {
-    slug: "e-invoice",
-    name: "E-invoice (IRN), if any firm's yearly turnover is above ₹5 crore",
-    icon: FileCheck2,
-    summary: "The government's invoice number (IRN) and QR code on every tax invoice, when the law needs it.",
-    bullets: ["Only for a firm whose yearly turnover is above ₹5 crore (the CA confirms)", "IRN and signed QR code printed on the invoice", "Cancel within 24 hours, as the rules allow"],
-    worksWith: [SALES, INTERFIRM],
-    sketch: "documents",
-  },
 
 ];
 

@@ -1,3 +1,5 @@
+import { irnOfPurchase } from "@/lib/einvoice-data";
+import { SAMPLE_LABEL } from "@/lib/einvoice";
 import type { Metadata } from "next";
 import { ArrowLeftRight, FileText, Printer } from "lucide-react";
 import Link from "next/link";
@@ -57,6 +59,7 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
           Created from {p.source.canOpen ? <Link className="font-semibold underline" href={`/interfirm/${p.source.id}`}>{p.source.invoiceNo}</Link> : <strong>{p.source.invoiceNo}</strong>} dated {formatDate(p.source.invoiceDate)}
         </p>
       ) : null}
+      {p.source ? <SourceIrn purchaseId={p.id} /> : null}
       <section className="grid gap-3 rounded-2xl border bg-card p-4 sm:grid-cols-2">
         <div>
           <p className="text-sm text-muted-foreground">Supplier&apos;s invoice</p>
@@ -130,6 +133,19 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
     <p className={`flex justify-between gap-4 py-1 ${strong ? "border-t pt-2 text-base font-semibold" : ""}`}>
       <span className={strong ? "" : "text-muted-foreground"}>{label}</span>
       <span>{value}</span>
+    </p>
+  );
+}
+
+/** The e-invoice of the interfirm sale this purchase was created from (the same IRN in both firms). */
+async function SourceIrn({ purchaseId }: { purchaseId: string }) {
+  const e = await irnOfPurchase(purchaseId);
+  if (!e?.irn) return null;
+  return (
+    <p className="break-all rounded-2xl border bg-card p-4 text-sm">
+      {e.sample ? <span className="mr-2 font-semibold text-red-700">{SAMPLE_LABEL}.</span> : null}
+      E-invoice number (IRN): <span className="font-mono text-xs">{e.irn}</span>
+      {e.ackNo ? ` · Acknowledgement number ${e.ackNo}` : ""}
     </p>
   );
 }

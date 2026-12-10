@@ -5,6 +5,7 @@
  */
 import "server-only";
 import { termsForForm } from "@/lib/terms-data";
+import { einvPanel } from "@/lib/einvoice-data";
 import { ewbPanel, ewbSaleArgs } from "@/lib/ewaybill-data";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { connection } from "next/server";
@@ -68,6 +69,7 @@ export async function getInterfirmSale(id: string) {
   ]);
   const lp = linked[0];
   const ewb = await ewbPanel(me, ewbSaleArgs(s, seller.stateCode));
+  const einv = await einvPanel(me, s);
   return {
     id: s.id,
     invoiceNo: s.invoiceNo,
@@ -104,6 +106,7 @@ export async function getInterfirmSale(id: string) {
     })),
     terms: s.termsLines?.length ? { name: s.termsName, lines: s.termsLines } : null,
     ewb,
+    einv,
     note: s.note,
     createdByName: s.createdByName,
   };

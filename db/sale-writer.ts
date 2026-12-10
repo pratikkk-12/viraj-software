@@ -18,6 +18,7 @@ import { partStatus, warrantyFrom } from "../lib/warranty";
 import type { DB, Tx } from "./client";
 import { nextFirmNumber, resolveFirm } from "./firm-writer";
 import { productsFor } from "./purchase-writer";
+import { openEinvOnSave } from "./einvoice-writer";
 import { openEwbOnSave } from "./ewaybill-writer";
 import { PIN_REGEX } from "../lib/ewaybill-rules";
 import { stateByCode } from "../lib/india";
@@ -157,6 +158,8 @@ export async function saveAndDeliverSale(db: DB | Tx, input: SaleInput, opts: { 
         .returning();
       // The e-way bill, when this bill needs one (made later on the government site; the sale is never blocked).
       const ewb = await openEwbOnSave(tx, sale, { from: firm.stateCode, to: buyerState || firm.stateCode });
+      // The e-invoice, when the firm needs them and the customer has a GSTIN.
+      await openEinvOnSave(tx, sale, cust.gstin);
 
       let warrantyCount = 0;
       const savedLines: (typeof saleLines.$inferSelect)[] = [];

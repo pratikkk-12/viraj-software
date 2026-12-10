@@ -128,6 +128,8 @@ async function main() {
       .getSetCookie()
       .map((c) => c.split(";")[0])
       .filter((c) => c.includes("session_token"))
+      // PAGES_SECURE_COOKIES=1: checking a production server (next start), whose cookies have the __Secure- prefix.
+      .map((c) => (process.env.PAGES_SECURE_COOKIES && !c.startsWith("__Secure-") ? `__Secure-${c}` : c))
       .join("; ");
   const signIn = async (name: string) => {
     const [u] = await db.select().from(appUsers).where(eq(appUsers.fullName, name));
@@ -242,9 +244,10 @@ async function main() {
           const near = text.match(/₹\s*[\d,.]+\s*points?\b|\bpoints?\W{0,3}₹/i);
           if (near) problems.push(`${st.name}: ${u} shows a ₹ next to points ("${near[0]}")`);
         }
-        if (u === GONE && !/not found/i.test(body)) problems.push(`${st.name}: ${u} should show "Page not found"`);
+        // Signed out (or a shared device with nobody signed in) is sent to sign in first, which is right.
+        if (u === GONE && !/^(signed out|shared device, nobody)/.test(st.name) && !/couldn(&#x27;|')t find that page|NEXT_HTTP_ERROR_FALLBACK;404/.test(body)) problems.push(`${st.name}: ${u} should show "Page not found"`);
         // The simple Mark done form must really show for the people who mark visits done.
-        if (dealer && ids["/service/[id]"] && u === `/service/${ids["/service/[id]"]}` && /^(Owner|Branch manager|Service man)/.test(st.name) && !body.includes("What happened?")) problems.push(`${st.name}: ${u} didn't show the Mark done form ("What happened?")`);
+        if (dealer && ids["/service/[id]"] && u === `/service/${ids["/service/[id]"]}` && /^(Owner|Branch manager|Service man)/.test(st.name) && !body.includes("What happened?")) problems.push(`${st.name}: ${u} didn't show the Mark done form ("What happened?"): ${status} ${body.length} ${["couldn&#x27;t find", "NEXT_HTTP_ERROR_FALLBACK;404", "NEXT_HTTP_ERROR_FALLBACK;403", "have access", "NEXT_REDIRECT", "Visit", "Branch 3"].map((w) => `${w}:${body.includes(w)}`).join(" ")}`);
         const title = body.match(/<title>([^<]*)<\/title>/)?.[1] ?? "";
         if (OLD_NAME.test(title)) problems.push(`${st.name}: ${u} has the old name in its browser tab title ("${title}")`);
         if (logged.length) problems.push(`${st.name}: ${u} printed in the server console:\n      ${logged.slice(0, 3).map((l) => l.trim().slice(0, 220)).join("\n      ")}`);

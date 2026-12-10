@@ -13,6 +13,9 @@ import { createSupplierPurchase } from "../db/purchase-writer";
 import { dispatchInterfirmSale, finaliseInterfirmSale, receiveShipment, type InterfirmInput } from "../db/interfirm-writer";
 import { cancelEwb, enterEwbNumber, markEwbFileDownloaded, markEwbNotNeeded, saveEwbDetails } from "../db/ewaybill-writer";
 import { validityDays } from "../lib/ewaybill-rules";
+import { createHash } from "node:crypto";
+import { enterIrnByHand, markEinvFileDownloaded, saveEinvResults } from "../db/einvoice-writer";
+import type { EinvResult } from "../lib/einvoice";
 import { stateFromGstin } from "../lib/firms";
 import { saveAndDeliverSale } from "../db/sale-writer";
 import { saveBankAccount } from "../db/bank-account-writer";
@@ -127,6 +130,8 @@ export async function loadVirajMasters(db: DB | Tx, log: (m: string) => void): P
         deliveryPrefix: `${f.code}/DN`,
         expensePrefix: `${f.code}/EXP`,
         sortOrder: i,
+        // Demo: e-invoices on for every firm (the CA confirms the real setting from each firm's turnover).
+        einvoiceNeeded: true,
       })
       .returning();
     firms[f.code] = row;
@@ -307,6 +312,37 @@ const nextEwbNo = () => `1812${String(40_000_000 + ++ewbSeq).padStart(8, "0")}`;
 /** Road distance from Main Branch to each branch (sample). */
 const KM_FROM_MB: Record<string, number> = { B2: 48, B3: 66, B4: 385 };
 
+/** Sample acknowledgement numbers (15 digits), the same after every reset. */
+let ackSeq = 0;
+const b64url = (v: string) => Buffer.from(v).toString("base64url");
+/**
+ * A sample e-invoice result, shaped like the site's (docs/einvoice/SampleJson.json) but plainly not
+ * real: the IRN is made the site's way (a hash of GSTIN, year, type and number) and the "signed" QR
+ * code is unsigned, marked SAMPLE. Every demo e-invoice is printed with "SAMPLE, not a real e-invoice".
+ */
+async function sampleEinvResult(db: DB | Tx, einvoiceId: string, ackDate: string): Promise<EinvResult> {
+  const [r] = await db
+    .select({ e: s.einvoices, gstin: s.firms.gstin, buyer: s.sales.buyer, total: s.sales.totalPaise, hsn: sql<string>`(select hsn from sale_lines where sale_id = ${s.sales.id} order by line_no limit 1)` })
+    .from(s.einvoices)
+    .innerJoin(s.firms, eq(s.firms.id, s.einvoices.firmId))
+    .innerJoin(s.sales, eq(s.sales.id, s.einvoices.saleId))
+    .where(eq(s.einvoices.id, einvoiceId));
+  const fy = r.e.docDate.slice(5, 7) >= "04" ? r.e.docDate.slice(0, 4) : String(Number(r.e.docDate.slice(0, 4)) - 1);
+  const irn = createHash("sha256").update(`${r.gstin}${fy}-${String(Number(fy) + 1).slice(2)}${r.e.docType}${r.e.docNo}`).digest("hex");
+  const dt = `${r.e.docDate.slice(8, 10)}/${r.e.docDate.slice(5, 7)}/${r.e.docDate.slice(0, 4)}`;
+  const data = { SellerGstin: r.gstin, BuyerGstin: r.buyer?.gstin, DocNo: r.e.docNo, DocTyp: r.e.docType, DocDt: dt, TotInvVal: r.total / 100, ItemCnt: 1, MainHsnCode: r.hsn, Irn: irn };
+  const signedQr = `${b64url(JSON.stringify({ alg: "none", typ: "SAMPLE" }))}.${b64url(JSON.stringify({ data: JSON.stringify(data), iss: "SAMPLE" }))}.SAMPLE-NOT-SIGNED`;
+  return { irn, ackNo: `1120${String(10_000_000_000 + ++ackSeq).padStart(11, "0")}`, ackDate: `${ackDate} 11:${String(10 + (ackSeq % 45)).padStart(2, "0")}:00`, signedQr, docNo: r.e.docNo, docDate: r.e.docDate, sellerGstin: r.gstin, ewbNo: null, ewbDate: null, ewbValidTill: null };
+}
+/** The demo's e-invoice for a bill: file downloaded, then the (sample) result file uploaded. */
+async function makeSampleEinvoice(db: DB | Tx, saleId: string, day: string) {
+  const [e] = await db.select({ id: s.einvoices.id }).from(s.einvoices).where(eq(s.einvoices.saleId, saleId));
+  if (!e) return;
+  const by = { name: "Sneha Kulkarni" };
+  await markEinvFileDownloaded(db, [e.id], { by });
+  await saveEinvResults(db as DB, [await sampleEinvResult(db, e.id, day)], { by });
+}
+
 /**
  * An interfirm sale as it is done now: finalised; when an e-way bill is needed, the file is uploaded
  * on the site and its number entered; then dispatched (dispatch waits for the number).
@@ -319,6 +355,8 @@ async function interfirmWithEwb(db: DB | Tx, input: InterfirmInput & { dispatch:
     await markEwbFileDownloaded(db, [sale.id], { by: { name: "Sneha Kulkarni" } });
     await enterEwbNumber(db as DB, sale.id, { ewbNo: nextEwbNo(), madeOn: opts.today, validTill: addDays(opts.today, validityDays(km)) }, { by: { name: "Sneha Kulkarni" }, today: opts.today });
   }
+  // The e-invoice (every demo firm needs them): dispatch waits for its IRN.
+  await makeSampleEinvoice(db, sale.id, opts.today);
   const d = await dispatchInterfirmSale(db, sale.id, dispatch, { by: input.by, today: opts.today, at: opts.dispatchAt });
   return { ...sale, dispatched: true, deliveryNo: d.deliveryNo };
 }
@@ -353,6 +391,36 @@ export async function virajEwayBills(db: DB | Tx, x: VirajContext) {
     await markEwbFileDownloaded(db, [recent[0].saleId], { by });
   }
   x.log(`  E-way bills: ${older.length - 1} made (1 then cancelled), 1 not needed, ${recent.length} still to make.`);
+}
+
+/**
+ * E-invoices of customer B2B bills (customers with a GSTIN), in every status: older ones done from
+ * the result file (one typed by hand, so its QR code is missing); the last 10 days still to make
+ * (one file already downloaded). Every demo e-invoice is marked SAMPLE.
+ */
+export async function virajEinvoices(db: DB | Tx, x: VirajContext) {
+  const open = await db
+    .select({ id: s.einvoices.id, saleId: s.einvoices.saleId, docDate: s.einvoices.docDate })
+    .from(s.einvoices)
+    .innerJoin(s.sales, eq(s.sales.id, s.einvoices.saleId))
+    .where(and(eq(s.einvoices.status, "NEEDED"), eq(s.sales.kind, "RETAIL")))
+    .orderBy(s.einvoices.docDate, s.einvoices.docNo);
+  const cut = addDays(x.today, -10);
+  const older = open.filter((o) => o.docDate < cut);
+  const recent = open.filter((o) => o.docDate >= cut);
+  const by = { name: "Sneha Kulkarni" };
+  for (const [i, o] of older.entries()) {
+    if (i === older.length - 1 && i > 1) continue; // one older bill still waiting (Needed)
+    if (i === 1) {
+      const r = await sampleEinvResult(db, o.id, o.docDate);
+      await enterIrnByHand(db as DB, o.id, { irn: r.irn, ackNo: r.ackNo, ackDate: o.docDate }, { by });
+    } else await makeSampleEinvoice(db, o.saleId!, o.docDate);
+  }
+  if (recent[0]) await markEinvFileDownloaded(db, [recent[0].id], { by });
+  await db.update(s.einvoices).set({ isSample: true });
+  const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(s.einvoices).where(eq(s.einvoices.status, "DONE"));
+  const [{ m }] = await db.select({ m: sql<number>`count(*)::int` }).from(s.einvoices).where(sql`${s.einvoices.status} <> 'DONE'`);
+  x.log(`  E-invoices: ${n} done (SAMPLE IRNs; 1 typed by hand without its QR code), ${m} still to make (1 file already downloaded).`);
 }
 
 /** Their people (sample names and pay; the owner sets the real ones). Names that match a demo user are linked to that sign-in. */
@@ -744,6 +812,8 @@ export async function loadVirajDemo(db: DB | Tx, opts: { log?: (m: string) => vo
   await loadVirajVolume(db, x, farmers.slice(1), rnd, serial, kaFarmers);
   log("E-way bills in every status...");
   await virajEwayBills(db, x);
+  log("E-invoices in every status...");
+  await virajEinvoices(db, x);
   log("Service visits...");
   await virajServiceVisits(db, x);
   log("Crane jobs...");

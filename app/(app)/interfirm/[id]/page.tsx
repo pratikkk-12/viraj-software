@@ -1,3 +1,4 @@
+import { EinvoicePanel } from "@/components/einvoice/einvoice-panel";
 import { EwbPanel } from "@/components/ewaybill/ewaybill-panel";
 import { SavedTerms } from "@/components/terms/saved-terms";
 import type { Metadata } from "next";
@@ -148,11 +149,14 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
         <Row label="Invoice total" value={formatINR(s.totals.total)} strong />
       </section>
 
+      {s.einv ? <EinvoicePanel data={s.einv} /> : null}
       <EwbPanel saleId={s.id} data={s.ewb} />
       <SavedTerms terms={s.terms} />
 
       {s.canAct && !s.dispatch ? (
-        s.ewb.needed && s.ewb.blocksDispatch ? (
+        s.einv && s.einv.status !== "DONE" ? (
+          <p className="rounded-2xl border border-amber-300 bg-amber-50 p-4 font-medium text-amber-900">Make the e-invoice before dispatch.</p>
+        ) : s.ewb.needed && s.ewb.blocksDispatch ? (
           <p className="rounded-2xl border border-amber-300 bg-amber-50 p-4 font-medium text-amber-900">Add the e-way bill number before dispatch.</p>
         ) : (
           <DispatchPanel saleId={s.id} buyer={s.buyer.shortName} />

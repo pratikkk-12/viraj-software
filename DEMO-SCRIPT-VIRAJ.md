@@ -119,14 +119,21 @@ Follows their own worked example: RT-101 and RT-102 (Rotavator 5 ft).
 - Tag diesel as **For crane** in Expenses. **Crane** shows income, received, balance due, expenses and net, with Excel.
 - The dashboard keeps **Crane income** apart from sales.
 
-## 14. Coming soon (1 min)
-- The sidebar's **Coming soon** list has 6 pages, each built in this round:
+## 14. E-invoice, Main Branch to Branch 4 (2 min). Accounts: Sneha Kulkarni
+- Every demo firm has **E-invoice needed** on (**Settings > Firms**; the CA confirms the real setting).
+- **Interfirm > New**: Main Branch to Branch 4, finalise. The bill's **E-invoice** panel says **Needed**, and Dispatch says "Make the e-invoice before dispatch".
+- Fill the e-way bill's distance and vehicle, then **Download e-invoice file**. The file also carries the transport details, so one upload on the e-invoice site makes both.
+- **Upload result file** (the file the site gives back). The IRN, acknowledgement and QR code show, and the e-way bill number fills in. Dispatch now works.
+- The invoice PDF prints the IRN and QR code near the top. Demo e-invoices say "SAMPLE, not a real e-invoice".
+- **E-invoices to make** lists every B2B bill still waiting. Farmers without a GSTIN never need one.
+
+## 15. Coming soon (1 min)
+- The sidebar's **Coming soon** list has 5 pages, each built in this round:
   - Refunds, customer advances, interfirm settlement & bank matching
   - Firm accounts & ledgers
   - Corrections, returns & credit notes
   - CA registers & exports
   - Warranty claims to the maker, parts used & paid service bills
-  - E-invoice (IRN), if any firm's yearly turnover is above ₹5 crore
 - Each shows what it will do and what it works with.
 - Planning, Quotations, Orders & Billing, Rate Card and CRM are switched off (**Settings > Modules**).
 
@@ -144,7 +151,8 @@ Follows their own worked example: RT-101 and RT-102 (Rotavator 5 ft).
 - The Mark done work tiles and their Marathi names.
 - Branch 4's state (the demo uses Karnataka).
 - E-way bill limits: ₹50,000 between states, ₹1,00,000 within Maharashtra.
-- Is any firm's turnover above ₹5 crore (e-invoicing)?
+- Which firms need e-invoices (turnover above ₹5 crore in any year since 2017-18), and are any at ₹10 crore or more (30-day reporting)?
+- One real result file from the e-invoice site, to check the result reader.
 - The terms text on invoices (sample now).
 - Which firm owns the crane, and whether crane hire needs a GST bill.
 - The owner decides each month how much advance to take back.

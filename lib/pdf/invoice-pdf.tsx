@@ -1,5 +1,6 @@
 import { APP_NAME } from "@/lib/brand";
-import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { SAMPLE_LABEL } from "@/lib/einvoice";
 import { formatDate } from "@/lib/format";
 import { amountInWords } from "@/lib/pricing";
 import type { InvoiceView } from "@/lib/sales-data";
@@ -57,6 +58,8 @@ export function InvoicePdf({ v, copyLabel }: { v: InvoiceView; copyLabel?: strin
             {copyLabel ? <Text style={[s.small, s.r]}>{copyLabel}</Text> : null}
           </View>
         </View>
+
+        {v.einvoice ? <EinvoiceBlock e={v.einvoice} /> : null}
 
         <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
           <View style={s.box}>
@@ -204,6 +207,31 @@ export function InvoicePdf({ v, copyLabel }: { v: InvoiceView; copyLabel?: strin
  * "Terms & conditions": numbered, under the totals and above the signatures. Each line keeps itself
  * together; a long list flows onto the next page, and the signatures (which never split) follow it.
  */
+/** The e-invoice near the top: IRN, acknowledgement and the QR code made from the site's signed QR code. */
+export function EinvoiceBlock({ e }: { e: NonNullable<InvoiceView["einvoice"]> }) {
+  return (
+    <View style={{ flexDirection: "row", gap: 8, marginTop: 8, borderWidth: 0.6, borderColor: LINE, padding: 6, alignItems: "center" }} wrap={false}>
+      <View style={{ flex: 1 }}>
+        <Text style={s.label}>E-invoice</Text>
+        {e.sample ? <Text style={{ fontWeight: 600, color: "#B91C1C" }}>{SAMPLE_LABEL}</Text> : null}
+        <Text>
+          IRN: <Text style={{ fontFamily: "Courier", fontSize: 7 }}>{e.irn}</Text>
+        </Text>
+        {e.ackNo ? <Text>Acknowledgement no. {e.ackNo}</Text> : null}
+        {e.ackDate ? <Text>Acknowledgement date: {formatDate(e.ackDate.slice(0, 10))}</Text> : null}
+        {!e.qrDataUrl ? <Text style={[s.small, { color: "#B45309" }]}>QR code missing, upload the result file</Text> : null}
+      </View>
+      {e.qrDataUrl ? (
+        <View style={{ alignItems: "center" }}>
+          {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt */}
+          <Image src={e.qrDataUrl} style={{ width: 92, height: 92 }} />
+          {e.sample ? <Text style={[s.small, { color: "#B91C1C" }]}>SAMPLE</Text> : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 export function TermsList({ lines }: { lines: string[] }) {
   return (
     <View style={{ marginTop: 10 }}>

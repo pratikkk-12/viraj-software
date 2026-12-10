@@ -6,7 +6,7 @@ import type { Permission } from "./auth/permissions";
 
 export const SETTINGS_TABS: { href: string; label: string; perms: Permission[] }[] = [
   { href: "/settings", label: "General", perms: ["settings.edit"] },
-  { href: "/settings/firms", label: "Firms", perms: ["settings.edit", "bank_accounts.manage"] },
+  { href: "/settings/firms", label: "Firms", perms: ["settings.edit", "bank_accounts.manage", "gst_lock.manage"] },
   { href: "/settings/terms", label: "Terms", perms: ["terms.manage"] },
   { href: "/settings/employees", label: "Employees", perms: ["employees.manage", "payroll.view"] },
   { href: "/settings/incentives", label: "Points", perms: ["incentives.manage"] },

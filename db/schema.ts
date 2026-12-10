@@ -97,6 +97,10 @@ export const firms = pgTable(
     deliveryPrefix: text("delivery_prefix").notNull(),
     expensePrefix: text("expense_prefix").notNull(),
     logoFileId: uuid("logo_file_id").references((): AnyPgColumn => files.id),
+    /** E-invoice needed for B2B bills (depends on turnover: the CA confirms). */
+    einvoiceNeeded: boolean("einvoice_needed").notNull().default(false),
+    /** Report e-invoices within 30 days (yearly turnover of ₹10 crore or more). */
+    einvoiceReport30: boolean("einvoice_report_30").notNull().default(false),
     isActive: boolean("is_active").notNull().default(true),
     /** The firm existing single-firm records were moved into. Uses the Settings stock number prefixes. */
     isPrimary: boolean("is_primary").notNull().default(false),
@@ -1704,6 +1708,53 @@ export const ewayBills = pgTable(
   (t) => [uniqueIndex("eway_bills_sale_idx").on(t.saleId), index("eway_bills_firm_status_idx").on(t.firmId, t.status)],
 );
 export type EwayBill = typeof ewayBills.$inferSelect;
+
+/**
+ * E-invoices (IRN) of B2B bills, made on the government e-invoice site from a downloaded file.
+ * The decision is made when the bill is saved. Adding the IRN never changes the bill itself.
+ */
+export const einvoices = pgTable(
+  "einvoices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** The bill (invoice). Credit and debit notes point to their own record (noteId). */
+    saleId: uuid("sale_id").references(() => sales.id),
+    noteId: uuid("note_id"),
+    firmId: uuid("firm_id")
+      .notNull()
+      .references(() => firms.id),
+    /** INV, CRN, DBN (lib/einvoice). */
+    docType: text("doc_type").notNull().default("INV"),
+    docNo: text("doc_no").notNull(),
+    docDate: date("doc_date").notNull(),
+    /** NEEDED, FILE_DOWNLOADED, DONE, CANCELLED (lib/einvoice). */
+    status: text("status").notNull().default("NEEDED"),
+    irn: text("irn"),
+    ackNo: text("ack_no"),
+    /** As the site gives it: "yyyy-mm-dd hh:mm:ss", India time. */
+    ackDate: text("ack_date"),
+    signedQr: text("signed_qr"),
+    /** Typed by hand (no result file): the PDF has no e-invoice QR code until the file is uploaded. */
+    byHand: boolean("by_hand").notNull().default(false),
+    /** Demo data: printed with "SAMPLE, not a real e-invoice". */
+    isSample: boolean("is_sample").notNull().default(false),
+    cancelReason: text("cancel_reason"),
+    /** IRNs cancelled on the site. */
+    cancelledIrns: jsonb("cancelled_irns").$type<{ irn: string; ackNo: string | null; cancelledAt: string; reason: string; by: string | null }[]>().notNull().default([]),
+    fileDownloaded: jsonb("file_downloaded").$type<EwbStep>(),
+    irnAdded: jsonb("irn_added").$type<EwbStep>(),
+    cancelled: jsonb("cancelled").$type<EwbStep>(),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("einvoices_sale_idx").on(t.saleId),
+    uniqueIndex("einvoices_note_idx").on(t.noteId),
+    uniqueIndex("einvoices_irn_idx").on(t.irn),
+    index("einvoices_firm_status_idx").on(t.firmId, t.status),
+    index("einvoices_doc_idx").on(t.docNo, t.docDate),
+  ],
+);
+export type Einvoice = typeof einvoices.$inferSelect;
 
 export const receiptLines = pgTable(
   "receipt_lines",
