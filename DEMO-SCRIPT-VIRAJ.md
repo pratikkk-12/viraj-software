@@ -146,9 +146,16 @@ Follows their own worked example: RT-101 and RT-102 (Rotavator 5 ft).
 - Salaries and advances are in the expense register only for someone who also sees pay.
 - As **Sneha (Accounts)**, after the CA files GST, set **GST filed up to** on the same page.
 
-## 17. Coming soon (1 min)
-- The sidebar's **Coming soon** list has 3 pages, each built in this round:
-  - Refunds, customer advances, interfirm settlement & bank matching
+## 17. Interfirm payments and booking amounts (3 min). Accounts: Sneha Kulkarni, then Salesperson
+- **Interfirm** list: each bill shows **Paid**, **Part paid** or **Unpaid**. The RT-101/RT-102 bill is **Part paid**: Branch 2 already paid ₹50,000 (`B2/PAY/2026-27/0001`).
+- Pick **Branch 2** at the top, then **Interfirm > Pay another firm**. It shows "Branch 2 owes Main Branch ₹…". Enter an amount, RTGS, paid from (Branch 2's bank), paid into (Main Branch's bank), UTR, **Save payment**. The screen shows which bills it pays, oldest first. More than owed is refused ("More than owed by ₹X").
+- Main Branch gets one receipt per bill with the same UTR, and the **Firm dashboard**'s "Branch 2 owes Main Branch" drops straight away.
+- **Booking amount:** open **Ashok Bhosale** (Customers). Branch 2 holds ₹10,000 of booking amount ("Rotavator 7 ft, delivery after harvest"). **Take booking amount** adds more (a receipt marked Booking amount); **Refund booking amount** (Owner, Accounts) pays it back with a reason.
+- As **Priya Shinde (Salesperson, Branch 2)**: **New sale** for Ashok Bhosale shows **Use booking amount ₹…**. Tick it: it counts as received on the bill, and the booking balance drops by the same amount.
+- Salespeople never see interfirm payments or rates.
+
+## 18. Coming soon (1 min)
+- The sidebar's **Coming soon** list has 2 pages, each built in this round:
   - Firm accounts & ledgers
   - Warranty claims to the maker, parts used & paid service bills
 - Each shows what it will do and what it works with.
@@ -179,6 +186,6 @@ Follows their own worked example: RT-101 and RT-102 (Rotavator 5 ft).
 **Later (trimmed from this round, nothing lost)**
 - Phase 2: screens for Extra charge (debit note), Return to supplier, and Reverse expense, salary or advance (the server code is written).
 - Phase 3: the GSTR-1 template copied sheet by sheet (the CA gets plain Excel registers instead).
-- Phase 4: picking interfirm bills by hand for a payment (payments go against the oldest bills first).
+- Phase 4: picking interfirm bills by hand for a payment (payments go against the oldest bills first), and bank statement matching.
 - Phase 5: separate statement screens, age-bucket columns on the overdue list, and an overdue dashboard card.
 - Phase 6: replacement parts from the maker going into stock.

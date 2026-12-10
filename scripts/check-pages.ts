@@ -242,7 +242,7 @@ async function main() {
         // Settings tabs each have their own permission: a tab the person's role doesn't have may refuse.
         const tab = area === "/settings" ? [...SETTINGS_TABS].sort((a, b) => b.href.length - a.href.length).find((t) => u === t.href || u.startsWith(`${t.href}/`)) : undefined;
         const tabNotTheirs = !!tab && !!st.perms && !tab.perms.some((p) => st.perms!.includes(p));
-        if (refused && area !== "/" && !tabNotTheirs && body.includes(`href="${area}"`) && !/\/(new|edit|import)(\/|$)|\/insights|\/inventory\/(purchases|suppliers|correct)|\/expenses\/(salary|advance)|\/incentives\/pay|\/interfirm\/(receive|[0-9a-f-]{36})/.test(u)) problems.push(`${st.name}: ${u} showed "no access" although their menu offers ${area}`);
+        if (refused && area !== "/" && !tabNotTheirs && body.includes(`href="${area}"`) && !/\/(new|edit|import)(\/|$)|\/insights|\/inventory\/(purchases|suppliers|correct)|\/expenses\/(salary|advance)|\/incentives\/pay|\/interfirm\/(receive|pay|[0-9a-f-]{36})/.test(u)) problems.push(`${st.name}: ${u} showed "no access" although their menu offers ${area}`);
         // Words that must not appear anywhere in a page (its HTML and the data streamed with it): the old
         // product name always (the app is "Viraj Agro Products"), plus PAGES_FORBID="acdri|auto ?cluster".
         // The dev server's debug info carries this project's folder path (which has the old name in it);

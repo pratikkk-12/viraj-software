@@ -94,6 +94,12 @@ export function DispatchPanel({ saleId, buyer }: { saleId: string; buyer: string
   );
 }
 
+/** Paid, Part paid or Unpaid (never colour alone: the word is the chip). */
+export function PayChip({ status }: { status: "Paid" | "Part paid" | "Unpaid" }) {
+  const cls = status === "Paid" ? "bg-emerald-100 text-emerald-900" : status === "Part paid" ? "bg-amber-100 text-amber-900" : "bg-slate-100 text-slate-900";
+  return <span className={`rounded-full px-2.5 py-0.5 text-sm font-semibold ${cls}`}>{status}</span>;
+}
+
 export function ReceivedChip({ got, sent }: { got: number; sent: number }) {
   const done = got >= sent;
   return (

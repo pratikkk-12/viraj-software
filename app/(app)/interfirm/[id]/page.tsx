@@ -8,7 +8,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/common/page-header";
-import { DispatchPanel, LinkChip, ReceivedChip } from "@/components/interfirm/interfirm-actions";
+import { DispatchPanel, PayChip, LinkChip, ReceivedChip } from "@/components/interfirm/interfirm-actions";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { STATUS_WORDS, UnitStatusChip } from "@/components/units/unit-bits";
@@ -61,6 +61,8 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
           <span className="rounded-full bg-secondary px-2.5 py-0.5 text-sm font-medium">Interfirm</span>
           <LinkChip saleId={s.id} status={s.link.status} error={s.link.error} canRetry={s.canAct} />
           {s.dispatch ? <ReceivedChip got={s.progress.got} sent={s.progress.sent} /> : <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-sm font-medium text-amber-900">Not dispatched yet</span>}
+          {s.pay ? <PayChip status={s.pay.status} /> : null}
+          {s.pay && s.pay.status !== "Paid" ? <span className="text-sm text-muted-foreground">Still due {formatINR(s.pay.duePaise)}</span> : null}
         </div>
         {s.link.purchase ? (
           <p className="flex flex-wrap items-center gap-2">

@@ -31,6 +31,7 @@ const saleSchema = z.object({
   payments: paymentRowsSchema.max(10).nullish(),
   terms: termsChoiceSchema.nullish(),
   soldByEmployeeId: z.string().uuid().nullish(),
+  useBookingPaise: z.number().int().min(0).nullish(),
   lines: z
     .array(
       z.object({
@@ -55,6 +56,7 @@ export async function saveAndDeliverAction(input: SaleFormInput): Promise<Result
     const v = saleSchema.parse(input);
     // Money received now needs "Receive payments" too (checked here, not just by hiding the rows).
     if (v.payments?.length && !can(g.me, "payments.receive")) return { ok: false, message: denyMessage("payments.receive") };
+    if (v.useBookingPaise && !can(g.me, "bookings.manage")) return { ok: false, message: denyMessage("bookings.manage") };
     if (v.terms?.lines && !can(g.me, "terms.edit_on_document")) return { ok: false, message: denyMessage("terms.edit_on_document") };
     const firm = await actingFirm();
     const r = await saveAndDeliverSale(db, { ...v, lines: v.lines.map((l) => ({ ...l, gstPct: l.gstPct || null })), payments: v.payments ?? null, firmId: firm.id, by: { userId: g.me.id, name: g.me.name } });

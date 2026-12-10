@@ -6,6 +6,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { db } from "@/db";
+import { dueSql } from "@/db/bill-due";
 import { can } from "@/lib/auth/can";
 import { need } from "@/lib/auth/guard";
 import { getFirmContext } from "@/lib/firm-context";
@@ -135,9 +136,9 @@ export async function getDashboard(f: { from: string; to: string }) {
         coalesce(sum(st.qty_on_hand), 0) as qty, coalesce(sum(st.qty_in_transit), 0) as transit,
         coalesce(sum(round(st.qty_on_hand * st.avg_cost * 100)), 0) as value
       from inv_stock st join inv_items i on i.id = st.item_id where ${inFirms("st.firm_id", ids)} group by 1`),
-    // Interfirm balances from finalised interfirm invoices (settlement comes with Firm accounts).
+    // Interfirm balances: what is still due on each interfirm bill (after payments and credit notes).
     db.execute<{ seller: string; buyer: string; total: string }>(sql`
-      select s.firm_id as seller, s.buyer_firm_id as buyer, sum(s.total_paise) as total from sales s
+      select s.firm_id as seller, s.buyer_firm_id as buyer, sum(${dueSql("s")}) as total from sales s
       where s.kind = 'INTERFIRM' and s.status = 'FINAL' and (${inFirms("s.firm_id", ids)} or ${inFirms("s.buyer_firm_id", ids)})
       group by 1, 2`),
     // An advance is not an expense (the employee owes it back); salaries count only for payroll.view.

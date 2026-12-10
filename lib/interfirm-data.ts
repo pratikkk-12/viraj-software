@@ -7,6 +7,7 @@ import "server-only";
 import { termsForForm } from "@/lib/terms-data";
 import { einvPanel } from "@/lib/einvoice-data";
 import { correctionsOf } from "@/lib/corrections-data";
+import { dueSql, paidSql } from "@/db/bill-due";
 import { ewbPanel, ewbSaleArgs } from "@/lib/ewaybill-data";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { connection } from "next/server";
@@ -26,8 +27,8 @@ export async function listInterfirm() {
   const me = await need(["interfirm.bill", "stock.receive", "suppliers.view"]);
   const ctx = await getFirmContext();
   const money = can(me, "interfirm.bill") || can(me, "money.stock_costs");
-  const rows = await db.execute<{ id: string; invoice_no: string; invoice_date: string; firm_id: string; buyer_firm_id: string; total_paise: string; link_status: string | null; dispatched_at: string | null; sent: string; got: string }>(sql`
-    select s.id, s.invoice_no, s.invoice_date::text, s.firm_id, s.buyer_firm_id, s.total_paise, s.link_status, s.dispatched_at::text,
+  const rows = await db.execute<{ id: string; invoice_no: string; invoice_date: string; firm_id: string; buyer_firm_id: string; total_paise: string; link_status: string | null; dispatched_at: string | null; sent: string; got: string; status: string; due: string; paid: string }>(sql`
+    select s.id, s.invoice_no, s.invoice_date::text, s.firm_id, s.buyer_firm_id, s.total_paise, s.link_status, s.dispatched_at::text, s.status::text, ${dueSql("s")} as due, ${paidSql("s")} as paid,
       (select coalesce(sum(qty), 0) from sale_lines l where l.sale_id = s.id) as sent,
       (select coalesce(sum(qty), 0) from shipment_receipts r where r.sale_id = s.id) as got
     from sales s
@@ -48,7 +49,13 @@ export async function listInterfirm() {
     dispatched: !!r.dispatched_at,
     sent: Number(r.sent),
     got: Number(r.got),
+    cancelled: r.status === "CANCELLED",
+    pay: money ? payStatus(Number(r.due), Number(r.paid)) : null,
   }));
+}
+/** Paid, Part paid or Unpaid (from what is still due and what was received). */
+export function payStatus(duePaise: number, paidPaise: number): "Paid" | "Part paid" | "Unpaid" {
+  return duePaise <= 0 ? "Paid" : paidPaise > 0 ? "Part paid" : "Unpaid";
 }
 export type InterfirmRow = Awaited<ReturnType<typeof listInterfirm>>[number];
 
@@ -77,6 +84,7 @@ export async function getInterfirmSale(id: string) {
     invoiceNo: s.invoiceNo,
     cancelled: s.status === "CANCELLED" ? { reason: s.cancelReason ?? "", by: s.cancelledByName } : null,
     corrections,
+    pay: s.status === "CANCELLED" ? null : { status: payStatus(corrections.duePaise, corrections.receivedPaise), duePaise: Math.max(0, corrections.duePaise), paidPaise: corrections.receivedPaise },
     invoiceDate: s.invoiceDate,
     seller: { id: seller.id, shortName: seller.shortName, legalName: seller.legalName, gstin: seller.gstin, address: seller.address },
     buyer: { id: buyer.id, shortName: buyer.shortName, legalName: buyer.legalName, gstin: buyer.gstin, address: buyer.address },

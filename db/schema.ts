@@ -1658,9 +1658,15 @@ export const receipts = pgTable(
     reversedAt: timestamp("reversed_at", { withTimezone: true }),
     reverseReason: text("reverse_reason"),
     reversedByName: text("reversed_by_name"),
+    /** A booking amount taken from this customer (no bill yet). */
+    customerId: uuid("customer_id").references(() => customers.id),
+    isBooking: boolean("is_booking").notNull().default(false),
+    /** Money from another firm: one receipt per interfirm bill it paid (same reference). */
+    interfirmPaymentId: uuid("interfirm_payment_id").references((): AnyPgColumn => interfirmPayments.id),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    index("receipts_interfirm_payment_idx").on(t.interfirmPaymentId),
     uniqueIndex("receipts_firm_no_idx").on(t.firmId, t.receiptNo),
     uniqueIndex("receipts_legacy_idx").on(t.legacyPaymentId),
     index("receipts_sale_idx").on(t.saleId),
@@ -2483,3 +2489,33 @@ export const supplierReturns = pgTable(
   },
   (t) => [uniqueIndex("supplier_returns_no_idx").on(t.firmId, t.returnNo)],
 );
+
+/**
+ * "Pay Main Branch": one firm paying another for interfirm bills, oldest first. Saved in the paying
+ * firm; the receiving firm gets one receipt per bill (receipts.interfirm_payment_id), same reference.
+ */
+export const interfirmPayments = pgTable(
+  "interfirm_payments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    payerFirmId: uuid("payer_firm_id")
+      .notNull()
+      .references(() => firms.id),
+    payeeFirmId: uuid("payee_firm_id")
+      .notNull()
+      .references(() => firms.id),
+    paymentNo: text("payment_no").notNull(),
+    paidOn: date("paid_on").notNull(),
+    amountPaise: paise("amount_paise").notNull(),
+    mode: text("mode").notNull(),
+    fromBankAccountId: uuid("from_bank_account_id").references(() => bankAccounts.id),
+    toBankAccountId: uuid("to_bank_account_id").references(() => bankAccounts.id),
+    reference: text("reference"),
+    /** The bills it paid: [{ saleId, invoiceNo, amountPaise }]. */
+    bills: jsonb("bills").$type<{ saleId: string; invoiceNo: string; amountPaise: number }[]>().notNull(),
+    createdByName: text("created_by_name"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("interfirm_payments_no_idx").on(t.payerFirmId, t.paymentNo), index("interfirm_payments_pair_idx").on(t.payerFirmId, t.payeeFirmId)],
+);
+export type InterfirmPayment = typeof interfirmPayments.$inferSelect;

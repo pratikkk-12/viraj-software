@@ -2,7 +2,7 @@
  * "Coming soon" modules: shown in the sidebar and on /soon/<slug> so people can see the full plan.
  * Nothing here is a working feature and nothing touches the database.
  */
-import { BookOpen, Building2, FileCheck2, FlaskConical, Globe, GraduationCap, Landmark, LayoutDashboard, Lightbulb, RefreshCw, ShoppingCart, Wrench, type LucideIcon } from "lucide-react";
+import { BookOpen, Building2, FileCheck2, FlaskConical, Globe, GraduationCap, LayoutDashboard, Lightbulb, RefreshCw, ShoppingCart, Wrench, type LucideIcon } from "lucide-react";
 import { isModuleOn, moduleOfPath } from "./modules";
 
 /** The shape of the faded sketch on the module's page (grey placeholders only, no data). */
@@ -146,28 +146,12 @@ export const COMING_SOON: ComingSoonModule[] = [
 
 // ---- A machinery dealer with several firms (DEMO_COMPANY=viraj) -----------------------------------
 
-const SALES = { label: "Sales", href: "/sales" };
 const INTERFIRM = { label: "Interfirm", href: "/interfirm" };
 const STOCK = { label: "Stock", href: "/inventory" };
 const WARRANTY = { label: "Warranty", href: "/warranty" };
 const EXPENSES = { label: "Expenses", href: "/expenses" };
 
 export const DEALER_COMING_SOON: ComingSoonModule[] = [
-  {
-    slug: "receipts-refunds",
-    name: "Refunds, customer advances, interfirm settlement & bank matching",
-    icon: Landmark,
-    summary: "Money that isn't a plain payment on a bill, kept apart from the original sale.",
-    bullets: [
-      "Linked cash refund with approval and customer acknowledgement",
-      "Customer advance before the bill, used against the bill later",
-      "Interfirm settlement between your firms",
-      "Bank statement matching against receipts",
-      "“Eligibility review” status",
-    ],
-    worksWith: [SALES, soon("firm-accounts", "Firm accounts")],
-    sketch: "approvals",
-  },
   {
     slug: "firm-accounts",
     name: "Firm accounts & ledgers",

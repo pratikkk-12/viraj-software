@@ -63,7 +63,7 @@ export async function listFirms(db: DB | Tx, opts: { activeOnly?: boolean } = {}
 }
 
 /** Series named by the firm's code: receipts (B2/RCT/...), service visits (B3/SV/...), crane jobs (MB/CRN/...). */
-export type CodeSeries = "RCT" | "SV" | "CRN";
+export type CodeSeries = "RCT" | "SV" | "CRN" | "PAY";
 
 /** The next number in a firm's series, e.g. "B2/2026-27/0081" (sales), "B2/DN/2026-27/0012" or "B2/RCT/2026-27/0001". */
 export async function nextFirmNumber(tx: Tx | DB, firm: StockFirm, series: "SALE" | "PUR" | "DN" | "EXP" | CodeSeries, date: string): Promise<{ no: string; fy: string; seq: number }> {

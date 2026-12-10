@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { ArrowLeftRight, PackageCheck, Plus } from "lucide-react";
+import { ArrowLeftRight, PackageCheck, Plus, Wallet } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Can } from "@/components/auth/permissions-provider";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
-import { ReceivedChip } from "@/components/interfirm/interfirm-actions";
+import { PayChip, ReceivedChip } from "@/components/interfirm/interfirm-actions";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDate } from "@/lib/format";
@@ -29,6 +29,13 @@ export default function InterfirmPage() {
               <Button asChild size="lg" variant="outline">
                 <Link href="/interfirm/receive">
                   <PackageCheck aria-hidden /> Receive stock
+                </Link>
+              </Button>
+            </Can>
+            <Can perm="interfirm.pay">
+              <Button asChild size="lg" variant="outline">
+                <Link href="/interfirm/pay">
+                  <Wallet aria-hidden /> Pay another firm
                 </Link>
               </Button>
             </Can>
@@ -67,7 +74,8 @@ async function Body() {
                 {formatDate(r.date)} · {r.seller} → {r.buyer}
               </span>
             </span>
-            {r.dispatched ? <ReceivedChip got={r.got} sent={r.sent} /> : <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-sm font-medium text-amber-900">Not dispatched</span>}
+            {r.cancelled ? <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-sm font-semibold text-red-900">Cancelled</span> : r.dispatched ? <ReceivedChip got={r.got} sent={r.sent} /> : <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-sm font-medium text-amber-900">Not dispatched</span>}
+            {r.pay && !r.cancelled ? <PayChip status={r.pay} /> : null}
             <span className="font-semibold sm:w-36 sm:text-right">{r.totalPaise != null ? formatINR(r.totalPaise) : ""}</span>
           </Link>
         </li>

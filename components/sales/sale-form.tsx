@@ -4,12 +4,13 @@ import { Loader2, Plus, ScanLine, Trash2, Truck, Wallet, X } from "lucide-react"
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { useMe } from "@/components/auth/permissions-provider";
+import { useCan, useMe } from "@/components/auth/permissions-provider";
 import { Field, FormSection } from "@/components/forms/field";
 import { ScanBox } from "@/components/scan/scan-box";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { saveAndDeliverAction } from "@/lib/actions/sales";
+import { bookingBalanceAction } from "@/lib/actions/money";
 import { checkUnitForSaleAction } from "@/lib/actions/scan";
 import { formatINR } from "@/lib/pricing";
 import { isIntraState, stateFromGstin } from "@/lib/firms";
@@ -35,6 +36,7 @@ const rupees = (paise: number | null | undefined) => (paise != null ? String(pai
 export function SaleForm({ data, startSerial }: { data: Data; startSerial?: string }) {
   const router = useRouter();
   const me = useMe();
+  const canBook = useCan()("bookings.manage");
   const [pending, start] = useTransition();
   const [customer, setCustomer] = useState<PickedCustomer | null>(null);
   const [lines, setLines] = useState<Line[]>([]);
@@ -43,6 +45,17 @@ export function SaleForm({ data, startSerial }: { data: Data; startSerial?: stri
   const [deliveredBy, setDeliveredBy] = useState(me.name ?? "");
   const [soldBy, setSoldBy] = useState(data.soldByDefault ?? "");
   const [payRows, setPayRows] = useState<PaymentRow[]>(() => [newPaymentRow()]);
+  // "Use booking amount ₹X": the customer's booking balance in this firm, looked up when the customer is chosen.
+  const [booking, setBooking] = useState<{ customerId: string; balancePaise: number } | null>(null);
+  const [useBooking, setUseBooking] = useState(false);
+  useEffect(() => {
+    if (!customer || !data.firm || !canBook) return;
+    let live = true;
+    void bookingBalanceAction(data.firm.id, customer.id).then((r) => live && setBooking(r.ok ? { customerId: customer.id, balancePaise: r.data.balancePaise } : null));
+    return () => {
+      live = false;
+    };
+  }, [customer, data.firm, canBook]);
   const [terms, setTerms] = useState<TermsValue>(() => initialTerms(data.terms.sets));
   const [key, setKey] = useState(newRequestKey);
   const [error, setError] = useState<string | null>(null);
@@ -82,6 +95,8 @@ export function SaleForm({ data, startSerial }: { data: Data; startSerial?: stri
     return tradeTotals(lines.map((l) => ({ qty: qtyOf(l), ratePaise: rupeesToPaise(l.rate)!, discountPaise: rupeesToPaise(l.discount) ?? 0, gstPct: l.gstPct || item(l.itemId)?.gstPct || "18" })), intra);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lines, intra]);
+  const bookingLeft = booking && customer && booking.customerId === customer.id ? booking.balancePaise : 0;
+  const bookingUsed = useBooking && totals ? Math.min(bookingLeft, totals.totalPaise) : 0;
 
   const save = () => {
     setError(null);
@@ -93,7 +108,7 @@ export function SaleForm({ data, startSerial }: { data: Data; startSerial?: stri
       if (!it) return setError(`Line ${n + 1}: please choose the product.`);
       if (rupeesToPaise(l.rate) == null) return setError(`Line ${n + 1} (${it.name}): please enter the selling price before GST.`);
     }
-    const payProblem = data.canReceive ? rowsProblem(payRows, totals?.totalPaise ?? null) : null;
+    const payProblem = data.canReceive ? rowsProblem(payRows, totals ? totals.totalPaise - bookingUsed : null) : null;
     if (payProblem) return setError(payProblem);
     const payments = data.canReceive ? rowsToLines(payRows) : [];
     start(async () => {
@@ -103,6 +118,7 @@ export function SaleForm({ data, startSerial }: { data: Data; startSerial?: stri
         delivery: { deliveryDate, deliveryNo: deliveryNo || null, deliveredBy: deliveredBy || null },
         soldByEmployeeId: soldBy || null,
         payments: payments.length ? payments : null,
+        useBookingPaise: bookingUsed || null,
         terms: data.terms.sets.length ? terms : null,
         lines: lines.map((l) => {
           const it = item(l.itemId)!;
@@ -216,9 +232,19 @@ export function SaleForm({ data, startSerial }: { data: Data; startSerial?: stri
 
       <TermsPicker sets={data.terms.sets} canEdit={data.terms.canEdit} value={terms} onChange={setTerms} disabled={pending} />
 
+      {bookingLeft > 0 && totals ? (
+        <label className="flex min-h-14 items-center gap-3 rounded-2xl border bg-card p-4 text-base">
+          <input type="checkbox" className="size-6" checked={useBooking} onChange={(e) => setUseBooking(e.target.checked)} />
+          <span>
+            Use booking amount <strong>{formatINR(Math.min(bookingLeft, totals.totalPaise))}</strong>
+            <span className="block text-sm text-muted-foreground">The customer has {formatINR(bookingLeft)} of booking amount in {data.firm.shortName}. It counts as received on this bill.</span>
+          </span>
+        </label>
+      ) : null}
+
       {data.canReceive ? (
         <FormSection title="Payment received now" description="Optional: one bill can be paid in parts, by different payment modes. Leave the amount empty if nothing is paid now; the full amount stays due." icon={<Wallet className="size-5" />}>
-          <PaymentRows rows={payRows} onChange={setPayRows} totalPaise={totals?.totalPaise ?? null} bankOptions={data.bankOptions} disabled={pending} />
+          <PaymentRows rows={payRows} onChange={setPayRows} totalPaise={totals ? totals.totalPaise - bookingUsed : null} bankOptions={data.bankOptions} disabled={pending} />
         </FormSection>
       ) : null}
 

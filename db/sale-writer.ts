@@ -26,6 +26,7 @@ import { addSaleIncentives, checkSoldBy } from "./incentive-writer";
 import { once } from "./request-key";
 import { resolveTerms, termsColumns, type TermsChoice } from "./terms-writer";
 import { overpaidMessage, postReceipt } from "./receipt-writer";
+import { useBookingOnSale } from "./booking-amount-writer";
 import { assertOpenMonth } from "./bill-due";
 import { UserFacingError } from "./quote-writer";
 import { customers, saleLines, sales, saleUnits, serialUnits, warranties } from "./schema";
@@ -54,6 +55,8 @@ export interface SaleInput {
   payments?: PaymentLine[] | null;
   /** The employee who sold it (earns the incentives from the rules on the invoice date). */
   soldByEmployeeId?: string | null;
+  /** "Use booking amount": this much of the customer's booking balance in the firm counts as received. */
+  useBookingPaise?: number | null;
   by?: { userId?: string | null; name?: string | null };
   requestKey?: string | null;
 }
@@ -121,7 +124,9 @@ export async function saveAndDeliverSale(db: DB | Tx, input: SaleInput, opts: { 
       } catch (e) {
         throw new UserFacingError(e instanceof Error ? e.message : "Please check the lines.");
       }
-      if (input.payments?.length && linesTotal(input.payments) > totals.totalPaise) throw new UserFacingError(overpaidMessage(totals.totalPaise));
+      const bookingPaise = Math.max(0, input.useBookingPaise ?? 0);
+      if (bookingPaise > totals.totalPaise) throw new UserFacingError(`The booking amount used can be at most the bill total (${overpaidMessage(totals.totalPaise).replace(/^Only /, "").replace(/ is due on this bill\.$/, "")}).`);
+      if (input.payments?.length && linesTotal(input.payments) > totals.totalPaise - bookingPaise) throw new UserFacingError(overpaidMessage(totals.totalPaise - bookingPaise));
 
       await assertOpenMonth(tx, firm.id, invoiceDate, "This bill");
       const num = await nextFirmNumber(tx, firm, "SALE", invoiceDate);
@@ -195,9 +200,10 @@ export async function saveAndDeliverSale(db: DB | Tx, input: SaleInput, opts: { 
       }
       const earned = soldBy ? await addSaleIncentives(tx, { id: sale.id, firmId: firm.id, invoiceNo: num.no, invoiceDate }, soldBy, savedLines, input.by) : [];
       // The new bill is already ours alone (inserted in this transaction), so nothing else can pay it meanwhile.
-      const receipt = input.payments?.length ? await postReceipt(tx, { firm, saleId: sale.id, duePaise: totals.totalPaise, label: num.no }, { lines: input.payments, receivedOn: invoiceDate }, { by: input.by, today, at }) : null;
+      const usedBooking = bookingPaise ? await useBookingOnSale(tx, { firmId: firm.id, customerId: cust.id, saleId: sale.id, invoiceNo: num.no, amountPaise: bookingPaise, date: invoiceDate, by: input.by }) : 0;
+      const receipt = input.payments?.length ? await postReceipt(tx, { firm, saleId: sale.id, duePaise: totals.totalPaise - usedBooking, label: num.no }, { lines: input.payments, receivedOn: invoiceDate }, { by: input.by, today, at }) : null;
       await reportActivity(tx, { area: "Sales", action: "sold", summary: `Sale ${num.no} to ${cust.companyName} (${firm.shortName}), delivered ${deliveryNo}`, entityType: "sale", entityId: sale.id });
-      return { id: sale.id, invoiceNo: num.no, deliveryNo, totalPaise: totals.totalPaise, warranties: warrantyCount, receiptId: receipt?.id ?? null, receiptNo: receipt?.receiptNo ?? null, ewayBillNeeded: ewb.needed, incentives: earned.length };
+      return { id: sale.id, invoiceNo: num.no, deliveryNo, totalPaise: totals.totalPaise, warranties: warrantyCount, receiptId: receipt?.id ?? null, receiptNo: receipt?.receiptNo ?? null, bookingUsedPaise: usedBooking, ewayBillNeeded: ewb.needed, incentives: earned.length };
     }),
   );
 }

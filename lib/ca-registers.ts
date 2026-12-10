@@ -61,16 +61,16 @@ export async function caRegisters(conn: Conn, p: CaPeriod) {
     order by f.sort_order, e.expense_date, e.expense_no`);
   const receipts = await q<{ firm: string; no: string; date: string; what: string; party: string; mode: string; bank: string | null; reference: string | null; amount_paise: string }>(sql`
     select f.short_name as firm, r.receipt_no as no, r.received_on::text as date,
-      coalesce(s.invoice_no, cj.job_no, '') as what, coalesce(s.buyer->>'name', cj.party_name, '') as party,
+      coalesce(s.invoice_no, cj.job_no, case when r.is_booking then 'Booking amount' end, '') as what, coalesce(s.buyer->>'name', cj.party_name, bc.company_name, '') as party,
       l.mode::text, b.nickname as bank, l.reference, l.amount_paise
     from receipt_lines l join receipts r on r.id = l.receipt_id join firms f on f.id = r.firm_id
-      left join sales s on s.id = r.sale_id left join crane_jobs cj on cj.id = r.crane_job_id left join bank_accounts b on b.id = l.bank_account_id
+      left join sales s on s.id = r.sale_id left join crane_jobs cj on cj.id = r.crane_job_id left join customers bc on bc.id = r.customer_id left join bank_accounts b on b.id = l.bank_account_id
     where r.firm_id in (${F}) and r.reversed_at is null and r.received_on between ${p.from} and ${p.to}
     union all
-    select f.short_name, x.refund_no, x.refunded_on::text, coalesce(s.invoice_no, ''), coalesce(s.buyer->>'name', ''),
+    select f.short_name, x.refund_no, x.refunded_on::text, coalesce(s.invoice_no, 'Booking amount'), coalesce(s.buyer->>'name', xc.company_name, ''),
       l->>'mode', b.nickname, l->>'reference', -(l->>'amountPaise')::bigint
     from refunds x cross join lateral jsonb_array_elements(x.lines) l join firms f on f.id = x.firm_id
-      left join sales s on s.id = x.sale_id left join bank_accounts b on b.id = (l->>'bankAccountId')::uuid
+      left join sales s on s.id = x.sale_id left join customers xc on xc.id = x.customer_id left join bank_accounts b on b.id = (l->>'bankAccountId')::uuid
     where x.firm_id in (${F}) and x.refunded_on between ${p.from} and ${p.to}
     order by 1, 3, 2`);
   const stock = await q<{ firm: string; item: string; unit: string | null; open_qty: string; open_value: string; in_qty: string; in_value: string; out_qty: string; out_value: string }>(sql`

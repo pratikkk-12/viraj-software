@@ -31,6 +31,8 @@ import { monthsBefore, type Job } from "../lib/payroll";
 import { saveCountLine, startCount } from "../db/count-writer";
 import { completeCount } from "../db/stock-writer";
 import { cancelBill, createNote } from "../db/correction-writer";
+import { openInterfirmBills, payFirm } from "../db/interfirm-pay-writer";
+import { takeBooking } from "../db/booking-amount-writer";
 import * as s from "../db/schema";
 import { addDays, todayInIndia } from "../lib/tickets";
 import { EMPTY_ITEM_FORM, EMPTY_SUPPLIER_FORM } from "../lib/validation/inventory";
@@ -618,6 +620,26 @@ export async function virajCorrections(db: DB | Tx, x: VirajContext) {
   x.log(`  Corrections: bill ${cancelled || "none"} cancelled; return ${returned || "none"}; RT-102 still In transit.`);
 }
 
+/** Money between firms and from customers: Branch 2 paid ₹50,000 of what it owes Main Branch; one farmer left a booking amount at Branch 2. */
+export async function virajMoney(db: DB | Tx, x: VirajContext) {
+  const by = { name: "Sneha Kulkarni" };
+  const bills = await openInterfirmBills(db, x.firms.B2.id, x.firms.MB.id);
+  let paid = "";
+  if (bills.length) {
+    // Part of the oldest bill (the RT-101/RT-102 one), so it shows Part paid and RT-102 can still be sent back.
+    const amount = Math.min(50_000_00, bills[0].duePaise);
+    const r = await payFirm(db as DB, { payerFirmId: x.firms.B2.id, payeeFirmId: x.firms.MB.id, amountPaise: amount, mode: "RTGS", fromBankAccountId: x.banks.B2[0], toBankAccountId: x.banks.MB[0], reference: "UTR2026112001", date: addDays(x.today, -5) }, { by, today: x.today });
+    paid = `${r.paymentNo} (${r.bills.map((b) => b.invoiceNo).join(", ")})`;
+  }
+  const [farmer] = await db.select().from(s.customers).where(sql`${s.customers.village} is not null and ${s.customers.gstin} is null`).orderBy(s.customers.companyName).limit(1);
+  let booked = "";
+  if (farmer) {
+    const t = await takeBooking(db as DB, { firmId: x.firms.B2.id, customerId: farmer.id, forWhat: "Rotavator 7 ft, delivery after harvest", lines: [{ mode: "CASH", amountPaise: 10_000_00 }], date: addDays(x.today, -7) }, { by: { name: "Priya Shinde" }, today: x.today });
+    booked = `${farmer.companyName} ₹10,000 (${t.receiptNo})`;
+  }
+  x.log(`  Money: Branch 2 paid Main Branch ${paid || "nothing"}; booking amount: ${booked || "none"}.`);
+}
+
 export async function virajCrane(db: DB | Tx, x: VirajContext) {
   const rnd = seeded(20260720);
   const crane = await saveCrane(db as DB, null, { firmId: x.firms.MB.id, name: "Crane 1", vehicleNo: "MH 42 T 9090" });
@@ -857,6 +879,8 @@ export async function loadVirajDemo(db: DB | Tx, opts: { log?: (m: string) => vo
   await virajPayroll(db, x);
   log("Corrections (a cancelled bill and a return)...");
   await virajCorrections(db, x);
+  log("Interfirm payment and a booking amount...");
+  await virajMoney(db, x);
   // A stock count done at Branch 3 last month (the spares shelf).
   const c = await startCount(db, { firmId: x.firms.B3.id, categoryId: (await db.select().from(s.invCategories).where(eq(s.invCategories.name, "Spare parts")))[0].id }, { today: addDays(x.today, -30) });
   for (const l of await db.select().from(s.invCountLines).where(eq(s.invCountLines.countId, c.id))) await saveCountLine(db, l.id, l.systemQty);
