@@ -48,7 +48,7 @@ export async function craneReport(f: CraneFilters) {
           .where(and(inArray(craneJobs.craneId, ids), sql`${craneJobs.jobDate} between ${f.from} and ${f.to}`))
           .orderBy(desc(craneJobs.jobDate), desc(craneJobs.jobNo)),
         db.execute<{ job_id: string; paid: string }>(sql`
-          select r.crane_job_id as job_id, sum(r.total_paise) as paid from receipts r join crane_jobs j on j.id = r.crane_job_id
+          select r.crane_job_id as job_id, sum(r.total_paise) as paid from receipts r join crane_jobs j on j.id = r.crane_job_id and r.reversed_at is null
           where j.crane_id = any(${sql.param(ids)}::uuid[]) and j.job_date between ${f.from} and ${f.to} group by 1`),
         db.execute<{ crane_id: string; category: string; total: string }>(sql`
           select crane_id, category, sum(amount_paise) as total from expenses
@@ -186,7 +186,7 @@ export async function craneIncome(ids: string[], from: string, to: string) {
   const [r] = (
     await db.execute<{ income: string; jobs: string; paid: string }>(sql`
       select coalesce(sum(j.amount_paise), 0) as income, count(*) as jobs, coalesce(sum(p.paid), 0) as paid
-      from crane_jobs j left join (select crane_job_id, sum(total_paise) as paid from receipts where crane_job_id is not null group by 1) p on p.crane_job_id = j.id
+      from crane_jobs j left join (select crane_job_id, sum(total_paise) as paid from receipts where crane_job_id is not null and reversed_at is null group by 1) p on p.crane_job_id = j.id
       where ${inFirms("j.firm_id", ids)} and j.job_date between ${from} and ${to}`)
   ).rows;
   return { incomePaise: Number(r?.income ?? 0), jobs: Number(r?.jobs ?? 0), duePaise: Number(r?.income ?? 0) - Number(r?.paid ?? 0) };

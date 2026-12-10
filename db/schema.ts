@@ -41,9 +41,9 @@ export const customerStatusEnum = pgEnum("customer_status", ["DRAFT", "ACTIVE"])
 export const quotationStatusEnum = pgEnum("quotation_status", ["DRAFT", "SENT", "ACCEPTED", "REJECTED"]);
 export const ticketStageEnum = pgEnum("ticket_stage", ["WAITING_PO", "BILLING", "PAYMENT", "PAID", "CANCELLED"]);
 export const fileKindEnum = pgEnum("file_kind", ["PO", "INVOICE", "BILL", "JOB", "PHOTO", "VISIT", "CRANE", "VOICE"]);
-export const unitStatusEnum = pgEnum("unit_status", ["AVAILABLE", "RESERVED", "IN_TRANSIT", "SOLD"]);
+export const unitStatusEnum = pgEnum("unit_status", ["AVAILABLE", "RESERVED", "IN_TRANSIT", "SOLD", "LOST", "RETURNED"]);
 export const saleKindEnum = pgEnum("sale_kind", ["RETAIL", "INTERFIRM"]);
-export const saleStatusEnum = pgEnum("sale_status", ["DRAFT", "FINAL"]);
+export const saleStatusEnum = pgEnum("sale_status", ["DRAFT", "FINAL", "CANCELLED"]);
 export const expenseStatusEnum = pgEnum("expense_status", ["PENDING", "APPROVED", "REJECTED"]);
 export const paymentModeEnum = pgEnum("payment_mode", ["BANK", "UPI", "CHEQUE", "CASH"]);
 export const followUpMethodEnum = pgEnum("follow_up_method", ["CALL", "WHATSAPP", "EMAIL", "VISIT", "OTHER"]);
@@ -101,6 +101,8 @@ export const firms = pgTable(
     einvoiceNeeded: boolean("einvoice_needed").notNull().default(false),
     /** Report e-invoices within 30 days (yearly turnover of ₹10 crore or more). */
     einvoiceReport30: boolean("einvoice_report_30").notNull().default(false),
+    /** "GST filed up to" this month (yyyy-mm): nothing dated in it or before can be added, cancelled or corrected. */
+    gstFiledUpTo: text("gst_filed_up_to"),
     isActive: boolean("is_active").notNull().default(true),
     /** The firm existing single-firm records were moved into. Uses the Settings stock number prefixes. */
     isPrimary: boolean("is_primary").notNull().default(false),
@@ -1350,6 +1352,9 @@ export const purchases = pgTable(
     note: text("note"),
     createdBy: uuid("created_by").references(() => appUsers.id),
     createdByName: text("created_by_name"),
+    /** Cancelled together with the interfirm sale it was created from. */
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelReason: text("cancel_reason"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -1471,6 +1476,10 @@ export const sales = pgTable(
     createdBy: uuid("created_by").references(() => appUsers.id),
     createdByName: text("created_by_name"),
     finalisedAt: timestamp("finalised_at", { withTimezone: true }),
+    /** Cancel bill: the bill stays, marked Cancelled (its number is never reused). */
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelReason: text("cancel_reason"),
+    cancelledByName: text("cancelled_by_name"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -1512,10 +1521,12 @@ export const saleUnits = pgTable(
       .notNull()
       .references(() => serialUnits.id),
     kind: saleKindEnum("kind").notNull(),
+    /** Came back (Cancel bill or a return): the unit may be sold again. */
+    returned: boolean("returned").notNull().default(false),
   },
   (t) => [
     primaryKey({ columns: [t.saleLineId, t.unitId] }),
-    uniqueIndex("sale_units_retail_unit_idx").on(t.unitId).where(sql`kind = 'RETAIL'`),
+    uniqueIndex("sale_units_retail_open_unit_idx").on(t.unitId).where(sql`kind = 'RETAIL' and not returned`),
     index("sale_units_unit_idx").on(t.unitId),
   ],
 );
@@ -1564,6 +1575,9 @@ export const warranties = pgTable(
     startRule: text("start_rule").notNull().default("DELIVERY"),
     startDate: date("start_date").notNull(),
     parts: jsonb("parts").$type<SavedWarrantyPart[]>().notNull(),
+    /** Ended early: "Bill cancelled" or "Returned on <date>". */
+    endedOn: date("ended_on"),
+    endReason: text("end_reason"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("warranties_line_unit_idx").on(t.saleLineId, t.unitId), index("warranties_customer_idx").on(t.customerId)],
@@ -1640,6 +1654,10 @@ export const receipts = pgTable(
     createdBy: uuid("created_by").references(() => appUsers.id),
     /** Moved from the old one-line payments (sale_payments.id), so the move runs once. */
     legacyPaymentId: uuid("legacy_payment_id"),
+    /** "Reverse receipt" with a reason: it stops counting; the record stays. */
+    reversedAt: timestamp("reversed_at", { withTimezone: true }),
+    reverseReason: text("reverse_reason"),
+    reversedByName: text("reversed_by_name"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -1847,6 +1865,10 @@ export const expenses = pgTable(
     decidedAt: timestamp("decided_at", { withTimezone: true }),
     createdBy: uuid("created_by").references(() => appUsers.id),
     createdByName: text("created_by_name"),
+    /** "Reverse" with a reason (a wrong expense, salary or advance): it stops counting; the record stays. */
+    reversedAt: timestamp("reversed_at", { withTimezone: true }),
+    reverseReason: text("reverse_reason"),
+    reversedByName: text("reversed_by_name"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     // Salary and "Advance to employee" (payroll.view only). For a salary, amountPaise is salary + incentives
     // (the expense); the advance taken back is paid from what the employee owes, so net paid = amount - taken back.
@@ -1944,7 +1966,7 @@ export const incentives = pgTable(
     index("incentives_employee_idx").on(t.employeeId, t.status),
     // One incentive per completed visit, and one per sale line.
     uniqueIndex("incentives_visit_idx").on(t.serviceVisitId),
-    uniqueIndex("incentives_sale_line_idx").on(t.saleLineId),
+    uniqueIndex("incentives_sale_line_earned_idx").on(t.saleLineId).where(sql`kind = 'SALE'`),
   ],
 );
 export type Incentive = typeof incentives.$inferSelect;
@@ -2322,3 +2344,142 @@ export const signInAttempts = pgTable(
 
 export type AppUser = typeof appUsers.$inferSelect;
 export type Role = typeof roles.$inferSelect;
+
+// ---- Corrections, returns and credit notes ----------------------------------------------------------
+
+/**
+ * Return or price cut (credit note) and Extra charge (debit note), against one saved bill. A note
+ * never edits the bill: it points to it, with a reason, who and when. Interfirm notes also carry the
+ * buying firm's side (both firms always match: one record, one transaction).
+ */
+export const tradeNotes = pgTable(
+  "trade_notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    firmId: uuid("firm_id")
+      .notNull()
+      .references(() => firms.id),
+    /** CREDIT (return or price cut) or DEBIT (extra charge). */
+    noteType: text("note_type").notNull(),
+    /** RETURN (goods back), PRICE_CUT (value only) or EXTRA (debit note). */
+    kind: text("kind").notNull(),
+    noteNo: text("note_no").notNull(),
+    noteDate: date("note_date").notNull(),
+    saleId: uuid("sale_id")
+      .notNull()
+      .references(() => sales.id),
+    customerId: uuid("customer_id").references(() => customers.id),
+    buyerFirmId: uuid("buyer_firm_id").references(() => firms.id),
+    reason: text("reason").notNull(),
+    intraState: boolean("intra_state").notNull(),
+    taxablePaise: paise("taxable_paise").notNull(),
+    cgstPaise: paise("cgst_paise").notNull().default(0),
+    sgstPaise: paise("sgst_paise").notNull().default(0),
+    igstPaise: paise("igst_paise").notNull().default(0),
+    roundOffPaise: paise("round_off_paise").notNull().default(0),
+    totalPaise: paise("total_paise").notNull(),
+    /** REFUND, BOOKING (kept as booking amount), NONE (nothing was paid / interfirm). */
+    money: text("money").notNull().default("NONE"),
+    refundId: uuid("refund_id"),
+    /** Goods back into the seller's stock. */
+    stockDocId: uuid("stock_doc_id").references(() => invDocuments.id),
+    /** Interfirm: units still in transit went back to the seller. */
+    fromTransit: boolean("from_transit").notNull().default(false),
+    termsLines: jsonb("terms_lines").$type<string[]>(),
+    createdByName: text("created_by_name"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("trade_notes_no_idx").on(t.firmId, t.noteNo), index("trade_notes_sale_idx").on(t.saleId)],
+);
+export type TradeNote = typeof tradeNotes.$inferSelect;
+
+export const tradeNoteLines = pgTable(
+  "trade_note_lines",
+  {
+    id: serial("id").primaryKey(),
+    noteId: uuid("note_id")
+      .notNull()
+      .references(() => tradeNotes.id, { onDelete: "cascade" }),
+    /** The bill line it corrects (null for an extra-charge line of its own). */
+    saleLineId: integer("sale_line_id").references(() => saleLines.id),
+    ...tradeLine,
+  },
+  (t) => [index("trade_note_lines_note_idx").on(t.noteId), index("trade_note_lines_sale_line_idx").on(t.saleLineId)],
+);
+
+/** Money paid back to a customer (payment rows, like receipts), for a cancelled bill, a return or a booking amount. */
+export const refunds = pgTable(
+  "refunds",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    firmId: uuid("firm_id")
+      .notNull()
+      .references(() => firms.id),
+    refundNo: text("refund_no").notNull(),
+    refundedOn: date("refunded_on").notNull(),
+    customerId: uuid("customer_id").references(() => customers.id),
+    saleId: uuid("sale_id").references(() => sales.id),
+    noteId: uuid("note_id").references(() => tradeNotes.id),
+    totalPaise: paise("total_paise").notNull(),
+    reason: text("reason").notNull(),
+    lines: jsonb("lines").$type<{ mode: string; amountPaise: number; bankAccountId?: string | null; reference?: string | null }[]>().notNull(),
+    createdByName: text("created_by_name"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("refunds_no_idx").on(t.firmId, t.refundNo)],
+);
+
+/**
+ * Booking amounts per customer per firm, as a ledger: money in (a booking amount taken, or kept from
+ * a cancelled bill or a return) is positive; used on a bill or refunded is negative.
+ */
+export const bookingEntries = pgTable(
+  "booking_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    firmId: uuid("firm_id")
+      .notNull()
+      .references(() => firms.id),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id),
+    /** TAKEN, KEPT_FROM_CANCEL, KEPT_FROM_RETURN, USED, REFUND. */
+    kind: text("kind").notNull(),
+    amountPaise: paise("amount_paise").notNull(),
+    entryDate: date("entry_date").notNull(),
+    /** What it's for ("Rotavator 7 ft, delivery after harvest"). */
+    forWhat: text("for_what"),
+    saleId: uuid("sale_id").references(() => sales.id),
+    noteId: uuid("note_id").references(() => tradeNotes.id),
+    receiptId: uuid("receipt_id").references(() => receipts.id),
+    refundId: uuid("refund_id").references(() => refunds.id),
+    createdByName: text("created_by_name"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("booking_entries_customer_idx").on(t.customerId, t.firmId)],
+);
+
+/** Return to supplier: goods (and serial units) going back on a supplier purchase. */
+export const supplierReturns = pgTable(
+  "supplier_returns",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    firmId: uuid("firm_id")
+      .notNull()
+      .references(() => firms.id),
+    purchaseId: uuid("purchase_id")
+      .notNull()
+      .references(() => purchases.id),
+    returnNo: text("return_no").notNull(),
+    returnDate: date("return_date").notNull(),
+    reason: text("reason").notNull(),
+    /** The supplier's credit note number, when it comes. */
+    supplierCreditNoteNo: text("supplier_credit_note_no"),
+    lines: jsonb("lines").$type<{ itemId: string; name: string; qty: string; ratePaise: number; serials: string[] }[]>().notNull(),
+    valuePaise: paise("value_paise").notNull(),
+    stockDocId: uuid("stock_doc_id").references(() => invDocuments.id),
+    createdByName: text("created_by_name"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("supplier_returns_no_idx").on(t.firmId, t.returnNo)],
+);

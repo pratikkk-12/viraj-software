@@ -32,12 +32,11 @@ describe("module switches", () => {
     expect(moduleOfPath("/u/RT-101")).toBe("scan");
     expect(moduleOfPath("/settings/modules")).toBe("settings");
   });
-  it("Coming soon: the dealer list has 5 modules in order, and hides plans whose modules are all off", () => {
+  it("Coming soon: the dealer list has 4 modules in order, and hides plans whose modules are all off", () => {
     const dealer = visibleComingSoon("dealer", ["sales", "interfirm", "inventory", "warranty", "expenses", "customers"]);
     expect(dealer.map((m) => m.name)).toEqual([
       "Refunds, customer advances, interfirm settlement & bank matching",
       "Firm accounts & ledgers",
-      "Corrections, returns & credit notes",
       "CA registers & exports",
       "Warranty claims to the maker, parts used & paid service bills",
     ]);

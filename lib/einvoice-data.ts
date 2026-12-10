@@ -4,7 +4,7 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { db } from "@/db";
 import { loadEinvBills } from "@/db/einvoice-writer";
-import { einvoices, firms, purchases, sales } from "@/db/schema";
+import { einvoices, firms, purchases, sales, tradeNotes } from "@/db/schema";
 import { can } from "@/lib/auth/can";
 import type { CurrentUser } from "@/lib/auth/current-user";
 import { need } from "@/lib/auth/guard";
@@ -61,10 +61,11 @@ export async function listEinvToMake() {
   await need("einvoice.manage");
   const ctx = await getFirmContext();
   const rows = await db
-    .select({ e: einvoices, kind: sales.kind, buyer: sales.buyer, totalPaise: sales.totalPaise, firm: firms.shortName, report30: firms.einvoiceReport30 })
+    .select({ e: einvoices, saleId: sales.id, kind: sales.kind, buyer: sales.buyer, totalPaise: sql<number>`coalesce(${tradeNotes.totalPaise}, ${sales.totalPaise})`, firm: firms.shortName, report30: firms.einvoiceReport30 })
     .from(einvoices)
     .innerJoin(firms, eq(firms.id, einvoices.firmId))
-    .leftJoin(sales, eq(sales.id, einvoices.saleId))
+    .leftJoin(tradeNotes, eq(tradeNotes.id, einvoices.noteId))
+    .leftJoin(sales, sql`${sales.id} = coalesce(${einvoices.saleId}, ${tradeNotes.saleId})`)
     .where(and(inArray(einvoices.status, EINV_OPEN), inFirms("einvoices.firm_id", ctx.inView)))
     .orderBy(asc(einvoices.docDate), asc(einvoices.docNo));
   const bills = await loadEinvBills(
@@ -82,14 +83,14 @@ export async function listEinvToMake() {
       kind: r.kind ?? "RETAIL",
       firm: r.firm,
       buyer: r.buyer?.name ?? "",
-      totalPaise: r.totalPaise ?? 0,
+      totalPaise: Number(r.totalPaise ?? 0),
       status: r.e.status as EinvStatus,
       statusLabel: EINV_STATUSES[r.e.status as EinvStatus],
       report30: r.report30,
       due: due?.text ?? null,
       withEwb: !!b?.transport,
       problems: b ? einvBillProblems(b) : [],
-      href: r.kind === "INTERFIRM" ? `/interfirm/${r.e.saleId}` : `/sales/${r.e.saleId}`,
+      href: r.kind === "INTERFIRM" ? `/interfirm/${r.saleId}` : `/sales/${r.saleId}`,
     };
   });
   // 30-day firms first, then oldest first.

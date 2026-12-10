@@ -843,12 +843,14 @@ export async function getCount(id: string) {
         missing: expectedUnits.rows.filter((u) => !scannedIds.has(u.id)).map((u) => ({ serialNo: u.serial_no, item: u.item })),
         unexpected: scans.rows
           .filter((x) => !x.unit_id || !expectedIds.has(x.unit_id))
-          .map((x) => ({ serialNo: x.serial_no, item: x.item, why: !x.unit_id ? "No unit has this serial number" : x.status === "SOLD" ? "Recorded as sold" : x.firm_id !== c.firmId ? `Recorded at ${x.firm}` : x.status === "IN_TRANSIT" ? "Recorded as in transit" : "Not part of this count" })),
+          .map((x) => ({ serialNo: x.serial_no, item: x.item, lost: x.status === "LOST" && x.firm_id === c.firmId, why: !x.unit_id ? "No unit has this serial number" : x.status === "LOST" ? "Marked Lost" : x.status === "SOLD" ? "Recorded as sold" : x.firm_id !== c.firmId ? `Recorded at ${x.firm}` : x.status === "IN_TRANSIT" ? "Recorded as in transit" : "Not part of this count" })),
         scanned: scans.rows.map((x) => ({ serialNo: x.serial_no, item: x.item, at: x.scanned_at, byName: x.by_name, expected: !!x.unit_id && expectedIds.has(x.unit_id) })),
       }
     : null;
   return costs(me, await {
     id: c.id,
+    firmId: c.firmId,
+    canCorrect: can(me, "corrections.manage"),
     scan,
     countNo: c.countNo,
     status: c.status,

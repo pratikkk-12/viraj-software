@@ -696,6 +696,14 @@ export async function addTransitFor(tx: Tx, firmId: string, lines: { itemId: str
   await ledger.save(tx);
 }
 
+/** Sent back before it arrived (an interfirm credit note): this firm's In transit goes down; Available doesn't change. */
+export async function removeTransitFor(tx: Tx, firmId: string, lines: { itemId: string; qty: string }[]) {
+  const items = await lockItems(tx, lines.map((l) => l.itemId), firmId);
+  const ledger = new Ledger(items, [], firmId);
+  for (const l of lines) ledger.takeTransit(l.itemId, l.qty);
+  await ledger.save(tx);
+}
+
 /**
  * Stock arriving in a firm from another firm (Receive stock): out of In transit, into Available, at the
  * rate given (the interfirm rate is the buyer's purchase rate). One Stock received record (B2/REC/...).

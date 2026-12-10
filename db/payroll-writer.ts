@@ -22,6 +22,7 @@ import { checkPaymentLines } from "./receipt-writer";
 import { checkPayout, recordPayout } from "./incentive-writer";
 import { insertPayment, lockEmployee } from "./payroll-shared";
 import { once } from "./request-key";
+import { assertOpenMonth } from "./bill-due";
 import { UserFacingError } from "./quote-writer";
 import { appUsers, employees, expensePaymentLines, expenses } from "./schema";
 
@@ -110,6 +111,7 @@ export async function giveAdvance(db: DB, v: AdvanceInput, opts: { by?: PayrollB
       const firm = await resolveFirm(tx, e.firmId);
       const lines = await checkPaymentLines(tx, firm.id, v.payments);
       if (linesTotal(lines) !== v.amountPaise) throw new UserFacingError(`The payment rows add up to ${formatINRShort(linesTotal(lines))}, but the advance is ${formatINRShort(v.amountPaise)}.`);
+      await assertOpenMonth(tx, firm.id, v.date, "This payment");
       const num = await nextFirmNumber(tx, firm, "EXP", v.date);
       const at = opts.at ?? new Date();
       const [row] = await tx
@@ -164,6 +166,7 @@ export async function paySalary(db: DB, v: SalaryInput, opts: { by?: PayrollBy; 
       const lines = net > 0 ? await checkPaymentLines(tx, firm.id, v.payments) : [];
       if (net === 0 && v.payments.some((l) => l.amountPaise > 0)) throw new UserFacingError("Nothing is left to pay: the advance taken back covers it all.");
       if (net > 0 && linesTotal(lines) !== net) throw new UserFacingError(`The payment rows add up to ${formatINRShort(linesTotal(lines))}, but the net paid is ${formatINRShort(net)}.`);
+      await assertOpenMonth(tx, firm.id, v.date, "This payment");
       const num = await nextFirmNumber(tx, firm, "EXP", v.date);
       const at = opts.at ?? new Date();
       const [row] = await tx

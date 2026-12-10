@@ -9,6 +9,7 @@
  *
  * PAGES_FORBID="acdri|auto ?cluster" also fails on any page containing those words (e.g. for a generic demo).
  * PAGES_STATES="shared device" checks only the states whose names contain that text (comma-separated).
+ * PAGES_ONLY="^/sales/,^/inventory/correct" checks only the pages matching those patterns (comma-separated).
  *
  * Runs against the local demo database only (DEMO_MODE=true, a localhost DATABASE_URL). It starts its
  * own dev server, or uses one already running when BASE and DEV_LOG (that server's log file) are set.
@@ -118,9 +119,24 @@ async function main() {
     // Every coming-soon page, not just the first.
     if (key === "/soon/[slug]") for (const m of COMING_SOON.slice(1)) urls.push(`/soon/${m.slug}`);
   }
+  // Corrections: a cancelled bill, a bill with a credit note, and the interfirm sale RT-102 is on (its Return goods form).
+  if (set?.coming_soon_set === "dealer") {
+    for (const q of [
+      sql`select '/sales/' || id as id from sales where kind = 'RETAIL' and status = 'CANCELLED' limit 1`,
+      sql`select case when s.kind = 'INTERFIRM' then '/interfirm/' else '/sales/' end || s.id as id from trade_notes n join sales s on s.id = n.sale_id limit 1`,
+      sql`select '/interfirm/' || sale_id as id from serial_units where serial_no = 'RT-102' and status = 'IN_TRANSIT'`,
+      sql`select '/inventory/correct' as id`,
+    ]) {
+      const u = await one(q);
+      if (u && !urls.includes(u)) urls.push(u);
+    }
+  }
   // A cancelled coming-soon page: old links show the normal "Page not found", with no errors.
   const GONE = "/soon/subsidy";
   if (set?.coming_soon_set === "dealer") urls.push(GONE);
+  // PAGES_ONLY="^/sales/,^/interfirm/" (comma-separated patterns) checks only the pages that match.
+  const onlyUrls = (process.env.PAGES_ONLY ?? "").split(",").map((x) => x.trim()).filter(Boolean).map((x) => new RegExp(x));
+  if (onlyUrls.length) urls.splice(0, urls.length, ...urls.filter((u) => onlyUrls.some((re) => re.test(u))));
 
   // ---- the states ----
   const cookieFrom = (res: Response) =>
@@ -226,7 +242,7 @@ async function main() {
         // Settings tabs each have their own permission: a tab the person's role doesn't have may refuse.
         const tab = area === "/settings" ? [...SETTINGS_TABS].sort((a, b) => b.href.length - a.href.length).find((t) => u === t.href || u.startsWith(`${t.href}/`)) : undefined;
         const tabNotTheirs = !!tab && !!st.perms && !tab.perms.some((p) => st.perms!.includes(p));
-        if (refused && area !== "/" && !tabNotTheirs && body.includes(`href="${area}"`) && !/\/(new|edit|import)(\/|$)|\/insights|\/inventory\/(purchases|suppliers)|\/expenses\/(salary|advance)|\/incentives\/pay|\/interfirm\/(receive|[0-9a-f-]{36})/.test(u)) problems.push(`${st.name}: ${u} showed "no access" although their menu offers ${area}`);
+        if (refused && area !== "/" && !tabNotTheirs && body.includes(`href="${area}"`) && !/\/(new|edit|import)(\/|$)|\/insights|\/inventory\/(purchases|suppliers|correct)|\/expenses\/(salary|advance)|\/incentives\/pay|\/interfirm\/(receive|[0-9a-f-]{36})/.test(u)) problems.push(`${st.name}: ${u} showed "no access" although their menu offers ${area}`);
         // Words that must not appear anywhere in a page (its HTML and the data streamed with it): the old
         // product name always (the app is "Viraj Agro Products"), plus PAGES_FORBID="acdri|auto ?cluster".
         // The dev server's debug info carries this project's folder path (which has the old name in it);

@@ -15,6 +15,7 @@ import { formatINRShort } from "../lib/pricing";
 import { todayInIndia } from "../lib/tickets";
 import type { DB, Tx } from "./client";
 import { nextFirmNumber, resolveFirm } from "./firm-writer";
+import { assertOpenMonth } from "./bill-due";
 import { UserFacingError } from "./quote-writer";
 import { overpaidMessage, postReceipt } from "./receipt-writer";
 import { once } from "./request-key";
@@ -117,6 +118,7 @@ export async function saveCraneJob(db: DB, v: CraneJobInput, opts: { by?: By; re
         const [f] = await tx.select({ kind: files.kind }).from(files).where(eq(files.id, v.photoFileId));
         if (!f || f.kind !== "CRANE") throw new UserFacingError("That photo could not be found. Please upload it again.");
       }
+      await assertOpenMonth(tx, firm.id, v.jobDate, "This crane job");
       const num = await nextFirmNumber(tx, firm, "CRN", v.jobDate);
       const at = opts.at ?? new Date();
       const [job] = await tx
@@ -152,7 +154,7 @@ export async function saveCraneJob(db: DB, v: CraneJobInput, opts: { by?: By; re
 
 /** Received so far on a crane job. */
 export async function receivedOnCraneJob(conn: DB | Tx, jobId: string): Promise<number> {
-  const [{ n }] = await conn.select({ n: sql<string>`coalesce(sum(${receipts.totalPaise}), 0)` }).from(receipts).where(eq(receipts.craneJobId, jobId));
+  const [{ n }] = await conn.select({ n: sql<string>`coalesce(sum(${receipts.totalPaise}), 0)` }).from(receipts).where(and(eq(receipts.craneJobId, jobId), isNull(receipts.reversedAt)));
   return Number(n);
 }
 

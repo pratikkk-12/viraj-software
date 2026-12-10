@@ -2,6 +2,7 @@
  * Receipts and bank accounts for pages. Bank accounts are shown as "SBI Current ••4417" everywhere;
  * the full number only reaches Settings (bank_accounts.manage) and the invoice PDF's bank block.
  */
+import { dueSql } from "@/db/bill-due";
 import "server-only";
 import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { connection } from "next/server";
@@ -71,6 +72,7 @@ async function receiptsWhere(where: SQL) {
     receivedOn: r.receivedOn,
     totalPaise: r.totalPaise,
     by: r.receivedByName,
+    reversed: r.reversedAt ? { at: r.reversedAt.toISOString(), reason: r.reverseReason ?? "", by: r.reversedByName } : null,
     lines: ls
       .filter((x) => x.l.receiptId === r.id)
       .map((x) => ({ mode: x.l.mode, modeLabel: modeLabel(x.l.mode), amountPaise: x.l.amountPaise, bank: x.nickname && x.accountNo ? bankLabel({ nickname: x.nickname, accountNo: x.accountNo }) : null, reference: x.l.reference })),
@@ -106,7 +108,7 @@ export async function listPaymentsReceived(f: PaymentFilters) {
       l.mode, l.amount_paise, l.reference, b.nickname, b.account_no, r.received_by_name as by
     from receipt_lines l join receipts r on r.id = l.receipt_id join firms f on f.id = r.firm_id
     left join sales s on s.id = r.sale_id left join crane_jobs cj on cj.id = r.crane_job_id left join bank_accounts b on b.id = l.bank_account_id
-    where ${inFirms("r.firm_id", ctx.inView)} and r.received_on between ${f.from} and ${f.to}
+    where ${inFirms("r.firm_id", ctx.inView)} and r.received_on between ${f.from} and ${f.to} and r.reversed_at is null
       ${f.mode ? sql`and l.mode = ${f.mode}` : sql``} ${f.bank ? sql`and l.bank_account_id = ${f.bank}::uuid` : sql``}
     order by r.received_on desc, r.receipt_no desc, l.line_no limit 2000`);
   const list = rows.rows.map((r) => ({
@@ -163,11 +165,10 @@ export async function moneyReceivedSummary(ids: string[], from: string, to: stri
   const [recv, due] = await Promise.all([
     db.execute<{ mode: string; total: string }>(sql`
       select l.mode, sum(l.amount_paise) as total from receipt_lines l join receipts r on r.id = l.receipt_id
-      where ${inFirms("r.firm_id", ids)} and r.received_on between ${from} and ${to} and r.sale_id is not null group by 1`),
+      where ${inFirms("r.firm_id", ids)} and r.received_on between ${from} and ${to} and r.sale_id is not null and r.reversed_at is null group by 1`),
     db.execute<{ due: string; bills: string }>(sql`
-      select coalesce(sum(s.total_paise - coalesce(p.paid, 0)), 0) as due, count(*) as bills
-      from sales s left join (select sale_id, sum(total_paise) as paid from receipts where sale_id is not null group by 1) p on p.sale_id = s.id
-      where s.kind = 'RETAIL' and s.status = 'FINAL' and ${inFirms("s.firm_id", ids)} and s.total_paise > coalesce(p.paid, 0)`),
+      select coalesce(sum(d.due), 0) as due, count(*) as bills
+      from (select ${dueSql("s")} as due from sales s where s.kind = 'RETAIL' and s.status = 'FINAL' and ${inFirms("s.firm_id", ids)}) d where d.due > 0`),
   ]);
   const group = (g: ModeGroup) => recv.rows.filter((r) => (modeInfo(r.mode)?.group ?? "Bank") === g).reduce((a, r) => a + Number(r.total), 0);
   return { cashPaise: group("Cash"), upiPaise: group("UPI"), bankPaise: group("Bank"), duePaise: Number(due.rows[0]?.due ?? 0), dueBills: Number(due.rows[0]?.bills ?? 0) };
@@ -191,13 +192,13 @@ export async function getReceiptView(id: string) {
   // Balance due after THIS receipt: the bill total minus every receipt up to and including it.
   let balanceAfter: number | null = null;
   if (sale) {
-    const [{ n }] = (await db.execute<{ n: string }>(sql`select coalesce(sum(total_paise), 0) as n from receipts where sale_id = ${sale.id} and (created_at, id) <= (${r.createdAt.toISOString()}::timestamptz, ${r.id}::uuid)`)).rows;
+    const [{ n }] = (await db.execute<{ n: string }>(sql`select coalesce(sum(total_paise), 0) as n from receipts where sale_id = ${sale.id} and reversed_at is null and (created_at, id) <= (${r.createdAt.toISOString()}::timestamptz, ${r.id}::uuid)`)).rows;
     balanceAfter = sale.totalPaise - Number(n);
   }
   // Money received for a crane job: the job takes the bill's place (not a GST bill).
   const [job] = r.craneJobId ? await db.select().from(craneJobs).where(eq(craneJobs.id, r.craneJobId)) : [];
   if (job) {
-    const [{ n }] = (await db.execute<{ n: string }>(sql`select coalesce(sum(total_paise), 0) as n from receipts where crane_job_id = ${job.id} and (created_at, id) <= (${r.createdAt.toISOString()}::timestamptz, ${r.id}::uuid)`)).rows;
+    const [{ n }] = (await db.execute<{ n: string }>(sql`select coalesce(sum(total_paise), 0) as n from receipts where crane_job_id = ${job.id} and reversed_at is null and (created_at, id) <= (${r.createdAt.toISOString()}::timestamptz, ${r.id}::uuid)`)).rows;
     balanceAfter = job.amountPaise - Number(n);
   }
   return {

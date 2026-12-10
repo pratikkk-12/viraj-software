@@ -43,7 +43,7 @@ export function InvoicePdf({ v, copyLabel }: { v: InvoiceView; copyLabel?: strin
   else rows.push(["IGST", v.totals.igst]);
   if (v.totals.roundOff) rows.push(["Round off", v.totals.roundOff]);
   return (
-    <Document title={`Invoice ${v.invoiceNo}`} author={APP_NAME} creator={APP_NAME} producer={APP_NAME}>
+    <Document title={`${v.against ? (v.title === "DEBIT NOTE" ? "Debit note" : "Credit note") : "Invoice"} ${v.invoiceNo}`} author={APP_NAME} creator={APP_NAME} producer={APP_NAME}>
       <Page size="A4" style={s.page}>
         <View style={s.header}>
           <View>
@@ -71,11 +71,17 @@ export function InvoicePdf({ v, copyLabel }: { v: InvoiceView; copyLabel?: strin
             {v.buyer.gstin ? <Text style={{ fontWeight: 600 }}>GSTIN: {v.buyer.gstin}</Text> : null}
           </View>
           <View style={[s.box, { flex: 0.8 }]}>
-            <Text style={s.label}>Invoice</Text>
+            <Text style={s.label}>{v.against ? (v.title === "DEBIT NOTE" ? "Debit note" : "Credit note") : "Invoice"}</Text>
             <Text>
               No: <Text style={{ fontWeight: 600 }}>{v.invoiceNo}</Text>
             </Text>
             <Text>Date: {formatDate(v.invoiceDate)}</Text>
+            {v.against ? (
+              <Text>
+                Against invoice <Text style={{ fontWeight: 600 }}>{v.against.invoiceNo}</Text> of {formatDate(v.against.invoiceDate)}
+              </Text>
+            ) : null}
+            {v.against ? <Text>Reason: {v.against.reason}</Text> : null}
             {v.delivery.no ? <Text>Delivery note: {v.delivery.no}</Text> : null}
             {v.delivery.date ? <Text>Delivered: {formatDate(v.delivery.date)}</Text> : null}
             {v.delivery.vehicleNo ? <Text>Vehicle: {v.delivery.vehicleNo}</Text> : null}

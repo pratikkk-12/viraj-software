@@ -1,4 +1,5 @@
 import { EinvoicePanel } from "@/components/einvoice/einvoice-panel";
+import { CorrectionsPanel } from "@/components/corrections/corrections-panel";
 import { EwbPanel } from "@/components/ewaybill/ewaybill-panel";
 import { SavedTerms } from "@/components/terms/saved-terms";
 import type { Metadata } from "next";
@@ -7,7 +8,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/common/page-header";
-import { CorrectReturnButton, DispatchPanel, LinkChip, ReceivedChip } from "@/components/interfirm/interfirm-actions";
+import { DispatchPanel, LinkChip, ReceivedChip } from "@/components/interfirm/interfirm-actions";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { STATUS_WORDS, UnitStatusChip } from "@/components/units/unit-bits";
@@ -36,7 +37,7 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
     <div className="flex flex-col gap-6">
       <PageHeader
         title={s.invoiceNo ?? "Interfirm sale"}
-        description={`Interfirm sale · ${formatDate(s.invoiceDate)} · ${s.seller.shortName} → ${s.buyer.shortName}`}
+        description={`Interfirm sale · ${formatDate(s.invoiceDate)} · ${s.seller.shortName} → ${s.buyer.shortName}${s.cancelled ? ` · Cancelled${s.cancelled.by ? ` by ${s.cancelled.by}` : ""}: ${s.cancelled.reason}` : ""}`}
         actions={
           <>
             <Button asChild variant="outline">
@@ -51,7 +52,6 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
                 </Link>
               </Button>
             ) : null}
-            <CorrectReturnButton />
           </>
         }
       />
@@ -152,8 +152,9 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
       {s.einv ? <EinvoicePanel data={s.einv} /> : null}
       <EwbPanel saleId={s.id} data={s.ewb} />
       <SavedTerms terms={s.terms} />
+      <CorrectionsPanel saleId={s.id} invoiceNo={s.invoiceNo ?? ""} c={s.corrections} bankOptions={[]} />
 
-      {s.canAct && !s.dispatch ? (
+      {s.canAct && !s.dispatch && !s.cancelled ? (
         s.einv && s.einv.status !== "DONE" ? (
           <p className="rounded-2xl border border-amber-300 bg-amber-50 p-4 font-medium text-amber-900">Make the e-invoice before dispatch.</p>
         ) : s.ewb.needed && s.ewb.blocksDispatch ? (

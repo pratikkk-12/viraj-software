@@ -8,7 +8,8 @@
  * - Receipts are never edited (corrections are a future module).
  * Free of Next.js imports so scripts and tests can use it.
  */
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { assertOpenMonth, saleDue } from "./bill-due";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { reportActivity } from "../lib/auth/actor";
 import { linesTotal, modeLabel, paymentLinesProblem, type PaymentLine } from "../lib/payment-modes";
 import { formatINRShort } from "../lib/pricing";
@@ -33,7 +34,7 @@ export interface ReceiptBy {
 
 /** What has been received on a sale so far (inside the caller's transaction). */
 export async function receivedOnSale(conn: DB | Tx, saleId: string): Promise<number> {
-  const [{ n }] = await conn.select({ n: sql<string>`coalesce(sum(${receipts.totalPaise}), 0)` }).from(receipts).where(eq(receipts.saleId, saleId));
+  const [{ n }] = await conn.select({ n: sql<string>`coalesce(sum(${receipts.totalPaise}), 0)` }).from(receipts).where(and(eq(receipts.saleId, saleId), isNull(receipts.reversedAt)));
   return Number(n);
 }
 
@@ -75,6 +76,7 @@ export async function postReceipt(
   const receivedOn = input.receivedOn || today;
   if (!ISO.test(receivedOn)) throw new UserFacingError("Please enter the date the money was received.");
   if (receivedOn > today) throw new UserFacingError("The payment date can't be in the future.");
+  await assertOpenMonth(tx, bill.firm.id, receivedOn, "This payment");
   const lines = await checkPaymentLines(tx, bill.firm.id, input.lines);
   const total = linesTotal(lines);
   if (total > bill.duePaise) throw new UserFacingError(overpaidMessage(bill.duePaise, bill.what));
@@ -95,7 +97,7 @@ export async function receiveSalePayment(db: DB | Tx, saleId: string, input: Rec
       const [s] = await tx.select().from(sales).where(eq(sales.id, saleId)).for("update");
       if (!s || s.kind !== "RETAIL" || s.status !== "FINAL") throw new UserFacingError("This bill could not be found.");
       const [firm] = await tx.select().from(firms).where(eq(firms.id, s.firmId));
-      const due = s.totalPaise - (await receivedOnSale(tx, s.id));
+      const due = await saleDue(tx, s.id);
       return postReceipt(tx, { firm, saleId: s.id, duePaise: due, label: s.invoiceNo ?? "the bill" }, input, opts);
     }),
   );

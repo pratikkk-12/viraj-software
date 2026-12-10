@@ -37,6 +37,13 @@ export default function InventoryOverview() {
                 </Link>
               </Button>
             </Can>
+            <Can perm="corrections.manage">
+              <Button asChild variant="outline">
+                <Link href="/inventory/correct">
+                  <PackageX aria-hidden /> Stock correction
+                </Link>
+              </Button>
+            </Can>
             <Can perm="inventory.items">
               <Button asChild variant="outline">
                 <Link href="/inventory/items/new">

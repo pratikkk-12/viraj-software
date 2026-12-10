@@ -18,6 +18,7 @@ import { todayInIndia } from "../lib/tickets";
 import type { DB, Tx } from "./client";
 import { nextFirmNumber, resolveFirm } from "./firm-writer";
 import { insertPayment, lockEmployee } from "./payroll-shared";
+import { assertOpenMonth } from "./bill-due";
 import { UserFacingError } from "./quote-writer";
 import { checkPaymentLines } from "./receipt-writer";
 import { once } from "./request-key";
@@ -211,6 +212,7 @@ export async function payOutPoints(db: DB, v: PayOutInput, opts: { by?: By; requ
       const firm = await resolveFirm(tx, e.firmId);
       const lines = await checkPaymentLines(tx, firm.id, v.payments);
       if (linesTotal(lines) !== v.amountPaise) throw new UserFacingError(`The payment rows add up to ${formatINRShort(linesTotal(lines))}, but the amount to pay is ${formatINRShort(v.amountPaise)}.`);
+      await assertOpenMonth(tx, firm.id, v.date, "This payout");
       const num = await nextFirmNumber(tx, firm, "EXP", v.date);
       const at = opts.at ?? new Date();
       const [row] = await tx

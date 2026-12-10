@@ -8,6 +8,7 @@ import { todayInIndia } from "../lib/tickets";
 import type { DB, Tx } from "./client";
 import { nextFirmNumber, resolveFirm } from "./firm-writer";
 import { once } from "./request-key";
+import { assertOpenMonth } from "./bill-due";
 import { UserFacingError } from "./quote-writer";
 import { cranes, expenses, files } from "./schema";
 
@@ -46,6 +47,7 @@ export async function addExpense(db: DB | Tx, v: ExpenseInput, opts: { today?: s
         const [c] = await tx.select({ firmId: cranes.firmId }).from(cranes).where(eq(cranes.id, v.craneId));
         if (!c || c.firmId !== firm.id) throw new UserFacingError("That crane doesn't belong to this firm. Please choose it again.");
       }
+      await assertOpenMonth(tx, firm.id, v.expenseDate, "This expense");
       const num = await nextFirmNumber(tx, firm, "EXP", v.expenseDate);
       const [row] = await tx
         .insert(expenses)

@@ -13,6 +13,8 @@ import { bankAccountOptions, invoiceBankAccount, receiptsForSale } from "@/lib/r
 import { termsForForm } from "@/lib/terms-data";
 import { einvPanel } from "@/lib/einvoice-data";
 import { ewbPanel, ewbSaleArgs } from "@/lib/ewaybill-data";
+import { dueSql, paidSql } from "@/db/bill-due";
+import { correctionsOf } from "@/lib/corrections-data";
 import { formatEwbNo } from "@/lib/ewaybill-rules";
 import { can } from "@/lib/auth/can";
 import { need } from "@/lib/auth/guard";
@@ -35,16 +37,16 @@ export async function listSales(q = "", opts: { due?: boolean } = {}) {
   await need(["sales.create", "money.sale_prices"]);
   const ctx = await getFirmContext();
   const t = q.trim();
-  const rows = await db.execute<{ id: string; invoice_no: string; invoice_date: string; delivery_date: string | null; buyer: { name: string; mobile?: string; village?: string }; total_paise: string; paid: string; units: string; firm: string; by: string | null }>(sql`
-    select s.id, s.invoice_no, s.invoice_date::text, s.delivery_date::text, s.buyer, s.total_paise, f.short_name as firm, s.created_by_name as by,
-      (select coalesce(sum(r.total_paise), 0) from receipts r where r.sale_id = s.id) as paid,
+  const rows = await db.execute<{ id: string; invoice_no: string; invoice_date: string; delivery_date: string | null; buyer: { name: string; mobile?: string; village?: string }; total_paise: string; paid: string; due: string; status: string; units: string; firm: string; by: string | null }>(sql`
+    select s.id, s.invoice_no, s.invoice_date::text, s.delivery_date::text, s.buyer, s.total_paise, s.status, f.short_name as firm, s.created_by_name as by,
+      ${paidSql("s")} as paid, ${dueSql("s")} as due,
       (select coalesce(sum(cardinality(l.serials)), 0) from sale_lines l where l.sale_id = s.id) as units
     from sales s join firms f on f.id = s.firm_id
-    where s.kind = 'RETAIL' and s.status = 'FINAL' and ${inFirms("s.firm_id", ctx.inView)}
+    where s.kind = 'RETAIL' and s.status in ('FINAL', 'CANCELLED') and ${inFirms("s.firm_id", ctx.inView)}
     ${t ? sql`and (s.invoice_no ilike ${`%${t}%`} or s.buyer->>'name' ilike ${`%${t}%`} or s.buyer->>'mobile' like ${`%${t.replace(/\D/g, "") || "~"}%`} or exists (select 1 from sale_lines l where l.sale_id = s.id and ${t.toUpperCase()} = any(l.serials)))` : sql``}
-    ${opts.due ? sql`and s.total_paise > (select coalesce(sum(r.total_paise), 0) from receipts r where r.sale_id = s.id)` : sql``}
+    ${opts.due ? sql`and ${dueSql("s")} > 0` : sql``}
     order by s.invoice_date desc, s.created_at desc limit 300`);
-  return rows.rows.map((r) => ({ id: r.id, invoiceNo: r.invoice_no, date: r.invoice_date, deliveryDate: r.delivery_date, customer: r.buyer?.name ?? "", mobile: r.buyer?.mobile ?? null, village: r.buyer?.village ?? null, totalPaise: Number(r.total_paise), paidPaise: Number(r.paid), units: Number(r.units), firm: r.firm, by: r.by }));
+  return rows.rows.map((r) => ({ id: r.id, invoiceNo: r.invoice_no, date: r.invoice_date, deliveryDate: r.delivery_date, customer: r.buyer?.name ?? "", mobile: r.buyer?.mobile ?? null, village: r.buyer?.village ?? null, totalPaise: Number(r.total_paise), paidPaise: Number(r.paid), duePaise: Number(r.due), cancelled: r.status === "CANCELLED", units: Number(r.units), firm: r.firm, by: r.by }));
 }
 
 /** One customer sale (its firm only), with the warranty of every unit and the payments. */
@@ -61,14 +63,17 @@ export async function getSale(id: string) {
     db.select().from(saleLines).where(eq(saleLines.saleId, id)).orderBy(asc(saleLines.lineNo)),
     db.select({ w: warranties, serialNo: serialUnits.serialNo }).from(warranties).leftJoin(serialUnits, eq(serialUnits.id, warranties.unitId)).where(eq(warranties.saleId, id)),
     receiptsForSale(id),
-    canPay ? bankAccountOptions(s.firmId) : Promise.resolve([]),
+    canPay || can(me, "corrections.manage") ? bankAccountOptions(s.firmId) : Promise.resolve([]),
   ]);
   const ewb = await ewbPanel(me, ewbSaleArgs(s, firm.stateCode));
   const einv = await einvPanel(me, s);
-  const paid = recs.reduce((a, r) => a + r.totalPaise, 0);
+  const paid = recs.filter((r) => !r.reversed).reduce((a, r) => a + r.totalPaise, 0);
+  const corr = await correctionsOf(me, s);
   return {
     id: s.id,
     invoiceNo: s.invoiceNo!,
+    cancelled: s.status === "CANCELLED" ? { at: s.cancelledAt?.toISOString() ?? null, reason: s.cancelReason ?? "", by: s.cancelledByName } : null,
+    corrections: corr,
     invoiceDate: s.invoiceDate,
     firm: { id: firm.id, shortName: firm.shortName, legalName: firm.legalName, gstin: firm.gstin, address: firm.address },
     customerId: s.customerId,
@@ -100,8 +105,9 @@ export async function getSale(id: string) {
     einv,
     receipts: recs,
     paidPaise: paid,
-    leftPaise: s.totalPaise - paid,
+    leftPaise: corr.duePaise,
     canPay,
+    canReverseReceipts: can(me, "corrections.manage") && !corr.todayLocked,
     bankOptions: banks,
     createdByName: s.createdByName,
     createdAt: s.createdAt.toISOString(),
@@ -138,7 +144,9 @@ export async function getSaleFormData() {
 }
 
 export interface InvoiceView {
-  title: "TAX INVOICE";
+  title: "TAX INVOICE" | "CREDIT NOTE" | "DEBIT NOTE";
+  /** Credit and debit notes: the bill they correct and why. */
+  against?: { invoiceNo: string; invoiceDate: string; reason: string } | null;
   kind: "RETAIL" | "INTERFIRM";
   invoiceNo: string;
   invoiceDate: string;

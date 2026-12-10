@@ -18,7 +18,7 @@ import { formatDate } from "../lib/format";
 import type { DB, Tx } from "./client";
 import { once } from "./request-key";
 import { UserFacingError } from "./quote-writer";
-import { customers, einvoices, ewayBills, firms, invItems, saleLines, sales, type EwbStep } from "./schema";
+import { customers, einvoices, ewayBills, firms, invItems, saleLines, sales, tradeNoteLines, tradeNotes, type EwbStep } from "./schema";
 
 type Conn = DB | Tx;
 export interface EinvBy {
@@ -48,7 +48,11 @@ export async function einvBlocksDispatch(tx: Tx, saleId: string) {
 export async function loadEinvBills(conn: Conn, einvoiceIds: string[]): Promise<(EinvBill & { einvoiceId: string; saleId: string | null; firmId: string })[]> {
   if (!einvoiceIds.length) return [];
   const rows = await conn.select().from(einvoices).where(inArray(einvoices.id, einvoiceIds));
-  const saleIds = rows.map((r) => r.saleId).filter((x): x is string => !!x);
+  // Credit and debit notes: the parties come from the bill they correct, the lines from the note.
+  const noteIds = rows.map((r) => r.noteId).filter((x): x is string => !!x);
+  const notes = noteIds.length ? await conn.select().from(tradeNotes).where(inArray(tradeNotes.id, noteIds)) : [];
+  const noteLines = noteIds.length ? await conn.select({ l: tradeNoteLines, gstUnit: invItems.gstUnit }).from(tradeNoteLines).leftJoin(invItems, eq(invItems.id, tradeNoteLines.itemId)).where(inArray(tradeNoteLines.noteId, noteIds)).orderBy(asc(tradeNoteLines.lineNo)) : [];
+  const saleIds = [...new Set([...rows.map((r) => r.saleId), ...notes.map((n) => n.saleId)].filter((x): x is string => !!x))];
   const ss = saleIds.length ? await conn.select().from(sales).where(inArray(sales.id, saleIds)) : [];
   const lines = saleIds.length
     ? await conn.select({ l: saleLines, gstUnit: invItems.gstUnit }).from(saleLines).leftJoin(invItems, eq(invItems.id, saleLines.itemId)).where(inArray(saleLines.saleId, saleIds)).orderBy(asc(saleLines.lineNo))
@@ -61,7 +65,8 @@ export async function loadEinvBills(conn: Conn, einvoiceIds: string[]): Promise<
   const out: (EinvBill & { einvoiceId: string; saleId: string | null; firmId: string })[] = [];
   for (const id of einvoiceIds) {
     const r = rows.find((x) => x.id === id);
-    const s = r && ss.find((x) => x.id === r.saleId);
+    const note = r?.noteId ? notes.find((n) => n.id === r.noteId) : undefined;
+    const s = r && ss.find((x) => x.id === (note ? note.saleId : r.saleId));
     if (!r || !s) continue;
     const seller = fs.find((f) => f.id === s.firmId)!;
     let buyer: EinvBill["buyer"];
@@ -82,8 +87,12 @@ export async function loadEinvBills(conn: Conn, einvoiceIds: string[]): Promise<
         email: c?.pocEmail ?? null,
       };
     }
-    const e = ewbs.find((x) => x.saleId === s.id);
+    const e = note ? undefined : ewbs.find((x) => x.saleId === s.id);
     const ewbOpen = !!e && OPEN_STATUSES.includes(e.status as EwbStatus);
+    const docLines = note
+      ? noteLines.filter((x) => x.l.noteId === note.id).map(({ l, gstUnit }) => ({ ...l, gstUnit }))
+      : lines.filter((x) => x.l.saleId === s.id).map(({ l, gstUnit }) => ({ ...l, gstUnit }));
+    const amounts = note ?? s;
     out.push({
       einvoiceId: r.id,
       saleId: s.id,
@@ -95,16 +104,14 @@ export async function loadEinvBills(conn: Conn, einvoiceIds: string[]): Promise<
       seller: { gstin: seller.gstin, legalName: seller.legalName, address: seller.address, place: null, pincode: seller.pincode, stateCode: seller.stateCode, phone: seller.phone, email: seller.email },
       buyer,
       intraState: s.intraState,
-      lines: lines
-        .filter((x) => x.l.saleId === s.id)
-        .map(({ l, gstUnit }) => ({ name: l.model ? `${l.description} ${l.model}` : l.description, hsn: l.hsn, gstUnit, qty: l.qty, discountPaise: l.discountPaise, taxablePaise: l.taxablePaise, gstPct: l.gstPct, cgstPaise: l.cgstPaise, sgstPaise: l.sgstPaise, igstPaise: l.igstPaise, totalPaise: l.totalPaise })),
-      taxablePaise: s.taxablePaise,
-      cgstPaise: s.cgstPaise,
-      sgstPaise: s.sgstPaise,
-      igstPaise: s.igstPaise,
-      roundOffPaise: s.roundOffPaise,
-      totalPaise: s.totalPaise,
-      original: null,
+      lines: docLines.map((l) => ({ name: l.model ? `${l.description} ${l.model}` : l.description, hsn: l.hsn, gstUnit: l.gstUnit, qty: l.qty, discountPaise: l.discountPaise, taxablePaise: l.taxablePaise, gstPct: l.gstPct, cgstPaise: l.cgstPaise, sgstPaise: l.sgstPaise, igstPaise: l.igstPaise, totalPaise: l.totalPaise })),
+      taxablePaise: amounts.taxablePaise,
+      cgstPaise: amounts.cgstPaise,
+      sgstPaise: amounts.sgstPaise,
+      igstPaise: amounts.igstPaise,
+      roundOffPaise: amounts.roundOffPaise,
+      totalPaise: amounts.totalPaise,
+      original: note ? { no: s.invoiceNo ?? "", date: s.invoiceDate } : null,
       // An e-way bill still to make goes in the same file: one upload makes both.
       transport: ewbOpen
         ? { distanceKm: e.distanceKm, mode: isTransportMode(e.transMode) ? e.transMode : "ROAD", vehicleNo: e.vehicleNo, transporterName: e.transporterName, transporterId: e.transporterId, transDocNo: e.transDocNo, transDocDate: e.transDocDate }

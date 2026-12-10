@@ -30,6 +30,7 @@ import { receiveCranePayment, saveCrane, saveCraneJob } from "../db/crane-writer
 import { monthsBefore, type Job } from "../lib/payroll";
 import { saveCountLine, startCount } from "../db/count-writer";
 import { completeCount } from "../db/stock-writer";
+import { cancelBill, createNote } from "../db/correction-writer";
 import * as s from "../db/schema";
 import { addDays, todayInIndia } from "../lib/tickets";
 import { EMPTY_ITEM_FORM, EMPTY_SUPPLIER_FORM } from "../lib/validation/inventory";
@@ -583,6 +584,40 @@ export async function virajPayroll(db: DB | Tx, x: VirajContext) {
  * charged by hours, days or a fixed amount, mostly paid (some split, some still due), with diesel
  * and repair expenses tagged to it.
  */
+/** Corrections: one bill cancelled by mistake (money kept as booking amount) and one rotavator returned (credit note). RT-102 stays In transit for the walkthrough. */
+export async function virajCorrections(db: DB | Tx, x: VirajContext) {
+  const by = { name: "Sneha Kulkarni" };
+  const recent = await db
+    .select({ id: s.sales.id, invoiceNo: s.sales.invoiceNo })
+    .from(s.sales)
+    .innerJoin(s.einvoices, eq(s.einvoices.saleId, s.sales.id))
+    .where(and(eq(s.sales.kind, "RETAIL"), eq(s.sales.status, "FINAL"), eq(s.einvoices.status, "NEEDED"), eq(s.sales.firmId, x.firms.MB.id)))
+    .orderBy(sql`${s.sales.invoiceDate} desc`)
+    .limit(1);
+  let cancelled = "";
+  if (recent[0]) {
+    const paid = Number((await db.execute<{ n: string }>(sql`select coalesce(sum(total_paise), 0) as n from receipts where sale_id = ${recent[0].id}`)).rows[0].n);
+    await cancelBill(db as DB, recent[0].id, { reason: "Wrong customer chosen", money: paid > 0 ? "BOOKING" : null }, { by, today: x.today });
+    cancelled = recent[0].invoiceNo ?? "";
+  }
+  // A rotavator returned on an older bill (with an e-invoice): the credit note needs its own e-invoice.
+  const [ret] = await db
+    .select({ saleId: s.sales.id, lineId: s.saleLines.id, serials: s.saleLines.serials, invoiceDate: s.sales.invoiceDate })
+    .from(s.saleLines)
+    .innerJoin(s.sales, eq(s.sales.id, s.saleLines.saleId))
+    .innerJoin(s.einvoices, eq(s.einvoices.saleId, s.sales.id))
+    .where(and(eq(s.sales.kind, "RETAIL"), eq(s.sales.status, "FINAL"), eq(s.einvoices.status, "DONE"), sql`cardinality(${s.saleLines.serials}) > 0`))
+    .orderBy(sql`${s.sales.invoiceDate} desc`)
+    .limit(1);
+  let returned = "";
+  if (ret) {
+    const day = addDays(x.today, -3) > ret.invoiceDate ? addDays(x.today, -3) : x.today;
+    const n = await createNote(db as DB, { saleId: ret.saleId, kind: "RETURN", reason: "Customer returned it: wrong size for his tractor", date: day, lines: [{ saleLineId: ret.lineId, serials: [ret.serials[0]] }], money: "BOOKING" }, { by, today: x.today });
+    returned = `${n.noteNo} (${ret.serials[0]})`;
+  }
+  x.log(`  Corrections: bill ${cancelled || "none"} cancelled; return ${returned || "none"}; RT-102 still In transit.`);
+}
+
 export async function virajCrane(db: DB | Tx, x: VirajContext) {
   const rnd = seeded(20260720);
   const crane = await saveCrane(db as DB, null, { firmId: x.firms.MB.id, name: "Crane 1", vehicleNo: "MH 42 T 9090" });
@@ -820,6 +855,8 @@ export async function loadVirajDemo(db: DB | Tx, opts: { log?: (m: string) => vo
   await virajCrane(db, x);
   log("Salaries (with incentives) and advances...");
   await virajPayroll(db, x);
+  log("Corrections (a cancelled bill and a return)...");
+  await virajCorrections(db, x);
   // A stock count done at Branch 3 last month (the spares shelf).
   const c = await startCount(db, { firmId: x.firms.B3.id, categoryId: (await db.select().from(s.invCategories).where(eq(s.invCategories.name, "Spare parts")))[0].id }, { today: addDays(x.today, -30) });
   for (const l of await db.select().from(s.invCountLines).where(eq(s.invCountLines.countId, c.id))) await saveCountLine(db, l.id, l.systemQty);

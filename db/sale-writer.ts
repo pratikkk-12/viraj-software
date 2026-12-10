@@ -26,6 +26,7 @@ import { addSaleIncentives, checkSoldBy } from "./incentive-writer";
 import { once } from "./request-key";
 import { resolveTerms, termsColumns, type TermsChoice } from "./terms-writer";
 import { overpaidMessage, postReceipt } from "./receipt-writer";
+import { assertOpenMonth } from "./bill-due";
 import { UserFacingError } from "./quote-writer";
 import { customers, saleLines, sales, saleUnits, serialUnits, warranties } from "./schema";
 import { stockOut } from "./stock-writer";
@@ -122,6 +123,7 @@ export async function saveAndDeliverSale(db: DB | Tx, input: SaleInput, opts: { 
       }
       if (input.payments?.length && linesTotal(input.payments) > totals.totalPaise) throw new UserFacingError(overpaidMessage(totals.totalPaise));
 
+      await assertOpenMonth(tx, firm.id, invoiceDate, "This bill");
       const num = await nextFirmNumber(tx, firm, "SALE", invoiceDate);
       const deliveryNo = input.delivery?.deliveryNo?.trim() || (await nextFirmNumber(tx, firm, "DN", deliveryDate)).no;
       const out = await stockOut(tx, firm, { docDate: deliveryDate, note: `Customer sale ${num.no} to ${cust.companyName}`, lines: totals.lines.map((t, n) => ({ itemId: input.lines[n].itemId, qty: t.qty })) });

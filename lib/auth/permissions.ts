@@ -57,6 +57,9 @@ export const PERMISSIONS = {
   "ewaybill.manage": { area: "Sales", label: "E-way bills: transport details, file download and e-way bill numbers" },
   "gst_lock.manage": { area: "Settings", label: "E-invoice switches and GST filed up to, per firm" },
   "einvoice.manage": { area: "Sales", label: "E-invoices: file download, result upload and IRN" },
+  "gst_lock.unlock": { area: "Settings", label: "Unlock a month whose GST is filed (Owner only, with a reason)" },
+  "corrections.manage": { area: "Sales", label: "Corrections: cancel bill, price cut, extra charge, stock correction, return to supplier, reverse receipt or expense" },
+  "returns.create": { area: "Sales", label: "Customer returns of goods (credit note) for their firm" },
   "ewaybill.not_needed": { area: "Sales", label: "Mark a bill's e-way bill as Not needed (with a reason)" },
   "employees.manage": { area: "Employees", label: "Add and change employees (names, jobs, firms; pay needs Payroll)" },
   "payroll.view": { area: "Employees", label: "See salaries, advances and incentives of everyone" },
@@ -157,7 +160,7 @@ export const DEFAULT_ROLES: DefaultRole[] = [
  * limited to their own firms (Users > Firms) unless they have "All firms".
  */
 /** In the dealer roles, only the Owner gets these (not even Admin): the owner decides them. */
-export const OWNER_ONLY: Permission[] = ["service.settings", "incentives.manage"];
+export const OWNER_ONLY: Permission[] = ["service.settings", "incentives.manage", "gst_lock.unlock"];
 
 export const DEALER_ROLES: DefaultRole[] = [
   {
@@ -170,7 +173,7 @@ export const DEALER_ROLES: DefaultRole[] = [
     name: "Accounts",
     description: "Supplier purchases, costs, suppliers, expense approval and the group view.",
     scopeOwnDepartments: false,
-    permissions: ["firms.group_view", "suppliers.view", "purchases.manage", "stock.receive", "inventory.view", "inventory.receive", "inventory.adjust", "inventory.suppliers", "inventory.items", "insights.inventory", "customers.view", "warranty.view", "expenses.create", "expenses.approve", "dashboard.view", "money.sale_prices", "money.stock_costs", "ca.export", "payments.receive", "bank_accounts.manage", "terms.manage", "terms.edit_on_document", "ewaybill.manage", "ewaybill.not_needed", "einvoice.manage", "gst_lock.manage", "employees.manage", "incentives.view_own", "crane.manage", "crane.view"],
+    permissions: ["firms.group_view", "suppliers.view", "purchases.manage", "stock.receive", "inventory.view", "inventory.receive", "inventory.adjust", "inventory.suppliers", "inventory.items", "insights.inventory", "customers.view", "warranty.view", "expenses.create", "expenses.approve", "dashboard.view", "money.sale_prices", "money.stock_costs", "ca.export", "payments.receive", "bank_accounts.manage", "terms.manage", "terms.edit_on_document", "ewaybill.manage", "ewaybill.not_needed", "einvoice.manage", "gst_lock.manage", "corrections.manage", "returns.create", "employees.manage", "incentives.view_own", "crane.manage", "crane.view"],
   },
   {
     name: "Salesperson",
@@ -182,7 +185,7 @@ export const DEALER_ROLES: DefaultRole[] = [
     name: "Branch manager",
     description: "Sales, warranty lookup and stock, without costs or suppliers.",
     scopeOwnDepartments: false,
-    permissions: ["sales.create", "payments.receive", "terms.edit_on_document", "ewaybill.manage", "customers.view", "customers.edit", "inventory.view", "inventory.count", "warranty.view", "expenses.create", "dashboard.view", "money.sale_prices", "service.manage", "incentives.view_own", "crane.view"],
+    permissions: ["sales.create", "payments.receive", "returns.create", "terms.edit_on_document", "ewaybill.manage", "customers.view", "customers.edit", "inventory.view", "inventory.count", "warranty.view", "expenses.create", "dashboard.view", "money.sale_prices", "service.manage", "incentives.view_own", "crane.view"],
   },
   {
     name: "Interfirm billing",

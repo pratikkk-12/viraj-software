@@ -7,6 +7,7 @@ import { FirmForm } from "@/components/firms/firm-form";
 import { getFirmForSettings } from "@/lib/firms-data";
 import { BankAccountsSection } from "@/components/firms/bank-accounts-section";
 import { FirmEinvoiceSection } from "@/components/einvoice/firm-einvoice-section";
+import { GstLockSection } from "@/components/corrections/gst-lock-section";
 import { bankAccountsForSettings } from "@/lib/receipts-data";
 
 /** Reads who is signed in (and stops with forbidden() when they may not see it), so it blocks on the server: no instant-navigation validation. */
@@ -52,6 +53,7 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
         }}
       />
       ) : null}
+      {f.canGst ? <GstLockSection firmId={f.id} current={f.gstFiledUpTo ?? null} canUnlock={f.canUnlockGst} /> : null}
       {f.canGst ? <FirmEinvoiceSection firmId={f.id} initial={{ einvoiceNeeded: f.einvoiceNeeded, einvoiceReport30: f.einvoiceReport30 }} /> : null}
       {f.canManageBanks ? (
         <Suspense fallback={<FormSkeleton />}>

@@ -127,11 +127,21 @@ Follows their own worked example: RT-101 and RT-102 (Rotavator 5 ft).
 - The invoice PDF prints the IRN and QR code near the top. Demo e-invoices say "SAMPLE, not a real e-invoice".
 - **E-invoices to make** lists every B2B bill still waiting. Farmers without a GSTIN never need one.
 
-## 15. Coming soon (1 min)
-- The sidebar's **Coming soon** list has 5 pages, each built in this round:
+## 15. Corrections, returns and credit notes (3 min). Accounts: Sneha Kulkarni, then Branch manager
+- **RT-102 never left Main Branch.** Open the Main Branch → Branch 2 interfirm sale with RT-102 (In transit). Under **Corrections**, tap **Return goods**, pick **RT-102**, write "Never sent", **Save credit note**. A credit note `MB/CN/26-27/…` appears. RT-102 is Available at Main Branch again, and Branch 2 no longer expects it.
+- **Price cut.** Open any customer bill, tap **Price cut**, enter ₹1,000 before GST on a line. The credit note works out the GST like the bill, and the balance due drops. If the customer had already paid in full, choose **Refund** (payment rows) or **Keep as booking amount**. **PDF** prints the credit note in the invoice layout, with the original bill number and date.
+- **Already done in the demo:** bill `MB/2026-27/0035` was cancelled ("Wrong customer chosen"; its number is never reused), and `MB/CN/26-27/0001` took back a returned rotavator. Its warranty ended, the points were taken back, and the credit note waits in **E-invoices**.
+- **Cancel bill** shows only for bills in an open month without a credit note, and (with an e-invoice) only within 24 hours of the IRN.
+- **Reverse receipt** sits under each receipt on a bill. The receipt stays, crossed out with the reason, and the balance comes back.
+- **Stock correction:** **Inventory > Stock correction**. Pick a product, a reason (Damaged, Lost, Found, Count difference), then the units or the quantity. A finished scan count has **Correct stock** buttons that fill this in.
+- **GST filed up to:** **Settings > Firms > Main Branch**. Lock up to last month. Nothing dated in it can be added, cancelled or corrected. Fixes go in an open month, with a credit note. Unlocking needs the Owner and a reason.
+- As **Ganesh Jadhav (Branch manager)**: **Return goods** is there, but **Cancel bill** and **Price cut** aren't.
+- Credit and debit note numbers are `MB/CN/26-27/0001` and `MB/DB/26-27/0001`: the e-invoice site allows only 16 characters, so the year is short.
+
+## 16. Coming soon (1 min)
+- The sidebar's **Coming soon** list has 4 pages, each built in this round:
   - Refunds, customer advances, interfirm settlement & bank matching
   - Firm accounts & ledgers
-  - Corrections, returns & credit notes
   - CA registers & exports
   - Warranty claims to the maker, parts used & paid service bills
 - Each shows what it will do and what it works with.
@@ -156,3 +166,12 @@ Follows their own worked example: RT-101 and RT-102 (Rotavator 5 ft).
 - The terms text on invoices (sample now).
 - Which firm owns the crane, and whether crane hire needs a GST bill.
 - The owner decides each month how much advance to take back.
+
+---
+
+**Later (trimmed from this round, nothing lost)**
+- Phase 2: screens for Extra charge (debit note), Return to supplier, and Reverse expense, salary or advance (the server code is written).
+- Phase 3: the GSTR-1 template copied sheet by sheet (the CA gets plain Excel registers instead).
+- Phase 4: picking interfirm bills by hand for a payment (payments go against the oldest bills first).
+- Phase 5: separate statement screens, age-bucket columns on the overdue list, and an overdue dashboard card.
+- Phase 6: replacement parts from the maker going into stock.

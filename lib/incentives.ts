@@ -4,7 +4,7 @@
  */
 import Decimal from "decimal.js";
 
-export const INCENTIVE_KINDS = { SALE: "Sale", SERVICE: "Service visit", MANUAL: "Added by owner" } as const;
+export const INCENTIVE_KINDS = { SALE: "Sale", SERVICE: "Service visit", MANUAL: "Added by owner", TAKEN_BACK: "Taken back (bill cancelled or returned)" } as const;
 export type IncentiveKind = keyof typeof INCENTIVE_KINDS;
 
 /** Paying out points on their own is saved as this expense category (payroll.view only). */

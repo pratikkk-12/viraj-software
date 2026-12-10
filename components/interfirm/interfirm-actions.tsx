@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, Link2, Loader2, RefreshCw, Truck, Undo2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Link2, Loader2, RefreshCw, Truck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -91,15 +91,6 @@ export function DispatchPanel({ saleId, buyer }: { saleId: string; buyer: string
         {pending ? "Saving…" : error ? "Retry" : "Dispatch"}
       </Button>
     </section>
-  );
-}
-
-/** Corrections and returns come with "Corrections, returns & credit notes" (coming soon). */
-export function CorrectReturnButton() {
-  return (
-    <Button variant="outline" disabled title="Coming soon: Corrections, returns & credit notes">
-      <Undo2 aria-hidden /> Correct / return (coming soon)
-    </Button>
   );
 }
 

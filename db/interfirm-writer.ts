@@ -26,6 +26,7 @@ import { EINV_DISPATCH_BLOCKED, einvBlocksDispatch, openEinvOnSave } from "./ein
 import { DISPATCH_BLOCKED, ewbBlocksDispatch, openEwbOnSave } from "./ewaybill-writer";
 import { once } from "./request-key";
 import { resolveTerms, termsColumns, type TermsChoice } from "./terms-writer";
+import { assertOpenMonth } from "./bill-due";
 import { UserFacingError } from "./quote-writer";
 import { purchaseLines, purchases, saleLines, sales, saleUnits, serialUnits, shipmentReceipts, type Sale } from "./schema";
 import { stockIn, stockOut, addTransitFor } from "./stock-writer";
@@ -128,6 +129,7 @@ export async function finaliseInterfirmSale(db: DB | Tx, input: InterfirmInput, 
         throw new UserFacingError(e instanceof Error ? e.message : "Please check the lines.");
       }
 
+      await assertOpenMonth(tx, seller.id, invoiceDate, "This bill");
       const num = await nextFirmNumber(tx, seller, "SALE", invoiceDate);
       const [sale] = await tx
         .insert(sales)
@@ -361,6 +363,7 @@ export async function receiveShipment(db: DB | Tx, input: ReceiveShipmentInput, 
           throw new UserFacingError(other ? `${s} is not on this shipment (${sale.invoiceNo}).` : `No unit has the serial number ${s}.`);
         }
         const r = before.find((b) => b.unitId === u.id);
+        if (!r && su.find((x) => x.unitId === u.id)?.returned) throw new UserFacingError(`${u.serialNo} was sent back to ${seller.shortName} on a credit note, so it isn't coming.`);
         if (r) already.push(`${u.serialNo} already received on ${formatDate(r.receivedAt.toISOString().slice(0, 10))}`);
         else take.push(u);
       }
@@ -372,7 +375,8 @@ export async function receiveShipment(db: DB | Tx, input: ReceiveShipmentInput, 
         if (n.isZero()) continue;
         if (n.lt(0)) throw new UserFacingError(`${line.description}: the quantity can't be below zero.`);
         const got = before.filter((b) => b.saleLineId === line.id).reduce((a, b) => a.add(b.qty), new Decimal(0));
-        const left = new Decimal(line.qty).sub(got);
+        const back = await sentBack(tx, sale.id, line.id);
+        const left = new Decimal(line.qty).sub(got).sub(back);
         if (n.gt(left)) throw new UserFacingError(left.isZero() ? `${line.description}: all ${new Decimal(line.qty).toNumber()} already received.` : `${line.description}: only ${left.toNumber()} still to receive.`);
         qtyIn.push({ line, qty: n });
       }
@@ -421,9 +425,16 @@ export async function receiveShipment(db: DB | Tx, input: ReceiveShipmentInput, 
 }
 
 /** "1 of 2 received" for a shipment (units and quantities together). */
+/** Quantity of a line sent back to the seller (credit note) before it reached the buyer. */
+async function sentBack(tx: Tx | DB, saleId: string, saleLineId: number) {
+  const r = await tx.execute<{ n: string }>(sql`select coalesce(sum(l.qty), 0) as n from trade_note_lines l join trade_notes n on n.id = l.note_id where n.sale_id = ${saleId} and n.kind = 'RETURN' and l.sale_line_id = ${saleLineId}`);
+  return new Decimal(r.rows[0].n);
+}
+
 export async function progress(tx: Tx | DB, saleId: string) {
   const r = await tx.execute<{ sent: string; got: string }>(sql`
-    select (select coalesce(sum(qty), 0) from sale_lines where sale_id = ${saleId}) as sent,
+    select (select coalesce(sum(qty), 0) from sale_lines where sale_id = ${saleId})
+      - (select coalesce(sum(l.qty), 0) from trade_note_lines l join trade_notes n on n.id = l.note_id where n.sale_id = ${saleId} and n.kind = 'RETURN') as sent,
       (select coalesce(sum(qty), 0) from shipment_receipts where sale_id = ${saleId}) as got`);
   const sent = Number(r.rows[0].sent);
   const got = Number(r.rows[0].got);

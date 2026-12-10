@@ -2,7 +2,7 @@
  * "Coming soon" modules: shown in the sidebar and on /soon/<slug> so people can see the full plan.
  * Nothing here is a working feature and nothing touches the database.
  */
-import { BookOpen, Building2, FileCheck2, FileSpreadsheet, FlaskConical, Globe, GraduationCap, Landmark, LayoutDashboard, Lightbulb, RefreshCw, ShoppingCart, Undo2, Wrench, type LucideIcon } from "lucide-react";
+import { BookOpen, Building2, FileCheck2, FileSpreadsheet, FlaskConical, Globe, GraduationCap, Landmark, LayoutDashboard, Lightbulb, RefreshCw, ShoppingCart, Wrench, type LucideIcon } from "lucide-react";
 import { isModuleOn, moduleOfPath } from "./modules";
 
 /** The shape of the faded sketch on the module's page (grey placeholders only, no data). */
@@ -176,15 +176,6 @@ export const DEALER_COMING_SOON: ComingSoonModule[] = [
     bullets: ["Receivables and payables per firm", "Interfirm settlement", "Bank and cash books", "Expense ledger", "Trial balance per firm"],
     worksWith: [INTERFIRM, EXPENSES],
     sketch: "dashboard",
-  },
-  {
-    slug: "corrections",
-    name: "Corrections, returns & credit notes",
-    icon: Undo2,
-    summary: "Fix any posted document the approved way.",
-    bullets: ["Linked corrections and cancellations", "Returns in transit or after receipt", "Both firms updated", "Flags for units already sold", "Full history"],
-    worksWith: [INTERFIRM, SALES, STOCK],
-    sketch: "documents",
   },
   {
     slug: "ca-registers",

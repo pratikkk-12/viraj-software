@@ -40,7 +40,7 @@ export async function getFirmForSettings(id: string) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const [f] = await db.select().from(firms).where(eq(firms.id, id));
   if (!f) return null;
-  return { ...f, canEditFirm: can(me, "settings.edit"), canManageBanks: can(me, "bank_accounts.manage"), canGst: can(me, "gst_lock.manage") };
+  return { ...f, canEditFirm: can(me, "settings.edit"), canManageBanks: can(me, "bank_accounts.manage"), canGst: can(me, "gst_lock.manage"), canUnlockGst: can(me, "gst_lock.unlock") };
 }
 
 /** Which modules are on (Settings > Modules). */

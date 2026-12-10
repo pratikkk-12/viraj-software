@@ -128,7 +128,7 @@ function Review({ c, team }: { c: CountDetail; team: { id: string; name: string 
         ))}
       </dl>
 
-      {c.scan ? <ScanReview scan={c.scan} /> : null}
+      {c.scan ? <ScanReview scan={c.scan} correct={c.canCorrect ? c.firmId : null} /> : null}
 
       {!qtyLines.length ? null : diffs.length ? (
         <div className="overflow-x-auto rounded-2xl border bg-card">
@@ -213,7 +213,9 @@ function Review({ c, team }: { c: CountDetail; team: { id: string; name: string 
 }
 
 /** The scan review: missing (expected here, not scanned) and unexpected (scanned, but recorded elsewhere or sold). */
-function ScanReview({ scan }: { scan: NonNullable<CountDetail["scan"]> }) {
+function ScanReview({ scan, correct }: { scan: NonNullable<CountDetail["scan"]>; correct: string | null }) {
+  const fix = (reason: string, serials: string[]) => `/inventory/correct?firm=${correct}&reason=${reason}&serials=${encodeURIComponent(serials.join(","))}`;
+  const found = scan.unexpected.filter((u) => u.lost).map((u) => u.serialNo);
   return (
     <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4" aria-labelledby="scan-review">
       <h2 id="scan-review" className="text-lg font-semibold">
@@ -260,7 +262,21 @@ function ScanReview({ scan }: { scan: NonNullable<CountDetail["scan"]> }) {
           )}
         </div>
       </div>
-      <p className="text-sm text-muted-foreground">Completing the count corrects quantity items only. Missing or unexpected units are for you to check (fixing them comes with Corrections, returns &amp; credit notes).</p>
+      <p className="text-sm text-muted-foreground">Completing the count corrects quantity items only. Check missing or unexpected units, then correct the stock.</p>
+      {correct && (scan.missing.length || found.length) ? (
+        <div className="flex flex-wrap gap-2">
+          {scan.missing.length ? (
+            <Button asChild variant="outline">
+              <Link href={fix("Lost", scan.missing.map((m) => m.serialNo))}>Correct stock: mark missing as Lost</Link>
+            </Button>
+          ) : null}
+          {found.length ? (
+            <Button asChild variant="outline">
+              <Link href={fix("Found", found)}>Correct stock: mark found</Link>
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }

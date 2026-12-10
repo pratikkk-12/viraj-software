@@ -6,6 +6,7 @@
 import "server-only";
 import { termsForForm } from "@/lib/terms-data";
 import { einvPanel } from "@/lib/einvoice-data";
+import { correctionsOf } from "@/lib/corrections-data";
 import { ewbPanel, ewbSaleArgs } from "@/lib/ewaybill-data";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { connection } from "next/server";
@@ -30,7 +31,7 @@ export async function listInterfirm() {
       (select coalesce(sum(qty), 0) from sale_lines l where l.sale_id = s.id) as sent,
       (select coalesce(sum(qty), 0) from shipment_receipts r where r.sale_id = s.id) as got
     from sales s
-    where s.kind = 'INTERFIRM' and s.status = 'FINAL' and (${inFirms("s.firm_id", ctx.inView)} or ${inFirms("s.buyer_firm_id", ctx.inView)})
+    where s.kind = 'INTERFIRM' and s.status in ('FINAL', 'CANCELLED') and (${inFirms("s.firm_id", ctx.inView)} or ${inFirms("s.buyer_firm_id", ctx.inView)})
     order by s.invoice_date desc, s.created_at desc limit 300`);
   const names = await firmName();
   return rows.rows.map((r) => ({
@@ -70,9 +71,12 @@ export async function getInterfirmSale(id: string) {
   const lp = linked[0];
   const ewb = await ewbPanel(me, ewbSaleArgs(s, seller.stateCode));
   const einv = await einvPanel(me, s);
+  const corrections = await correctionsOf(me, s);
   return {
     id: s.id,
     invoiceNo: s.invoiceNo,
+    cancelled: s.status === "CANCELLED" ? { reason: s.cancelReason ?? "", by: s.cancelledByName } : null,
+    corrections,
     invoiceDate: s.invoiceDate,
     seller: { id: seller.id, shortName: seller.shortName, legalName: seller.legalName, gstin: seller.gstin, address: seller.address },
     buyer: { id: buyer.id, shortName: buyer.shortName, legalName: buyer.legalName, gstin: buyer.gstin, address: buyer.address },

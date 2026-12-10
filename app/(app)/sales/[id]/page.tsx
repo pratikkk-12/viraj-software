@@ -2,12 +2,14 @@ import { EinvoicePanel } from "@/components/einvoice/einvoice-panel";
 import { EwbPanel } from "@/components/ewaybill/ewaybill-panel";
 import { SavedTerms } from "@/components/terms/saved-terms";
 import type { Metadata } from "next";
-import { FileDown, Printer, Undo2 } from "lucide-react";
+import { FileDown, Printer } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/common/page-header";
 import { PaymentPanel } from "@/components/sales/payment-panel";
+import { CorrectionsPanel } from "@/components/corrections/corrections-panel";
+import { ReverseReceiptButton } from "@/components/corrections/reverse-receipt-button";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WarrantyParts } from "@/components/units/warranty-parts";
@@ -36,7 +38,7 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
     <div className="flex flex-col gap-6">
       <PageHeader
         title={s.invoiceNo}
-        description={`Tax invoice · ${formatDate(s.invoiceDate)} · ${s.firm.shortName}`}
+        description={`Tax invoice · ${formatDate(s.invoiceDate)} · ${s.firm.shortName}${s.cancelled ? ` · Cancelled${s.cancelled.by ? ` by ${s.cancelled.by}` : ""}: ${s.cancelled.reason}` : ""}`}
         actions={
           <>
             <Button asChild>
@@ -48,9 +50,6 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
               <a href={`/api/sales/${s.id}/pdf?download=1`}>
                 <FileDown aria-hidden /> Download
               </a>
-            </Button>
-            <Button variant="outline" disabled title="Coming soon: Corrections, returns & credit notes">
-              <Undo2 aria-hidden /> Correct / return (coming soon)
             </Button>
           </>
         }
@@ -79,7 +78,11 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
         </div>
         <div className="rounded-2xl border bg-card p-4">
           <p className="text-sm text-muted-foreground">Payment</p>
-          {s.leftPaise <= 0 ? (
+          {s.cancelled ? (
+            <p>
+              <span className="inline-flex rounded-full bg-red-100 px-2.5 py-0.5 text-sm font-semibold text-red-900">Cancelled</span>
+            </p>
+          ) : s.leftPaise <= 0 ? (
             <p>
               <span className="inline-flex rounded-full bg-emerald-100 px-2.5 py-0.5 text-sm font-semibold text-emerald-900">Fully paid</span>
             </p>
@@ -138,8 +141,13 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
                     <a href={`/api/receipts/${r.id}/pdf`} target="_blank" rel="noopener" className="font-mono font-semibold text-primary underline">
                       {r.receiptNo}
                     </a>
-                    <span className="font-semibold">{formatINR(r.totalPaise)}</span>
+                    <span className={`font-semibold ${r.reversed ? "line-through" : ""}`}>{formatINR(r.totalPaise)}</span>
                   </span>
+                  {r.reversed ? (
+                    <span className="font-medium text-destructive">
+                      Reversed{r.reversed.by ? ` by ${r.reversed.by}` : ""}: {r.reversed.reason}
+                    </span>
+                  ) : null}
                   <span className="text-muted-foreground">
                     {formatDate(r.receivedOn)}
                     {r.by ? ` · received by ${r.by}` : ""}
@@ -154,6 +162,7 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
                       <span>{formatINR(l.amountPaise)}</span>
                     </span>
                   ))}
+                  {s.canReverseReceipts && !r.reversed && !s.cancelled ? <ReverseReceiptButton receiptId={r.id} receiptNo={r.receiptNo} /> : null}
                 </li>
               ))}
             </ul>
@@ -178,7 +187,8 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
       {s.einv ? <EinvoicePanel data={s.einv} /> : null}
       <EwbPanel saleId={s.id} data={s.ewb} />
       <SavedTerms terms={s.terms} />
-      {s.canPay && s.leftPaise > 0 ? <PaymentPanel saleId={s.id} leftPaise={s.leftPaise} bankOptions={s.bankOptions} /> : null}
+      <CorrectionsPanel saleId={s.id} invoiceNo={s.invoiceNo} c={s.corrections} bankOptions={s.bankOptions} />
+      {s.canPay && s.leftPaise > 0 && !s.cancelled ? <PaymentPanel saleId={s.id} leftPaise={s.leftPaise} bankOptions={s.bankOptions} /> : null}
     </div>
   );
 }
