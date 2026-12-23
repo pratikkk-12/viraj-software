@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { PageHeader } from "@/components/common/page-header";
-import { EnquiryDetailView } from "@/components/enquiries/enquiry-detail";
+import { EnquiryPanel } from "@/components/enquiries/enquiry-panel";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getEnquiry } from "@/lib/enquiries-data";
 import { todayInIndia } from "@/lib/tickets";
@@ -28,8 +27,9 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
       <p className="mb-2 text-sm">
         <Link href="/enquiries" className="text-muted-foreground underline">← Enquiries</Link>
       </p>
-      <PageHeader title={e.name} description={e.leadNo} />
-      <EnquiryDetailView e={e} today={todayInIndia()} />
+      <div className="mx-auto max-w-3xl">
+        <EnquiryPanel e={e} today={todayInIndia()} page />
+      </div>
     </>
   );
 }

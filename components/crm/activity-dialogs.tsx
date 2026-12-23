@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { markActivityDoneAction, planActivityAction } from "@/lib/actions/crm";
-import { ACTIVITY_TYPES, type ActivityType } from "@/lib/crm/leads";
+import { ACTIVITY_TYPES, LAB_ACTIVITY_TYPES, type ActivityType } from "@/lib/crm/leads";
 import { addDays, todayInIndia } from "@/lib/tickets";
 import { cn } from "@/lib/utils";
 
@@ -21,6 +21,9 @@ export const ACTIVITY_ICONS: Record<ActivityType, React.ComponentType<{ classNam
   WHATSAPP: MessageCircle,
   SITE_VISIT: MapPin,
   FOLLOW_UP: RotateCw,
+  VISIT_FARM: MapPin,
+  DEMO: Users,
+  SHOWROOM: MapPin,
 };
 
 export type PlanFor = { leadId: string; title: string; assignedTo: string | null };
@@ -71,7 +74,7 @@ function PlanBody({ plan, team, onClose, onDone }: { plan: PlanFor; team: { id: 
         setTouched(true);
         if (dateError) return;
         start(async () => {
-          const r = await planActivityAction({ leadId: plan.leadId, type, dueDate, dueTime: dueTime || null, note: note || null, assignedTo: assignedTo || null });
+          const r = await planActivityAction({ leadId: plan.leadId, type: type as Parameters<typeof planActivityAction>[0]["type"], dueDate, dueTime: dueTime || null, note: note || null, assignedTo: assignedTo || null });
           if (!r.ok) return void toast.error(r.message);
           toast.success(`${ACTIVITY_TYPES[type]} planned`);
           onDone();
@@ -90,7 +93,7 @@ function PlanBody({ plan, team, onClose, onDone }: { plan: PlanFor; team: { id: 
           Type <span className="text-destructive">*</span>
         </span>
         <div role="radiogroup" aria-label="Type" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {(Object.keys(ACTIVITY_TYPES) as ActivityType[]).map((t) => {
+          {LAB_ACTIVITY_TYPES.map((t) => {
             const Icon = ACTIVITY_ICONS[t];
             const on = type === t;
             return (

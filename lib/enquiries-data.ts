@@ -11,16 +11,16 @@ import { asc, desc, eq, sql, type SQL } from "drizzle-orm";
 import { connection } from "next/server";
 import { db } from "@/db";
 import { assignableFor } from "@/db/enquiry-writer";
-import { crmLostReasons, crmSources, crmStages, customers, firms, invItems, leadEvents, leadProducts, leads, metaLeads, sales, teamMembers } from "@/db/schema";
+import { crmActivities, crmLostReasons, crmSources, crmStages, customers, firms, invItems, leadEvents, leadProducts, leads, metaLeads, sales, teamMembers } from "@/db/schema";
 import { can } from "@/lib/auth/can";
 import type { CurrentUser } from "@/lib/auth/current-user";
 import { need } from "@/lib/auth/guard";
 import { getFirmContext } from "@/lib/firm-context";
-import { daysSince, META_SOURCE } from "@/lib/enquiries";
+import { daysSince, detailsMissing, FOLLOW_UP_TYPES, initials, META_SOURCE, type FollowUpType } from "@/lib/enquiries";
 import { getModulesOn } from "@/lib/firms-data";
 import { inFirms } from "@/lib/inventory/firm-view";
 import { isModuleOn } from "@/lib/modules";
-import { todayInIndia } from "@/lib/tickets";
+import { addDays, todayInIndia } from "@/lib/tickets";
 
 export const ENQUIRY_VIEWERS = ["crm.view_own", "crm.view_firm", "crm.view_all"] as const;
 
@@ -43,9 +43,25 @@ export async function mayOpenEnquiry(me: CurrentUser, id: string) {
 export interface BoardFilters {
   assigned?: string | null;
   source?: string | null;
+  /** Follow-up today or overdue (Home's link). */
   due?: boolean;
   q?: string | null;
+  /** At least this many stars, "1" to "3". */
+  priority?: string | null;
+  follow?: string | null;
+  /** Enquiry date: today | week | month | pick (with from and to). */
+  added?: string | null;
+  from?: string | null;
+  to?: string | null;
+  sort?: string | null;
 }
+
+/** Monday of this week (India time), for "This week". */
+function mondayOf(day: string) {
+  const d = new Date(`${day}T00:00:00Z`);
+  return addDays(day, -((d.getUTCDay() + 6) % 7));
+}
+const isDay = (v: string | null | undefined): v is string => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 /** The board: stages with their cards (firms on screen, the person's scope, the filters). */
 export async function getEnquiryBoard(f: BoardFilters = {}) {
@@ -60,6 +76,24 @@ export async function getEnquiryBoard(f: BoardFilters = {}) {
   if (f.source === "meta") where.push(sql`l.source_id = (select id from crm_sources where name = ${META_SOURCE} limit 1)`);
   else if (f.source && /^[0-9a-f-]{36}$/i.test(f.source)) where.push(sql`l.source_id = ${f.source}`);
   if (f.due) where.push(sql`l.next_follow_up <= ${today} and st.type = 'OPEN'`);
+  if (f.priority && /^[1-3]$/.test(f.priority)) where.push(sql`l.priority >= ${Number(f.priority)}`);
+  if (f.follow === "overdue") where.push(sql`l.next_follow_up < ${today} and st.type = 'OPEN'`);
+  else if (f.follow === "today") where.push(sql`l.next_follow_up = ${today}`);
+  else if (f.follow === "week") where.push(sql`l.next_follow_up between ${today} and ${addDays(today, 6)}`);
+  else if (f.follow === "none") where.push(sql`l.next_follow_up is null and st.type = 'OPEN'`);
+  const addedDay = sql`(l.created_at at time zone 'Asia/Kolkata')::date`;
+  if (f.added === "today") where.push(sql`${addedDay} = ${today}`);
+  else if (f.added === "week") where.push(sql`${addedDay} >= ${mondayOf(today)}`);
+  else if (f.added === "month") where.push(sql`${addedDay} >= ${`${today.slice(0, 7)}-01`}`);
+  else if (f.added === "pick") {
+    if (isDay(f.from)) where.push(sql`${addedDay} >= ${f.from}`);
+    if (isDay(f.to)) where.push(sql`${addedDay} <= ${f.to}`);
+  }
+  const order =
+    f.sort === "priority" ? sql`l.priority desc, l.updated_at desc`
+    : f.sort === "followup" ? sql`l.next_follow_up asc nulls last, l.updated_at desc`
+    : f.sort === "newest" ? sql`l.created_at desc`
+    : sql`l.updated_at desc`;
   const q = (f.q ?? "").trim();
   if (q) {
     const digits = q.replace(/\D/g, "");
@@ -70,15 +104,17 @@ export async function getEnquiryBoard(f: BoardFilters = {}) {
     db.execute<{
       id: string; lead_no: string; name: string; mobile: string | null; village: string | null; interested: string | null; stage_id: string; source: string; updated_at: string;
       next_follow_up: string | null; assigned_name: string | null; assigned_to: string | null; firm: string; customer_id: string | null; check_number: boolean; needs_firm: boolean; sale_id: string | null; products: string | null; st_type: string; lost: string | null;
+      priority: number; created_at: string; st_name: string; next_type: string | null;
     }>(sql`
       select l.id, l.lead_no, l.contact_name as name, l.mobile, l.village, l.interested_text as interested, l.stage_id, src.name as source, l.updated_at::text,
         l.next_follow_up::text, tm.name as assigned_name, l.assigned_to, f.short_name as firm, l.customer_id, l.check_number, l.needs_firm, l.sale_id,
         (select string_agg(i.name, ', ' order by i.name) from lead_products lp join inv_items i on i.id = lp.item_id where lp.lead_id = l.id) as products,
-        st.type as st_type, lr.name as lost
+        st.type as st_type, st.name as st_name, lr.name as lost, l.priority, l.created_at::text,
+        (select a.type::text from crm_activities a where a.lead_id = l.id and a.done_at is null order by a.due_date, a.due_time nulls last limit 1) as next_type
       from leads l join crm_stages st on st.id = l.stage_id join crm_sources src on src.id = l.source_id join firms f on f.id = l.firm_id
       left join team_members tm on tm.id = l.assigned_to left join crm_lost_reasons lr on lr.id = l.lost_reason_id
       where ${sql.join(where, sql` and `)}
-      order by l.updated_at desc limit 600`),
+      order by ${order} limit 600`),
     db.select({ id: crmSources.id, name: crmSources.name }).from(crmSources).where(eq(crmSources.isActive, true)).orderBy(asc(crmSources.sortOrder)),
   ]);
   const cards = rows.rows.map((r) => ({
@@ -103,6 +139,14 @@ export async function getEnquiryBoard(f: BoardFilters = {}) {
     needsFirm: r.needs_firm,
     sold: !!r.sale_id,
     lostReason: r.lost,
+    priority: Number(r.priority ?? 0),
+    stageName: r.st_name,
+    stageType: r.st_type,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+    initials: initials(r.assigned_name),
+    nextType: r.next_type && r.next_type in FOLLOW_UP_TYPES ? FOLLOW_UP_TYPES[r.next_type as FollowUpType] : null,
+    missing: detailsMissing({ village: r.village, product: r.products ?? r.interested, assignedName: r.assigned_name }),
   }));
   const [team, lostReasons] = await Promise.all([
     ctx.current ? assignableFor(db, ctx.current.id) : Promise.resolve([]),
@@ -122,6 +166,8 @@ export async function getEnquiryBoard(f: BoardFilters = {}) {
     canAssign: can(me, "crm.assign"),
     canImport: can(me, "crm.import") || can(me, "crm.meta_settings"),
     seesAll: can(me, "crm.view_all") || can(me, "crm.view_firm"),
+    canStages: can(me, "crm.stages"),
+    canExport: can(me, "crm.view_all") || can(me, "crm.view_firm"),
   };
 }
 export type EnquiryBoard = Awaited<ReturnType<typeof getEnquiryBoard>>;
@@ -149,7 +195,27 @@ export async function getEnquiry(id: string) {
   ]);
   const stage = stages.find((s) => s.id === l.stageId)!;
   const today = todayInIndia();
+  const ctx = await getFirmContext();
+  const acts = await db
+    .select({ id: crmActivities.id, type: crmActivities.type, dueDate: crmActivities.dueDate, dueTime: crmActivities.dueTime, note: crmActivities.note, doneAt: crmActivities.doneAt, outcome: crmActivities.outcome, who: teamMembers.name })
+    .from(crmActivities)
+    .leftJoin(teamMembers, eq(teamMembers.id, crmActivities.assignedTo))
+    .where(eq(crmActivities.leadId, id))
+    .orderBy(asc(crmActivities.dueDate), asc(crmActivities.dueTime));
+  const label = (t: string) => (t in FOLLOW_UP_TYPES ? FOLLOW_UP_TYPES[t as FollowUpType] : "Follow-up");
   return {
+    priority: l.priority,
+    followUps: acts
+      .filter((a) => !a.doneAt)
+      .map((a) => ({ id: a.id, type: a.type, label: label(a.type), date: a.dueDate, time: a.dueTime?.slice(0, 5) ?? null, note: a.note, who: a.who, overdue: a.dueDate < today, today: a.dueDate === today })),
+    doneFollowUps: acts
+      .filter((a) => a.doneAt)
+      .sort((a, b) => b.doneAt!.getTime() - a.doneAt!.getTime())
+      .slice(0, 10)
+      .map((a) => ({ id: a.id, label: label(a.type), date: a.dueDate, outcome: a.outcome, doneAt: a.doneAt!.toISOString(), who: a.who })),
+    notesList: events.filter((e) => e.type === "NOTE").map((e) => ({ id: e.id, text: e.message, by: e.createdBy, at: e.createdAt.toISOString() })),
+    firms: can(me, "crm.assign") ? ctx.firms.map((f) => ({ id: f.id, shortName: f.shortName })) : [],
+    canStages: can(me, "crm.stages"),
     id: l.id,
     leadNo: l.leadNo,
     name: l.contactName,
@@ -192,37 +258,59 @@ export async function getEnquiryFormData() {
   await connection();
   const me = await need(["crm.edit"]);
   const ctx = await getFirmContext();
-  const [products, sources] = await Promise.all([
+  const [products, sources, stages] = await Promise.all([
     db.select({ id: invItems.id, name: invItems.name, model: invItems.model }).from(invItems).where(eq(invItems.isActive, true)).orderBy(asc(invItems.name)),
     db.select({ id: crmSources.id, name: crmSources.name }).from(crmSources).where(eq(crmSources.isActive, true)).orderBy(asc(crmSources.sortOrder)),
+    db.select({ id: crmStages.id, name: crmStages.name }).from(crmStages).where(eq(crmStages.type, "OPEN")).orderBy(asc(crmStages.sortOrder)),
   ]);
   const team = ctx.current ? await assignableFor(db, ctx.current.id) : [];
   return {
     firm: ctx.current ? { id: ctx.current.id, shortName: ctx.current.shortName } : null,
     products,
     sources,
+    stages,
     team,
     canAssign: can(me, "crm.assign"),
     me: { teamMemberId: me.teamMemberId, name: me.name },
   };
 }
 
-/** Home: today's and overdue follow-ups (open enquiries in the person's scope). */
+/**
+ * Home: follow-ups to do (overdue and today), what was done today, and tomorrow's, from the planned
+ * follow-ups of open enquiries in the person's scope. A salesperson sees the ones assigned to them.
+ */
 export async function getFollowUpsToday() {
   await connection();
   const me = await need([...ENQUIRY_VIEWERS]);
   const ctx = await getFirmContext();
   const today = todayInIndia();
-  const r = await db.execute<{ id: string; name: string; mobile: string | null; village: string | null; next_follow_up: string; firm: string }>(sql`
-    select l.id, l.contact_name as name, l.mobile, l.village, l.next_follow_up::text, f.short_name as firm
-    from leads l join crm_stages st on st.id = l.stage_id join firms f on f.id = l.firm_id
-    where l.deleted_at is null and st.type = 'OPEN' and l.next_follow_up <= ${today} and ${enquiryScope(me, ctx.inView)}
-      ${can(me, "crm.view_firm") || can(me, "crm.view_all") ? sql`` : sql`and l.assigned_to = ${me.teamMemberId}`}
-    order by l.next_follow_up, l.contact_name limit 50`);
+  const tomorrow = addDays(today, 1);
+  const mine = can(me, "crm.view_firm") || can(me, "crm.view_all") ? sql`` : sql`and (a.assigned_to = ${me.teamMemberId} or (a.assigned_to is null and l.assigned_to = ${me.teamMemberId}))`;
+  const r = await db.execute<{ id: string; activity_id: string; name: string; mobile: string | null; village: string | null; due_date: string; due_time: string | null; type: string; firm: string; outcome: string | null; done: boolean }>(sql`
+    select l.id, a.id as activity_id, l.contact_name as name, l.mobile, l.village, a.due_date::text, a.due_time::text, a.type::text, f.short_name as firm, a.outcome, a.done_at is not null as done
+    from crm_activities a join leads l on l.id = a.lead_id join crm_stages st on st.id = l.stage_id join firms f on f.id = l.firm_id
+    where l.deleted_at is null and st.type = 'OPEN' and ${enquiryScope(me, ctx.inView)} ${mine}
+      and ((a.done_at is null and a.due_date <= ${tomorrow}) or (a.done_at at time zone 'Asia/Kolkata')::date = ${today})
+    order by (a.done_at is not null), a.due_date, a.due_time nulls last, l.contact_name limit 60`);
   const newFromMeta = await db.execute<{ n: string }>(sql`
     select count(*) as n from leads l join crm_stages st on st.id = l.stage_id join crm_sources src on src.id = l.source_id
     where l.deleted_at is null and st.sort_order = (select min(sort_order) from crm_stages) and src.name = ${META_SOURCE} and ${enquiryScope(me, ctx.inView)}`);
-  return { today, list: r.rows.map((x) => ({ id: x.id, name: x.name, mobile: x.mobile, village: x.village, date: x.next_follow_up, overdue: x.next_follow_up < today, firm: x.firm })), newFromMeta: Number(newFromMeta.rows[0]?.n ?? 0) };
+  const list = r.rows.map((x) => ({
+    id: x.id,
+    activityId: x.activity_id,
+    name: x.name,
+    mobile: x.mobile,
+    village: x.village,
+    date: x.due_date,
+    time: x.due_time?.slice(0, 5) ?? null,
+    type: x.type in FOLLOW_UP_TYPES ? FOLLOW_UP_TYPES[x.type as FollowUpType] : "Follow-up",
+    firm: x.firm,
+    done: x.done,
+    outcome: x.outcome,
+    when: (x.done ? "done" : x.due_date < today ? "overdue" : x.due_date === today ? "today" : "tomorrow") as "done" | "overdue" | "today" | "tomorrow",
+    overdue: !x.done && x.due_date < today,
+  }));
+  return { today, list, newFromMeta: Number(newFromMeta.rows[0]?.n ?? 0) };
 }
 
 /** Dashboard and Home: enquiries this month (new, won, lost) and won % by source, for the firms on screen. */
@@ -277,7 +365,8 @@ export async function enquiriesHomeTile() {
   const me = await need();
   if (!ENQUIRY_VIEWERS.some((p) => can(me, p))) return null;
   const [f, m] = await Promise.all([getFollowUpsToday(), getEnquiryMonth()]);
-  return { due: f.list.length, overdue: f.list.filter((x) => x.overdue).length, newFromMeta: f.newFromMeta, month: m, list: f.list.slice(0, 5) };
+  const todo = f.list.filter((x) => x.when === "overdue" || x.when === "today");
+  return { due: todo.length, overdue: todo.filter((x) => x.overdue).length, newFromMeta: f.newFromMeta, month: m, list: f.list.slice(0, 8) };
 }
 
 /** Firm dashboard: the enquiries card (null when the Enquiries module is off). */

@@ -132,6 +132,10 @@ async function main() {
       sql`select '/service/' || v.id as id from service_visits v where v.service_bill_id is not null limit 1`,
       sql`select '/statements?customer=' || customer_id as id from sales where kind = 'RETAIL' and customer_id is not null order by invoice_date limit 1`,
       sql`select '/statements?a=' || (select id from firms where code = 'MB') || '&b=' || (select id from firms where code = 'B2') as id`,
+      // Enquiries: the side panel for Rahul More's enquiry, the list view, and a few filters.
+      sql`select '/enquiries?enquiry=' || l.id as id from leads l join team_members tm on tm.id = l.assigned_to where tm.name = 'Rahul More' and l.deleted_at is null order by l.created_at limit 1`,
+      sql`select '/enquiries?view=list&sort=priority' as id`,
+      sql`select '/enquiries?follow=overdue&priority=1&added=month' as id`,
     ]) {
       const u = await one(q);
       if (u && !urls.includes(u)) urls.push(u);
@@ -270,6 +274,15 @@ async function main() {
         if (u === GONE && !/^(signed out|shared device, nobody)/.test(st.name) && !/couldn(&#x27;|')t find that page|NEXT_HTTP_ERROR_FALLBACK;404/.test(body)) problems.push(`${st.name}: ${u} should show "Page not found"`);
         // The simple Mark done form must really show for the people who mark visits done.
         if (dealer && ids["/service/[id]"] && u === `/service/${ids["/service/[id]"]}` && /^(Owner|Branch manager|Service man)/.test(st.name) && !body.includes("What happened?")) problems.push(`${st.name}: ${u} didn't show the Mark done form ("What happened?"): ${status} ${body.length} ${["couldn&#x27;t find", "NEXT_HTTP_ERROR_FALLBACK;404", "NEXT_HTTP_ERROR_FALLBACK;403", "have access", "NEXT_REDIRECT", "Visit", "Branch 3"].map((w) => `${w}:${body.includes(w)}`).join(" ")}`);
+        // Enquiries: the cards are calm (no call links; Call is in each card's menu and the panel), and the
+        // panel opens for its own salesperson but not for a salesperson of another firm.
+        if (dealer && /^\/enquiries(\?(?!enquiry=)|$)/.test(u) && body.includes('data-testid="enquiry-card"') && /href="tel:/.test(body)) problems.push(`${st.name}: ${u} has a call link on the board (only the panel should)`);
+        if (dealer && u.startsWith("/enquiries?enquiry=")) {
+          // The panel is drawn in the browser; its data (with "doneFollowUps") is in the page only when it may open.
+          const panel = /doneFollowUps/.test(body);
+          if (/Rahul More/.test(st.name) && !panel) problems.push(`${st.name}: ${u} didn't open the enquiry panel`);
+          if (/Priya Shinde/.test(st.name) && panel) problems.push(`${st.name}: ${u} opened another salesperson's enquiry`);
+        }
         const title = body.match(/<title>([^<]*)<\/title>/)?.[1] ?? "";
         if (OLD_NAME.test(title)) problems.push(`${st.name}: ${u} has the old name in its browser tab title ("${title}")`);
         if (logged.length) problems.push(`${st.name}: ${u} printed in the server console:\n      ${logged.slice(0, 3).map((l) => l.trim().slice(0, 220)).join("\n      ")}`);

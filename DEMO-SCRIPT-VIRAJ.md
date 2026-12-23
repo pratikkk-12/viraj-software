@@ -166,17 +166,21 @@ Follows their own worked example: RT-101 and RT-102 (Rotavator 5 ft).
 - As **Ganesh Jadhav (Branch manager)**: on a done visit, **Change to Customer pays** (with a reason) before a bill, then **Make service bill**: a normal GST invoice for the Customer pays parts plus an optional service charge (SAC 998719, 18%: a sample). Stock isn't taken twice, and it shows in the CA registers. He never sees claims or part costs.
 - As **Sneha (Accounts)**: **Warranty** shows **Claims open** and **Claimed this year**. Open the claim: maker, unit, problem, parts with cost, **Claim PDF**. **Mark sent to the maker**, then **Settled** with the credit from the maker and its credit note number.
 
-## 20. A walk-in enquiry, taken to Won and sold (3 min). Salesperson: Rahul More (Main Branch), then Owner
-- As **Rahul**, open **Enquiries**. On a phone you get one stage at a time, with big tabs and counts (New enquiry, Contacted, Negotiation, Won, Lost). On a laptop you get the 5 columns; drag a card to move it.
-- Rahul sees only his own enquiries and the unassigned ones of Main Branch. Unassigned ones show **Take this enquiry**.
-- Tap **Add enquiry**: name **Sunil Kadam**, mobile **9822123456**, village **Morgaon**, tap **Rotavator 7 ft**, where they heard about us **Walk-in**. Save. It goes to **New enquiry**, assigned to Rahul.
-- Add the same mobile again: it's refused, with a link to Sunil's enquiry. Try **9876500002** (Sanjay Patil, already a customer): the card shows **Existing customer**.
-- On Sunil's enquiry, tap **Call** (it rings his phone), then **Answered**, a note, and **In 3 days**. The history shows who did what, and when.
-- **Move to… > Negotiation**, then **Move to… > Won** and **Make the sale**. Save and deliver opens with Sunil as the customer: scan or type a Rotavator 7 ft serial and save. The enquiry now shows its bill.
-- **Move to… > Lost** (on another card) asks why, with big buttons: Price too high, Bought elsewhere, Not interested now, No answer, Loan or finance not approved, or Other (with a note).
+## 20. A walk-in enquiry, taken to Won and sold (4 min). Salesperson: Rahul More (Main Branch), then Owner
+- As **Rahul**, open **Enquiries**. The cards are calm: name and village, product, where they heard about us, priority stars, the next follow-up (red **Overdue** when late) and the salesperson's initials. An amber **Details missing** chip means the village, product or salesperson isn't noted yet.
+- On a phone you get one stage at a time, with big tabs and counts, and the filters behind **Filters**. On a laptop you get the 5 columns; drag a card to move it, or use the **...** on a card (Call, WhatsApp, Move to..., Mark as won, Mark as lost).
+- Rahul sees only his own enquiries and the unassigned ones of Main Branch.
+- Tap **+ New enquiry** (or the **+** on a column to start in that stage): name **Sunil Kadam**, mobile **9822123456**, village **Morgaon**, tap **Rotavator 7 ft**, where they heard about us **Walk-in**, next follow-up **today**. Save. The side panel opens on Sunil's enquiry, with a number like **MB/EN/26-27/0012** (each firm has its own series).
+- Add the same mobile again: it's refused, with a link to Sunil's enquiry. Try **9876500002** (Sanjay Patil, already a customer): the panel shows **Existing customer**.
+- In the panel: the **Contact** box has the big **Call**, **WhatsApp** and **Copy number** buttons. Tap 3 stars at the top.
+- **Planned follow-ups**: today's Call is there. Tap **+ Plan**, choose **Visit to farm**, **Tomorrow**, 10:30. Then **Mark done** on today's Call, choose **No answer** and a note, and it offers to plan the next one. Both show on Home under **Follow-ups today**.
+- Copy the address: it ends in **?enquiry=...** and opens the same panel in a new tab. The browser's Back button closes the panel. **Open full page** shows the same thing on its own page.
+- Tap the **Negotiation** chip, then **Mark as won** and **Make the sale**. Save and deliver opens with Sunil as the customer: scan or type a Rotavator 7 ft serial and save. The panel now shows the bill.
+- **Mark as lost** (on another enquiry) asks why, with big buttons: Price too high, Bought elsewhere, Not interested now, No answer, Loan or finance not approved, or Other (with a note). Every change is under **History**, with who and when.
+- **Sort: Priority** puts the 3-star ones first. **List** shows a table on a laptop (tap a heading to sort) and simple rows on a phone.
 - A sale to someone with an open enquiry asks **Mark the enquiry for <name> as Won?** (yes or no).
-- On **Home**, Rahul has **Follow-ups today**, with a green call button on each one, and **New from Meta ads**.
-- As **Anil (Owner)**: Home shows **Enquiries this month**. The **Firm dashboard** card shows new, won and lost, and won % by source, so he sees what the Meta ads bring in. **Settings > Enquiries**: rename, recolour, reorder or add stages (Won and Lost always stay last).
+- On **Home**, Rahul has **Follow-ups today**: each with its type (Call, Visit to farm, Demo, Showroom visit), a green call button, and what's done today with its result. And **New from Meta ads**.
+- As **Anil (Owner)**: Home shows **Enquiries this month**. The **Firm dashboard** card shows new, won and lost, and won % by source. On Enquiries, **Edit stages** renames, recolours, reorders or adds stages (Won and Lost always stay last); the **...** at the top has **Import from Meta** and the **Excel download**.
 
 ## 21. A Meta lead arriving (2 min). Owner: Anil Pawar
 - The demo site isn't connected to Meta, so use the file Meta lets you download.

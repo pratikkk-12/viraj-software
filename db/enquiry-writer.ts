@@ -11,15 +11,15 @@
  */
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { actorName, reportActivity } from "../lib/auth/actor";
-import { cleanIndianMobile, DEALER_LOST_REASONS, DEALER_SOURCES, DEALER_STAGES, LOST_REASON_NEEDS_NOTE, type CallOutcome } from "../lib/enquiries";
+import { CALL_OUTCOMES, cleanIndianMobile, DEALER_LOST_REASONS, DEALER_SOURCES, DEALER_STAGES, enquiryNo, FOLLOW_UP_TYPES, LOST_REASON_NEEDS_NOTE, type CallOutcome, type FollowUpType } from "../lib/enquiries";
 import { formatDate } from "../lib/format";
-import { financialYear, formatQuoteNo } from "../lib/pricing";
+import { financialYear } from "../lib/pricing";
 import { todayInIndia } from "../lib/tickets";
 import type { DB, Tx } from "./client";
 import { moveLead, nextLeadSeq, stagesInOrder } from "./lead-writer";
 import { once } from "./request-key";
 import { UserFacingError } from "./quote-writer";
-import { appUsers, crmLostReasons, crmSources, crmStages, customers, firms, invItems, leadEvents, leadProducts, leads, rolePermissions, sales, settings, userFirms, userRoles } from "./schema";
+import { appUsers, crmActivities, crmLostReasons, crmSources, crmStages, customers, firms, invItems, leadEvents, leadProducts, leads, rolePermissions, sales, teamMembers, userFirms, userRoles } from "./schema";
 
 export type By = { name?: string | null; teamMemberId?: string | null };
 
@@ -96,6 +96,8 @@ export interface EnquiryInput {
   by?: By;
   requestKey?: string | null;
   at?: Date;
+  /** An open stage to start in (the "+" on a board column). Default: the first open stage. */
+  stageId?: string | null;
   /** Demo data only (scripts/demo-viraj-enquiries.ts): the salespeople get their sign-in after the load. */
   demoLoad?: boolean;
 }
@@ -124,7 +126,8 @@ export async function createEnquiry(db: DB | Tx, input: EnquiryInput) {
       const source = sources.find((s) => s.id === input.source || s.name.toLowerCase() === input.source.toLowerCase());
       if (!source) throw new UserFacingError("Please choose where the enquiry came from.");
       const stages = await stagesInOrder(tx);
-      const first = stages.find((s) => s.type === "OPEN");
+      const first = input.stageId ? stages.find((s) => s.id === input.stageId && s.type === "OPEN") : stages.find((s) => s.type === "OPEN");
+      if (input.stageId && !first) throw new UserFacingError("New enquiries can only start in an open stage.");
       if (!first) throw new UserFacingError("Please add an open stage in Settings > Enquiries first.");
       const productIds = [...new Set(input.productIds ?? [])];
       if (productIds.length) {
@@ -139,10 +142,10 @@ export async function createEnquiry(db: DB | Tx, input: EnquiryInput) {
       if (follow && !/^\d{4}-\d{2}-\d{2}$/.test(follow)) throw new UserFacingError("The follow-up date doesn't look right.");
       const [cust] = await tx.select({ id: customers.id, name: customers.companyName }).from(customers).where(and(eq(customers.mobile, mobile), isNull(customers.deletedAt))).limit(1);
       const at = input.at ?? new Date();
-      const [set] = await tx.select({ prefix: settings.leadPrefix }).from(settings).where(eq(settings.id, 1));
+      // Each firm has its own series: MB/EN/26-27/0001.
       const fy = financialYear(new Date(`${todayInIndia(at)}T00:00:00`));
-      const seq = await nextLeadSeq(tx, fy);
-      const leadNo = formatQuoteNo(set?.prefix ?? "EN", fy, seq);
+      const seq = await nextLeadSeq(tx, `${firm.code}:${fy}`);
+      const leadNo = enquiryNo(firm.code, fy, seq);
       const interested = clean(input.interestedText, 300);
       const [row] = await tx
         .insert(leads)
@@ -165,7 +168,7 @@ export async function createEnquiry(db: DB | Tx, input: EnquiryInput) {
           sourceId: source.id,
           stageId: first.id,
           assignedTo: input.assignedTo || null,
-          nextFollowUp: follow,
+          nextFollowUp: null,
           notes: clean(input.notes, 2000),
           checkNumber: !valid,
           needsFirm: !!input.meta?.needsFirm,
@@ -183,6 +186,8 @@ export async function createEnquiry(db: DB | Tx, input: EnquiryInput) {
       if (productIds.length) await tx.insert(leadProducts).values(productIds.map((itemId) => ({ leadId: row.id, itemId })));
       await event(tx, row.id, "CREATED", input.meta ? `New enquiry from ${source.name}${input.meta.formName ? ` (${input.meta.formName})` : ""}` : `New enquiry (${source.name}) for ${firm.shortName}`, input.by, at);
       if (cust) await event(tx, row.id, "LINKED", `Existing customer: ${cust.name}`, input.by, at);
+      // "Next follow-up" on the form becomes a planned Call.
+      if (follow) await addFollowUp(tx, row.id, { type: "CALL", date: follow, assignedTo: input.assignedTo || null }, input.by, at);
       return { id: row.id, leadNo, customerId: cust?.id ?? null };
     }),
   );
@@ -227,42 +232,118 @@ export async function assignEnquiry(db: DB | Tx, id: string, teamMemberId: strin
   });
 }
 
-/** After a call: Answered, No answer or Call later, an optional note, and the next follow-up date. */
-export async function logCall(db: DB | Tx, id: string, c: { outcome: CallOutcome; note?: string | null; nextFollowUp?: string | null }, opts: { by?: By; requestKey?: string | null } = {}) {
+// ---- Follow-ups (planned activities: Call, Visit to farm, Demo, Showroom visit) -----------------
+
+/** The enquiry's next follow-up is its earliest open one (kept on the enquiry for the board and Home). */
+export async function refreshNextFollowUp(tx: DB | Tx, leadId: string) {
+  await tx.execute(sql`update leads set next_follow_up = (select min(a.due_date) from crm_activities a where a.lead_id = ${leadId} and a.done_at is null) where id = ${leadId}`);
+}
+
+export interface FollowUpInput {
+  type: FollowUpType;
+  date: string;
+  time?: string | null;
+  assignedTo?: string | null;
+  note?: string | null;
+}
+
+async function addFollowUp(tx: Tx, leadId: string, f: FollowUpInput, by?: By, at?: Date) {
+  if (!(f.type in FOLLOW_UP_TYPES)) throw new UserFacingError("Please choose the type of follow-up.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date ?? "")) throw new UserFacingError("Please choose the date.");
+  const time = f.time?.trim() || null;
+  if (time && !/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(time)) throw new UserFacingError("The time doesn't look right, e.g. 10:30.");
+  const note = clean(f.note, 500);
+  const [a] = await tx.insert(crmActivities).values({ leadId, type: f.type, dueDate: f.date, dueTime: time, note, assignedTo: f.assignedTo ?? null, ...(at ? { createdAt: at } : {}) }).returning();
+  const who = f.assignedTo ? (await tx.select({ name: teamMembers.name }).from(teamMembers).where(eq(teamMembers.id, f.assignedTo)))[0]?.name : null;
+  await event(tx, leadId, "FOLLOW_UP", `${FOLLOW_UP_TYPES[f.type]} planned for ${formatDate(f.date)}${time ? ` at ${time.slice(0, 5)}` : ""}${who ? ` (${who})` : ""}${note ? `: ${note}` : ""}`, by, at);
+  await refreshNextFollowUp(tx, leadId);
+  return a;
+}
+
+/** Plans a follow-up. Assigned to the enquiry's salesperson unless someone else of its firm is chosen. */
+export async function planFollowUp(db: DB | Tx, leadId: string, f: FollowUpInput, opts: { by?: By; requestKey?: string | null; today?: string } = {}) {
   return db.transaction(async (tx) =>
-    once(tx, opts.requestKey, "enquiry-call", async () => {
-      await lockEnquiry(tx, id);
-      if (!["Answered", "No answer", "Call later"].includes(c.outcome)) throw new UserFacingError("Please choose how the call went.");
-      const next = c.nextFollowUp || null;
-      if (next && !/^\d{4}-\d{2}-\d{2}$/.test(next)) throw new UserFacingError("The follow-up date doesn't look right.");
-      await tx.update(leads).set({ nextFollowUp: next, updatedAt: new Date() }).where(eq(leads.id, id));
-      const note = clean(c.note, 500);
-      await event(tx, id, "CALL", `Call: ${c.outcome}${note ? `. ${note}` : ""}${next ? `. Next follow-up ${formatDate(next)}` : ""}`, opts.by);
-      return { id };
+    once(tx, opts.requestKey, "enquiry-follow-up", async () => {
+      const l = await lockEnquiry(tx, leadId);
+      if (f.date < (opts.today ?? todayInIndia())) throw new UserFacingError("The date can't be in the past. Please choose today or a later date.");
+      let assignedTo = f.assignedTo === undefined ? l.assignedTo : f.assignedTo || null;
+      if (assignedTo && assignedTo !== l.assignedTo && !(await assignableFor(tx, l.firmId!)).some((a) => a.teamMemberId === assignedTo)) throw new UserFacingError("That person doesn't sell for this enquiry's firm.");
+      assignedTo ??= null;
+      const a = await addFollowUp(tx, leadId, { ...f, assignedTo }, opts.by);
+      await tx.update(leads).set({ updatedAt: new Date() }).where(eq(leads.id, leadId));
+      return { id: a.id };
     }),
   );
 }
 
-export async function setFollowUp(db: DB | Tx, id: string, date: string | null, opts: { by?: By } = {}) {
+/** Marks a follow-up done with its result (Answered, No answer, Call later) and an optional note. */
+export async function doneFollowUp(db: DB | Tx, activityId: string, r: { result: CallOutcome; note?: string | null }, opts: { by?: By; requestKey?: string | null } = {}) {
+  return db.transaction(async (tx) =>
+    once(tx, opts.requestKey, "enquiry-follow-up-done", async () => {
+      if (!CALL_OUTCOMES.includes(r.result)) throw new UserFacingError("Please choose how it went.");
+      const [a] = await tx.select().from(crmActivities).where(eq(crmActivities.id, activityId)).for("update");
+      if (!a) throw new UserFacingError("This follow-up could not be found. Please refresh the page.");
+      if (a.doneAt) throw new UserFacingError("This follow-up is already marked as done.");
+      await lockEnquiry(tx, a.leadId);
+      const note = clean(r.note, 500);
+      const outcome = `${r.result}${note ? `: ${note}` : ""}`;
+      await tx.update(crmActivities).set({ doneAt: new Date(), outcome }).where(eq(crmActivities.id, a.id));
+      await event(tx, a.leadId, "FOLLOW_UP_DONE", `${FOLLOW_UP_TYPES[a.type as FollowUpType] ?? "Follow-up"} done: ${outcome}`, opts.by);
+      await refreshNextFollowUp(tx, a.leadId);
+      await tx.update(leads).set({ updatedAt: new Date() }).where(eq(leads.id, a.leadId));
+      return { id: a.id, leadId: a.leadId };
+    }),
+  );
+}
+
+/** Old "next follow-up" dates (before follow-ups were planned activities) become a planned Call. Safe to run again. */
+export async function backfillFollowUps(db: DB | Tx) {
+  const r = await db.execute<{ id: string }>(sql`
+    insert into crm_activities (lead_id, type, due_date, assigned_to, note)
+    select l.id, 'CALL', l.next_follow_up, l.assigned_to, null from leads l
+    where l.next_follow_up is not null and l.firm_id is not null and l.deleted_at is null
+      and not exists (select 1 from crm_activities a where a.lead_id = l.id and a.done_at is null)
+    returning id`);
+  return r.rows.length;
+}
+
+/** Priority stars, 0 to 3. */
+export async function setEnquiryPriority(db: DB | Tx, id: string, priority: number, opts: { by?: By } = {}) {
+  if (!Number.isInteger(priority) || priority < 0 || priority > 3) throw new UserFacingError("Priority is 0 to 3 stars.");
   return db.transaction(async (tx) => {
     const l = await lockEnquiry(tx, id);
-    if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new UserFacingError("The follow-up date doesn't look right.");
-    if (l.nextFollowUp === date) return { id };
-    await tx.update(leads).set({ nextFollowUp: date, updatedAt: new Date() }).where(eq(leads.id, id));
-    await event(tx, id, "FOLLOW_UP", date ? `Next follow-up ${formatDate(date)}` : "Follow-up cleared", opts.by);
-    return { id };
+    if (l.priority === priority) return { id, changed: false };
+    await tx.update(leads).set({ priority, updatedAt: new Date() }).where(eq(leads.id, id));
+    await event(tx, id, "PRIORITY", priority ? `Priority set to ${priority} star${priority === 1 ? "" : "s"}` : "Priority cleared", opts.by);
+    return { id, changed: true };
   });
 }
 
-export async function addEnquiryNote(db: DB | Tx, id: string, note: string, opts: { by?: By } = {}) {
+/** Moves the enquiry to another firm (its number stays). Its salesperson stays only if they sell there too. */
+export async function changeEnquiryFirm(db: DB | Tx, id: string, firmId: string, opts: { by?: By } = {}) {
+  return db.transaction(async (tx) => {
+    const l = await lockEnquiry(tx, id);
+    const [firm] = await tx.select().from(firms).where(eq(firms.id, firmId));
+    if (!firm) throw new UserFacingError("Please choose the firm.");
+    if (l.firmId === firm.id && !l.needsFirm) return { id, changed: false };
+    const keep = l.assignedTo && (await assignableFor(tx, firm.id)).some((a) => a.teamMemberId === l.assignedTo);
+    await tx.update(leads).set({ firmId: firm.id, needsFirm: false, assignedTo: keep ? l.assignedTo : null, updatedAt: new Date() }).where(eq(leads.id, id));
+    await event(tx, id, "FIRM", `Moved to ${firm.shortName}${l.assignedTo && !keep ? " (unassigned: their salesperson doesn't sell there)" : ""}`, opts.by);
+    return { id, changed: true };
+  });
+}
+
+export async function addEnquiryNote(db: DB | Tx, id: string, note: string, opts: { by?: By; requestKey?: string | null } = {}) {
   const t = clean(note, 1000);
   if (!t) throw new UserFacingError("Please write the note.");
-  return db.transaction(async (tx) => {
-    await lockEnquiry(tx, id);
-    await tx.update(leads).set({ updatedAt: new Date() }).where(eq(leads.id, id));
-    await event(tx, id, "NOTE", t, opts.by);
-    return { id };
-  });
+  return db.transaction(async (tx) =>
+    once(tx, opts.requestKey, "enquiry-note", async () => {
+      await lockEnquiry(tx, id);
+      await tx.update(leads).set({ updatedAt: new Date() }).where(eq(leads.id, id));
+      await event(tx, id, "NOTE", t, opts.by);
+      return { id };
+    }),
+  );
 }
 
 /** Changes the enquiry's own details (name, mobile, village, products, firm). The mobile rule still applies. */

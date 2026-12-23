@@ -11,8 +11,14 @@ export const ACTIVITY_TYPES = {
   WHATSAPP: "WhatsApp",
   SITE_VISIT: "Site visit",
   FOLLOW_UP: "Follow-up",
+  // Dealers' follow-up types (lib/enquiries.ts FOLLOW_UP_TYPES); the lab never offers them.
+  VISIT_FARM: "Visit to farm",
+  DEMO: "Demo",
+  SHOWROOM: "Showroom visit",
 } as const;
 export type ActivityType = keyof typeof ACTIVITY_TYPES;
+/** The types the lab CRM offers when planning. */
+export const LAB_ACTIVITY_TYPES: ActivityType[] = ["CALL", "MEETING", "EMAIL", "WHATSAPP", "SITE_VISIT", "FOLLOW_UP"];
 
 /** planned = green, today = amber, overdue = red, none = grey "+". Uses India time. */
 export type ActivityStatus = "overdue" | "today" | "planned" | "none";

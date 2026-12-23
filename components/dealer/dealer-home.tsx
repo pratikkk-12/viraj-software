@@ -38,7 +38,7 @@ export async function DealerHome({ grants }: { grants: Grants }) {
   if (enq) {
     // Salesperson and Branch manager: their calls and new Meta leads. Owner (and Accounts): the month.
     if (c("crm.edit") && !c("crm.view_all")) {
-      tiles.push(<Tile key="fu" href="/enquiries?due=1" icon={CalendarClock} title="Follow-ups today" text={enq.due ? `${enq.due} to call${enq.overdue ? `, ${enq.overdue} overdue` : ""}` : "No calls due today"} primary={!c("sales.create")} />);
+      tiles.push(<Tile key="fu" href="/enquiries?due=1" icon={CalendarClock} title="Follow-ups today" text={enq.due ? `${enq.due} to do${enq.overdue ? `, ${enq.overdue} overdue` : ""}` : "Nothing due today"} primary={!c("sales.create")} />);
       tiles.push(<Tile key="meta" href="/enquiries?source=meta" icon={Megaphone} title="New from Meta ads" text={enq.newFromMeta ? `${enq.newFromMeta} new enquir${enq.newFromMeta === 1 ? "y" : "ies"} not contacted yet` : "No new Meta leads waiting"} />);
     }
     if (c("crm.view_all")) tiles.push(<Tile key="enqm" href="/enquiries" icon={Inbox} title="Enquiries this month" text={`${enq.month.created} new · ${enq.month.won} won · ${enq.month.lost} lost`} />);
@@ -71,17 +71,20 @@ export async function DealerHome({ grants }: { grants: Grants }) {
       <div className="mb-8 grid gap-3 sm:grid-cols-2">{tiles}</div>
       {enq?.list.length && c("crm.edit") && !c("crm.view_all") ? (
         <section className="mb-8 rounded-2xl border bg-card p-4" aria-label="Follow-ups today">
-          <h2 className="mb-3 text-lg font-semibold">Call today</h2>
+          <h2 className="mb-3 text-lg font-semibold">Follow-ups today</h2>
           <ul className="flex flex-col divide-y">
             {enq.list.map((f) => (
-              <li key={f.id} className="flex items-center gap-3 py-2">
-                <Link href={`/enquiries/${f.id}`} className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{f.name}</span>
+              <li key={f.activityId} className="flex items-center gap-3 py-2">
+                <Link href={`/enquiries?enquiry=${f.id}`} className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">
+                    {f.type}: {f.name}
+                  </span>
                   <span className={`block truncate text-sm ${f.overdue ? "font-medium text-red-700" : "text-muted-foreground"}`}>
-                    {[f.village, f.firm].filter(Boolean).join(" · ")} · {f.overdue ? `Overdue since ${formatDate(f.date)}` : "Today"}
+                    {[f.village, f.firm].filter(Boolean).join(" · ")} ·{" "}
+                    {f.when === "done" ? `Done: ${f.outcome ?? ""}` : f.when === "overdue" ? `Overdue since ${formatDate(f.date)}` : f.when === "today" ? `Today${f.time ? ` at ${f.time}` : ""}` : `Tomorrow${f.time ? ` at ${f.time}` : ""}`}
                   </span>
                 </Link>
-                {f.mobile ? (
+                {f.mobile && f.when !== "done" ? (
                   <a href={`tel:${f.mobile}`} className="grid size-12 shrink-0 place-items-center rounded-full bg-emerald-600 text-white hover:bg-emerald-700" aria-label={`Call ${f.name} on ${f.mobile}`}>
                     <Phone className="size-5" aria-hidden />
                   </a>

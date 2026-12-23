@@ -23,7 +23,8 @@ type Data = {
 };
 
 /** Add an enquiry: name and mobile first (the mobile is checked for repeats), the rest optional. */
-export function EnquiryForm({ data }: { data: Data }) {
+/** The new-enquiry form. With stageId (from a column's "+") it starts in that stage, otherwise in the first one. */
+export function EnquiryForm({ data, stageId }: { data: Data; stageId?: string | null }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [key] = useState(newRequestKey);
@@ -53,6 +54,7 @@ export function EnquiryForm({ data }: { data: Data }) {
         assignedTo: data.canAssign ? t("assignedTo") : data.me.teamMemberId,
         nextFollowUp: t("nextFollowUp"),
         notes: t("notes"),
+        stageId: stageId ?? null,
         requestKey: key,
       });
       if (!r.ok) {
@@ -61,7 +63,7 @@ export function EnquiryForm({ data }: { data: Data }) {
         return;
       }
       toast.success(`Enquiry ${r.data.leadNo} added`);
-      router.push(`/enquiries/${r.data.id}`);
+      router.push(`/enquiries?enquiry=${r.data.id}`);
     });
   };
 

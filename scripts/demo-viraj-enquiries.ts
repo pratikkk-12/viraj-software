@@ -5,7 +5,7 @@
  */
 import { and, desc, eq, gt, isNotNull, sql } from "drizzle-orm";
 import type { DB, Tx } from "../db/client";
-import { createEnquiry, ensureDealerCrmDefaults, logCall, markWonWithSale, moveEnquiry } from "../db/enquiry-writer";
+import { createEnquiry, doneFollowUp, ensureDealerCrmDefaults, markWonWithSale, moveEnquiry, planFollowUp } from "../db/enquiry-writer";
 import * as s from "../db/schema";
 import { addDays } from "../lib/tickets";
 import { ist, seeded, type VirajContext } from "./demo-viraj";
@@ -110,7 +110,8 @@ export async function virajEnquiries(db: DB | Tx, x: VirajContext) {
       interestedText: fromMeta ? null : pick(["Wants to see it working first", "Asking about loan", "Comparing with another brand", null]),
       source: fromMeta ? "Meta ad" : pick(OTHER_SOURCES),
       assignedTo: assigned,
-      nextFollowUp: plan.follow != null ? addDays(x.today, plan.follow) : null,
+      // New ones: the first call is still to do. The others: a first call the day after, done below.
+      nextFollowUp: plan.stage === "New enquiry" ? (plan.follow != null ? addDays(x.today, plan.follow) : null) : addDays(createdDay, 1),
       meta: fromMeta ? { leadId: `${9_000_000_000_000_000 + i}`, formId: form.id, formName: form.name, campaign: form.campaign, ad: form.ad, createdAt: at } : null,
       by: { name: "Demo data" },
       at,
@@ -123,8 +124,16 @@ export async function virajEnquiries(db: DB | Tx, x: VirajContext) {
       await db.update(s.leadEvents).set({ createdAt: when }).where(and(eq(s.leadEvents.leadId, e.id), gt(s.leadEvents.createdAt, loadStart)));
       await db.update(s.leads).set({ updatedAt: when }).where(eq(s.leads.id, e.id));
     };
+    // Priority stars on some open ones, so sorting by priority shows something.
+    if (plan.follow != null && i % 3 !== 1) await db.update(s.leads).set({ priority: [3, 2, 1, 0][i % 4] }).where(eq(s.leads.id, e.id));
     if (plan.stage === "New enquiry") continue;
-    await logCall(db, e.id, { outcome: "Answered", note: pick(["Interested, wants the price", "Will visit the shop", "Asked for a demo on his field"]), nextFollowUp: plan.follow != null ? addDays(x.today, plan.follow) : null }, { by: { name: "Demo data" } });
+    const [first] = await db.select({ id: s.crmActivities.id }).from(s.crmActivities).where(eq(s.crmActivities.leadId, e.id));
+    await doneFollowUp(db, first.id, { result: "Answered", note: pick(["Interested, wants the price", "Will visit the shop", "Asked for a demo on his field"]) }, { by: { name: "Demo data" } });
+    await db.update(s.crmActivities).set({ doneAt: later(1) }).where(eq(s.crmActivities.id, first.id));
+    if (plan.follow != null) {
+      const type = (["CALL", "VISIT_FARM", "CALL", "DEMO", "SHOWROOM"] as const)[i % 5];
+      await planFollowUp(db, e.id, { type, date: addDays(x.today, plan.follow), time: i % 2 ? "11:00" : null, assignedTo: assigned, note: type === "DEMO" ? "Demo on his field" : null }, { by: { name: "Demo data" }, today: "2000-01-01" });
+    }
     await moveEnquiry(db, e.id, stage("Contacted").id);
     await stamp(later(1));
     if (plan.stage === "Contacted") continue;
@@ -133,7 +142,7 @@ export async function virajEnquiries(db: DB | Tx, x: VirajContext) {
       await moveEnquiry(db, e.id, stage("Lost").id, { lostReasonId: r.id, lostNote: plan.lost![1] ?? null });
       const when = later(5 + Math.floor(rnd() * 10), 16);
       await stamp(when);
-      await db.update(s.leads).set({ lostAt: when, nextFollowUp: null }).where(eq(s.leads.id, e.id));
+      await db.update(s.leads).set({ lostAt: when }).where(eq(s.leads.id, e.id));
       continue;
     }
     await moveEnquiry(db, e.id, stage("Negotiation").id);
@@ -142,7 +151,7 @@ export async function virajEnquiries(db: DB | Tx, x: VirajContext) {
     await markWonWithSale(db, e.id, sale!.id, { name: "Demo data" });
     const when = ist(sale!.day, 17);
     await stamp(when);
-    await db.update(s.leads).set({ wonAt: when, nextFollowUp: null }).where(eq(s.leads.id, e.id));
+    await db.update(s.leads).set({ wonAt: when }).where(eq(s.leads.id, e.id));
   }
   x.log(`  ${n} enquiries (${won} won with their bills, ${PLANS.filter((p) => p.stage === "Lost").length} lost, the rest open; half from Meta ads).`);
 }

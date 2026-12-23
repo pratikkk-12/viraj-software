@@ -4,10 +4,10 @@ import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { addEnquiryNote, assignEnquiry, createEnquiry, DuplicateEnquiryError, logCall, markWonWithSale, moveEnquiry, setFollowUp, takeEnquiry, updateEnquiry } from "@/db/enquiry-writer";
+import { addEnquiryNote, assignEnquiry, changeEnquiryFirm, createEnquiry, doneFollowUp, DuplicateEnquiryError, markWonWithSale, moveEnquiry, planFollowUp, setEnquiryPriority, takeEnquiry, updateEnquiry } from "@/db/enquiry-writer";
 import { UserFacingError } from "@/db/quote-writer";
 import { createRetailCustomer, customerByMobile } from "@/db/sale-writer";
-import { leadProducts, leads, sales } from "@/db/schema";
+import { crmActivities, leadProducts, leads, sales } from "@/db/schema";
 import { can } from "@/lib/auth/can";
 import { allow } from "@/lib/auth/guard";
 import { actingFirm, assertFirmAccess } from "@/lib/firm-context";
@@ -50,6 +50,7 @@ const enquirySchema = z.object({
   assignedTo: id.nullish(),
   nextFollowUp: date,
   notes: z.string().max(2000).nullish(),
+  stageId: id.nullish(),
   requestKey: key,
 });
 export type EnquiryFormInput = z.input<typeof enquirySchema>;
@@ -71,11 +72,11 @@ export async function createEnquiryAction(input: EnquiryFormInput): Promise<Resu
   }
 }
 
-export async function updateEnquiryAction(enquiryId: string, input: Omit<EnquiryFormInput, "requestKey" | "source" | "assignedTo" | "nextFollowUp">): Promise<Result<{ id: string }>> {
+export async function updateEnquiryAction(enquiryId: string, input: Omit<EnquiryFormInput, "requestKey" | "source" | "assignedTo" | "nextFollowUp" | "stageId">): Promise<Result<{ id: string }>> {
   const g = await gate("crm.edit", enquiryId);
   if (!g.ok) return { ok: false, message: g.message };
   try {
-    const v = enquirySchema.omit({ requestKey: true, source: true, assignedTo: true, nextFollowUp: true }).parse(input);
+    const v = enquirySchema.omit({ requestKey: true, source: true, assignedTo: true, nextFollowUp: true, stageId: true }).parse(input);
     const [l] = await db.select({ firmId: leads.firmId }).from(leads).where(eq(leads.id, g.id));
     await updateEnquiry(db, g.id, { ...v, firmId: l.firmId! }, { by: by(g.me) });
     revalidatePath("/", "layout");
@@ -122,12 +123,51 @@ export async function takeEnquiryAction(enquiryId: string): Promise<Result<{ id:
   }
 }
 
-export async function logCallAction(enquiryId: string, c: { outcome: string; note?: string | null; nextFollowUp?: string | null }, requestKey: string): Promise<Result<{ id: string }>> {
+const followUp = z.object({
+  type: z.enum(["CALL", "VISIT_FARM", "DEMO", "SHOWROOM"], { message: "Please choose the type of follow-up." }),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Please choose the date."),
+  time: z.string().max(8).nullish(),
+  assignedTo: id.nullish(),
+  note: z.string().max(500).nullish(),
+});
+
+/** Plans a follow-up (Call, Visit to farm, Demo, Showroom visit). Someone else only with crm.assign. */
+export async function planFollowUpAction(enquiryId: string, f: z.input<typeof followUp>, requestKey: string): Promise<Result<{ id: string }>> {
   const g = await gate("crm.edit", enquiryId);
   if (!g.ok) return { ok: false, message: g.message };
   try {
-    const v = z.object({ outcome: z.enum(["Answered", "No answer", "Call later"]), note: z.string().max(500).nullish(), nextFollowUp: date }).parse(c);
-    await logCall(db, g.id, v, { by: by(g.me), requestKey: key.parse(requestKey) });
+    const v = followUp.parse(f);
+    const assignedTo = can(g.me, "crm.assign") ? v.assignedTo : undefined;
+    const r = await planFollowUp(db, g.id, { ...v, assignedTo }, { by: by(g.me), requestKey: key.parse(requestKey) });
+    revalidatePath("/", "layout");
+    return { ok: true, data: { id: r.id } };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Marks a follow-up done: Answered, No answer or Call later, and a note. */
+export async function doneFollowUpAction(activityId: string, r: { result: string; note?: string | null }, requestKey: string): Promise<Result<{ id: string; leadId: string }>> {
+  const aid = id.safeParse(activityId);
+  const [a] = aid.success ? await db.select({ leadId: crmActivities.leadId }).from(crmActivities).where(eq(crmActivities.id, aid.data)) : [];
+  const g = await gate("crm.edit", a?.leadId ?? "");
+  if (!g.ok) return { ok: false, message: g.message.replace("enquiry", "follow-up") };
+  try {
+    const v = z.object({ result: z.enum(["Answered", "No answer", "Call later"], { message: "Please choose how it went." }), note: z.string().max(500).nullish() }).parse(r);
+    const done = await doneFollowUp(db, aid.data!, v, { by: by(g.me), requestKey: key.parse(requestKey) });
+    revalidatePath("/", "layout");
+    return { ok: true, data: done };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Priority stars, 0 to 3. */
+export async function setEnquiryPriorityAction(enquiryId: string, priority: number): Promise<Result<{ id: string }>> {
+  const g = await gate("crm.edit", enquiryId);
+  if (!g.ok) return { ok: false, message: g.message };
+  try {
+    await setEnquiryPriority(db, g.id, z.number().int().min(0).max(3).parse(priority), { by: by(g.me) });
     revalidatePath("/", "layout");
     return { ok: true, data: { id: g.id } };
   } catch (e) {
@@ -135,11 +175,14 @@ export async function logCallAction(enquiryId: string, c: { outcome: string; not
   }
 }
 
-export async function setFollowUpAction(enquiryId: string, day: string | null): Promise<Result<{ id: string }>> {
-  const g = await gate("crm.edit", enquiryId);
+/** Moves the enquiry to another firm (Branch manager for their firms, Owner for any). */
+export async function changeEnquiryFirmAction(enquiryId: string, firmId: string): Promise<Result<{ id: string }>> {
+  const g = await gate("crm.assign", enquiryId);
   if (!g.ok) return { ok: false, message: g.message };
   try {
-    await setFollowUp(db, g.id, date.parse(day) ?? null, { by: by(g.me) });
+    const fid = id.parse(firmId);
+    await assertFirmAccess(fid, "that firm");
+    await changeEnquiryFirm(db, g.id, fid, { by: by(g.me) });
     revalidatePath("/", "layout");
     return { ok: true, data: { id: g.id } };
   } catch (e) {
@@ -147,11 +190,11 @@ export async function setFollowUpAction(enquiryId: string, day: string | null): 
   }
 }
 
-export async function addEnquiryNoteAction(enquiryId: string, note: string): Promise<Result<{ id: string }>> {
+export async function addEnquiryNoteAction(enquiryId: string, note: string, requestKey: string): Promise<Result<{ id: string }>> {
   const g = await gate("crm.edit", enquiryId);
   if (!g.ok) return { ok: false, message: g.message };
   try {
-    await addEnquiryNote(db, g.id, z.string().max(1000).parse(note), { by: by(g.me) });
+    await addEnquiryNote(db, g.id, z.string().max(1000).parse(note), { by: by(g.me), requestKey: key.parse(requestKey) });
     revalidatePath("/", "layout");
     return { ok: true, data: { id: g.id } };
   } catch (e) {

@@ -55,7 +55,7 @@ export const machineBlockTypeEnum = pgEnum("machine_block_type", ["MAINTENANCE",
 export const jobStatusEnum = pgEnum("job_status", ["TO_PLAN", "PLANNED", "RUNNING", "ON_HOLD", "DONE", "HANDED_OVER", "CANCELLED"]);
 export const jobPriorityEnum = pgEnum("job_priority", ["NORMAL", "URGENT"]);
 export const invCountStatusEnum = pgEnum("inv_count_status", ["IN_PROGRESS", "COMPLETED"]);
-export const crmActivityTypeEnum = pgEnum("crm_activity_type", ["CALL", "MEETING", "EMAIL", "WHATSAPP", "SITE_VISIT", "FOLLOW_UP"]);
+export const crmActivityTypeEnum = pgEnum("crm_activity_type", ["CALL", "MEETING", "EMAIL", "WHATSAPP", "SITE_VISIT", "FOLLOW_UP", "VISIT_FARM", "DEMO", "SHOWROOM"]);
 
 const money = (name: string) => numeric(name, { precision: 14, scale: 2 });
 const timestamps = {
@@ -714,7 +714,8 @@ export const leads = pgTable(
     index("leads_mobile_idx").on(t.mobile),
     index("leads_firm_idx").on(t.firmId, t.stageId),
     uniqueIndex("leads_lead_no_idx").on(t.leadNo),
-    uniqueIndex("leads_fy_seq_idx").on(t.fy, t.seq),
+    // Dealers number enquiries per firm (MB/EN/26-27/0001); the lab has no firm on its enquiries.
+    uniqueIndex("leads_firm_fy_seq_idx").on(t.firmId, t.fy, t.seq),
     index("leads_stage_idx").on(t.stageId),
     index("leads_customer_idx").on(t.customerId),
     index("leads_assigned_idx").on(t.assignedTo),

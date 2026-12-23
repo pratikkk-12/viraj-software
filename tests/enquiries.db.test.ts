@@ -161,7 +161,7 @@ describe.skipIf(skip)("Viraj enquiries", () => {
     expect(rows.map((r) => r.mobile)).toContain("9370055555");
     // Their actions are refused too.
     const { addEnquiryNoteAction, takeEnquiryAction } = await A();
-    expect((await addEnquiryNoteAction(theirs.id, "hello")).ok).toBe(false);
+    expect((await addEnquiryNoteAction(theirs.id, "hello", key())).ok).toBe(false);
     // Taking the unassigned one makes it theirs.
     expect((await takeEnquiryAction(free.id)).ok).toBe(true);
     expect((await db.select().from(s.leads).where(eq(s.leads.id, free.id)))[0].assignedTo).toBe(TEST_TEAM_MEMBER_ID);
@@ -179,7 +179,7 @@ describe.skipIf(skip)("Viraj enquiries", () => {
 
   it("stage changes are in the history, and a double click saves once", async () => {
     as("Salesperson", ["MB"], "MB");
-    const { createEnquiryAction, moveEnquiryAction, logCallAction } = await A();
+    const { createEnquiryAction, moveEnquiryAction, planFollowUpAction } = await A();
     const e = await createEnquiryAction({ name: "History Test", mobile: "9370077777", source: "Walk-in", requestKey: key() });
     if (!e.ok) throw new Error(e.message);
     const k = key();
@@ -187,13 +187,15 @@ describe.skipIf(skip)("Viraj enquiries", () => {
     const [r1, r2] = await Promise.all([moveEnquiryAction(e.data.id, contacted.id, null, k), moveEnquiryAction(e.data.id, contacted.id, null, k)]);
     expect(r1.ok && r2.ok).toBe(true);
     const ck = key();
-    await Promise.all([logCallAction(e.data.id, { outcome: "No answer", nextFollowUp: "2026-12-01" }, ck), logCallAction(e.data.id, { outcome: "No answer", nextFollowUp: "2026-12-01" }, ck)]);
+    const day = "2099-12-01";
+    await Promise.all([planFollowUpAction(e.data.id, { type: "CALL", date: day }, ck), planFollowUpAction(e.data.id, { type: "CALL", date: day }, ck)]);
     const events = await db.select().from(s.leadEvents).where(eq(s.leadEvents.leadId, e.data.id));
     expect(events.filter((x) => x.type === "STAGE")).toHaveLength(1);
     expect(events.find((x) => x.type === "STAGE")?.message).toBe("Moved from New enquiry to Contacted");
-    expect(events.filter((x) => x.type === "CALL")).toHaveLength(1);
+    expect(events.filter((x) => x.type === "FOLLOW_UP")).toHaveLength(1);
+    expect(await db.select().from(s.crmActivities).where(eq(s.crmActivities.leadId, e.data.id))).toHaveLength(1);
     const [l] = await db.select().from(s.leads).where(eq(s.leads.id, e.data.id));
-    expect(l.nextFollowUp).toBe("2026-12-01");
+    expect(l.nextFollowUp).toBe(day);
     // Two "Add enquiry" taps with one request key make one enquiry.
     const ak = key();
     await Promise.all([createEnquiryAction({ name: "Twice", mobile: "9370088888", source: "Walk-in", requestKey: ak }), createEnquiryAction({ name: "Twice", mobile: "9370088888", source: "Walk-in", requestKey: ak })]);

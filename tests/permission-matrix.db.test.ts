@@ -75,7 +75,7 @@ const NEEDS: Record<string, Need[]> = {
   addExpenseAction: p("expenses.create"), decideExpenseAction: p("expenses.approve"),
   // Enquiries (dealers)
   createEnquiryAction: p("crm.edit"), updateEnquiryAction: p("crm.edit"), moveEnquiryAction: p("crm.edit"), assignEnquiryAction: p("crm.assign"), takeEnquiryAction: p("crm.edit"),
-  logCallAction: p("crm.edit"), setFollowUpAction: p("crm.edit"), addEnquiryNoteAction: p("crm.edit"), markEnquiryWonForSaleAction: p("crm.edit"),
+  planFollowUpAction: p("crm.edit"), doneFollowUpAction: p("crm.edit"), setEnquiryPriorityAction: p("crm.edit"), changeEnquiryFirmAction: p("crm.assign"), addEnquiryNoteAction: p("crm.edit"), markEnquiryWonForSaleAction: p("crm.edit"),
   makeSaleFromEnquiryAction: [{ all: ["crm.edit", "sales.create"] }],
   // Meta ad leads
   previewMetaImportAction: p("crm.import", "crm.meta_settings"), importMetaFileAction: p("crm.import", "crm.meta_settings"),

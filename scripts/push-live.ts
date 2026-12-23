@@ -11,6 +11,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { createDb, createPool } from "../db/client";
+import { backfillFollowUps } from "../db/enquiry-writer";
 import { convertIncentivesToPoints } from "../db/incentive-writer";
 import { livePushEnv } from "../lib/live-reset";
 import { confirmLiveHost, readNeon } from "./live-env";
@@ -36,6 +37,9 @@ async function main() {
   try {
     const r = await convertIncentivesToPoints(createDb(pool));
     console.log(r.incentives || r.payouts || r.rules ? `Changed to points: ${r.incentives} incentives, ${r.rules} rules, ${r.payouts} payouts (₹1 = 1 point).` : "Points: nothing to change.");
+    // Enquiries' old "next follow-up" dates become planned Calls. Safe to run again.
+    const f = await backfillFollowUps(createDb(pool));
+    console.log(f ? `Follow-ups: ${f} old follow-up date${f === 1 ? "" : "s"} moved into planned Calls.` : "Follow-ups: nothing to move.");
   } finally {
     await pool.end();
   }
