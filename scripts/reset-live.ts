@@ -15,11 +15,15 @@ import { createPool } from "../db/client";
 import * as schema from "../db/schema";
 import { liveResetEnv } from "../lib/live-reset";
 import { missingFromDb, NEEDS_PUSH_MESSAGE, readDbShape, schemaShape } from "../lib/live-schema";
-import { confirmLiveHost, NEON_FILE, readNeon } from "./live-env";
+import { confirmLiveHost, inTerminal, liveReachable, NEON_FILE, readNeon } from "./live-env";
 
 async function main() {
   const live = readNeon();
   if (!live) {
+    process.exitCode = 1;
+    return;
+  }
+  if (!inTerminal("npm run db:reset:live") || !(await liveReachable(live.url, live.host))) {
     process.exitCode = 1;
     return;
   }
@@ -47,6 +51,7 @@ async function main() {
   if (!live.neon.BLOB_READ_WRITE_TOKEN) console.log(`(${NEON_FILE} has no BLOB_READ_WRITE_TOKEN, so sample PDFs will be recorded but not uploaded.)`);
   const run = spawnSync("npx", ["tsx", "scripts/reset.ts"], { stdio: "inherit", env: liveResetEnv(process.env, live.neon) });
   process.exitCode = run.status ?? 1;
+  if (run.status !== 0) console.log(`\nThe reset stopped (${run.signal ?? `exit code ${run.status ?? "unknown"}`}). Scroll up for the reason.\n`);
 }
 
 main().catch((e) => {

@@ -2,10 +2,12 @@
  * Shared by npm run db:push:live and npm run db:reset:live: reads .env.neon itself (never through the
  * shell, never .env.local) and asks you to type the live host name. Prints only the host, never a password.
  */
+import { lookup, Resolver } from "node:dns/promises";
 import { existsSync, readFileSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
 import { parse } from "dotenv";
-import { confirmsHost, hostOf, liveUrl } from "../lib/live-reset";
+import { createPool } from "../db/client";
+import { confirmsHost, hostOf, liveUrl, lookupProblem, scrubSecrets } from "../lib/live-reset";
 
 export const NEON_FILE = ".env.neon";
 
@@ -35,4 +37,40 @@ export async function confirmLiveHost(host: string, what: string): Promise<boole
   if (confirmsHost(answer, host)) return true;
   console.log("That doesn't match. Stopped. Nothing was changed.");
   return false;
+}
+
+/** These commands ask questions (the host, and drizzle-kit's own), so they need a real Terminal window. */
+export function inTerminal(command: string): boolean {
+  if (process.stdin.isTTY && process.stdout.isTTY) return true;
+  console.log(`\n${command} has to be run in the Terminal app, typed by you (it asks questions).`);
+  console.log("It wasn't: its input or output is redirected or piped. Nothing was changed.\n");
+  return false;
+}
+
+/**
+ * Read-only: can this Mac look up and connect to the live database? Prints a plain reason and the fix
+ * when it can't (never the connection string or password).
+ */
+export async function liveReachable(url: string, host: string): Promise<boolean> {
+  try {
+    await lookup(host);
+  } catch {
+    const pub = new Resolver({ timeout: 5000, tries: 2 });
+    pub.setServers(["1.1.1.1", "8.8.8.8"]);
+    const publicFinds = await pub.resolve4(host).then((a) => a.length > 0, () => false);
+    console.log(`\n${lookupProblem(host, publicFinds)}\n`);
+    return false;
+  }
+  const pool = createPool(url, 1);
+  try {
+    await pool.query("select 1");
+    return true;
+  } catch (e) {
+    console.log(`\nCould not connect to the live database (${host}):`);
+    console.log(`  ${scrubSecrets(e instanceof Error ? e.message : String(e))}`);
+    console.log("Check the internet connection and the strings in .env.neon. Nothing was changed.\n");
+    return false;
+  } finally {
+    await pool.end().catch(() => {});
+  }
 }

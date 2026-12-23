@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { confirmsHost, hostOf, LIVE_PUSH_VAR, livePushEnv, liveResetEnv, liveUrl } from "./live-reset";
+import { confirmsHost, hostOf, LIVE_PUSH_VAR, livePushEnv, liveResetEnv, liveUrl, lookupProblem, pushOutcome, scrubSecrets } from "./live-reset";
 
 describe("db:reset:live confirmation", () => {
   const host = "ep-quiet-sky-123456.ap-southeast-1.aws.neon.tech";
@@ -70,5 +70,31 @@ describe("db:push:live settings", () => {
   it("never carries an old live string over when .env.neon has none", () => {
     const env = livePushEnv({ [LIVE_PUSH_VAR]: "postgres://stale" }, {});
     expect(env[LIVE_PUSH_VAR]).toBeUndefined();
+  });
+});
+
+describe("db:push:live messages", () => {
+  const host = "ep-quiet-sky-123456.ap-southeast-1.aws.neon.tech";
+
+  it("never prints a connection string or password", () => {
+    const m = scrubSecrets(`connect failed for postgresql://neondb_owner:npg_Secret123@${host}/neondb?sslmode=require (password=abc)`);
+    expect(m).not.toMatch(/npg_Secret123|abc\)|neondb_owner:/);
+    expect(m).toContain("<database string>");
+  });
+
+  it("says when the router's DNS is the problem, and how to fix it", () => {
+    const m = lookupProblem(host, true);
+    expect(m).toContain(host);
+    expect(m).toMatch(/router/);
+    expect(m).toContain("1.1.1.1");
+    expect(m).toContain("Nothing was changed");
+    expect(lookupProblem(host, false)).toMatch(/\.env\.neon/);
+  });
+
+  it("treats any exit other than 0 as a stop, with the exit code", () => {
+    expect(pushOutcome(0, null).ok).toBe(true);
+    expect(pushOutcome(1, null)).toEqual({ ok: false, message: expect.stringContaining("exit code 1") });
+    expect(pushOutcome(null, "SIGINT").ok).toBe(false);
+    expect(pushOutcome(null, null, "spawn npx ENOENT").message).toContain("could not start");
   });
 });

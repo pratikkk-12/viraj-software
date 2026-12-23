@@ -52,3 +52,42 @@ export function liveResetEnv(base: Record<string, string | undefined>, neon: Rec
   env.DEMO_COMPANY = neon.DEMO_COMPANY ?? "viraj";
   return env;
 }
+
+/** Removes connection strings and passwords from an error message before it is printed. */
+export function scrubSecrets(msg: string): string {
+  return msg
+    .replace(/postgres(ql)?:\/\/[^\s'"]+/gi, "<database string>")
+    .replace(/(password(=|:\s*)|npg_)[^\s'"&]+/gi, "$1<hidden>");
+}
+
+/**
+ * Why the live database couldn't be looked up, in plain words, with what to do. `publicFinds`: the same
+ * name was found through Cloudflare or Google DNS (so the Mac's own DNS, usually the Wi-Fi router, is the problem).
+ */
+export function lookupProblem(host: string, publicFinds: boolean): string {
+  if (!publicFinds)
+    return [
+      `This Mac can't find the live database (${host}), and neither can Cloudflare or Google DNS.`,
+      "Check the internet connection, and that .env.neon still has the database's current connection strings",
+      "(Neon > your project > Connect). Nothing was changed.",
+    ].join("\n");
+  return [
+    `This Mac can't look up the live database's address (${host}).`,
+    "Cloudflare and Google DNS find it, so your Wi-Fi router's DNS is refusing it. Nothing was changed.",
+    "",
+    "Fix (once, takes a minute):",
+    "  1. Apple menu > System Settings > Wi-Fi.",
+    "  2. Click Details… next to the network you're on, then DNS.",
+    "  3. Under DNS Servers click +, add 1.1.1.1, then + again and add 8.8.8.8. Click OK.",
+    "  4. Run this command again.",
+    "(Or connect to a phone hotspot and run it again.)",
+  ].join("\n");
+}
+
+/** What a finished drizzle-kit run means, in plain words. */
+export function pushOutcome(status: number | null, signal: string | null, spawnError?: string | null): { ok: boolean; message: string } {
+  if (spawnError) return { ok: false, message: `drizzle-kit could not start (${spawnError}). Nothing was changed.` };
+  if (signal) return { ok: false, message: `drizzle-kit was stopped (${signal}) before it finished.` };
+  if (status === 0) return { ok: true, message: "drizzle-kit finished (exit code 0)." };
+  return { ok: false, message: `drizzle-kit stopped early with exit code ${status ?? "unknown"}, without saying why.` };
+}
