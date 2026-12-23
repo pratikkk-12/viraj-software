@@ -4,6 +4,7 @@
  * cut, extra charge). Shown on the original bill so every correction is visible where people look.
  */
 import "server-only";
+import { accountantView } from "@/lib/cost-view";
 import Decimal from "decimal.js";
 import QRCode from "qrcode";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
@@ -127,7 +128,7 @@ export async function getNoteView(noteId: string, me: CurrentUser): Promise<Invo
   const [s] = await db.select().from(sales).where(eq(sales.id, n.saleId));
   if (!s) return null;
   const mayRetail = s.kind === "RETAIL" && firmAllowed(me, s.firmId) && (can(me, "sales.create") || can(me, "money.sale_prices"));
-  const mayInterfirm = s.kind === "INTERFIRM" && (firmAllowed(me, s.firmId) || firmAllowed(me, s.buyerFirmId)) && (can(me, "interfirm.bill") || can(me, "money.stock_costs"));
+  const mayInterfirm = s.kind === "INTERFIRM" && (firmAllowed(me, s.firmId) || firmAllowed(me, s.buyerFirmId)) && (can(me, "interfirm.bill") || (can(me, "money.stock_costs") && !accountantView(me)));
   if (!mayRetail && !mayInterfirm) return null;
   const [[firm], lines, [ei]] = await Promise.all([
     db.select().from(firms).where(eq(firms.id, n.firmId)),

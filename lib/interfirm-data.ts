@@ -4,6 +4,7 @@
  * vendor details).
  */
 import "server-only";
+import { accountantView } from "@/lib/cost-view";
 import { termsForForm } from "@/lib/terms-data";
 import { einvPanel } from "@/lib/einvoice-data";
 import { correctionsOf } from "@/lib/corrections-data";
@@ -26,7 +27,7 @@ export async function listInterfirm() {
   await connection();
   const me = await need(["interfirm.bill", "stock.receive", "suppliers.view"]);
   const ctx = await getFirmContext();
-  const money = can(me, "interfirm.bill") || can(me, "money.stock_costs");
+  const money = can(me, "interfirm.bill") || (can(me, "money.stock_costs") && !accountantView(me));
   const rows = await db.execute<{ id: string; invoice_no: string; invoice_date: string; firm_id: string; buyer_firm_id: string; total_paise: string; link_status: string | null; dispatched_at: string | null; sent: string; got: string; status: string; due: string; paid: string }>(sql`
     select s.id, s.invoice_no, s.invoice_date::text, s.firm_id, s.buyer_firm_id, s.total_paise, s.link_status, s.dispatched_at::text, s.status::text, ${dueSql("s")} as due, ${paidSql("s")} as paid,
       (select coalesce(sum(qty), 0) from sale_lines l where l.sale_id = s.id) as sent,

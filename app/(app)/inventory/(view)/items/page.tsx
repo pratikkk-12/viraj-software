@@ -1,6 +1,6 @@
 import { Can } from "@/components/auth/permissions-provider";
 import type { Metadata } from "next";
-import { Plus, Upload } from "lucide-react";
+import { Download, Plus, Upload } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ListSkeleton } from "@/components/common/form-skeleton";
@@ -24,6 +24,11 @@ export default function ItemsPage() {
         description="Materials and consumables, with stock, value and when they run out."
         actions={
           <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline">
+              <a href="/api/inventory/stock" download data-skip-unsaved>
+                <Download aria-hidden /> Excel
+              </a>
+            </Button>
             <Can perm="inventory.items">
               <Button asChild variant="outline">
                 <Link href="/inventory/items/import">

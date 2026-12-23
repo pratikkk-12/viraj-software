@@ -31,7 +31,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/files/[id]">
       : f.kind === "BILL"
         ? (can(me, "inventory.view") || can(me, "suppliers.view")) && can(me, "money.stock_costs") && can(me, "suppliers.view")
         : f.kind === "PHOTO"
-          ? can(me, "expenses.create") || can(me, "expenses.approve")
+          ? can(me, "expenses.create") || can(me, "expenses.approve") || can(me, "expenses.view")
           : f.kind === "VISIT" || f.kind === "VOICE"
             ? await visitFileAllowed(me, f)
             : f.kind === "CRANE"

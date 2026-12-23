@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { browserGrants } from "@/lib/auth/can";
 import { forbidden, redirect } from "next/navigation";
 import { Skeleton } from "@/components/ui/skeleton";
 import { canAny } from "@/lib/auth/can";
@@ -13,7 +14,7 @@ async function Gate({ perms, children }: { perms: Permission[]; children: React.
   // Not allowed: Next.js shows the no-access page (app/(app)/forbidden.tsx) for this area.
   if (!canAny(me, perms)) forbidden();
   return (
-    <PermissionsProvider grants={me.grants} name={me.name} teamMemberId={me.teamMemberId} mayRecordForOthers={mayRecordForOthers(me)}>
+    <PermissionsProvider grants={browserGrants(me.grants)} name={me.name} teamMemberId={me.teamMemberId} mayRecordForOthers={mayRecordForOthers(me)}>
       {children}
     </PermissionsProvider>
   );

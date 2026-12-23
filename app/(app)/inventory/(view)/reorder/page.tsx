@@ -6,6 +6,9 @@ import { ListSkeleton } from "@/components/common/form-skeleton";
 import { PageHeader } from "@/components/common/page-header";
 import { ReorderList } from "@/components/inventory/reorder-list";
 import { getInvLists, getReorderList } from "@/lib/inventory-data";
+import { forbidden } from "next/navigation";
+import { need } from "@/lib/auth/guard";
+import { accountantView } from "@/lib/cost-view";
 
 /** Reads who is signed in (and stops with forbidden() when they may not see it), so it blocks on the server: no instant-navigation validation. */
 export const instant = false;
@@ -24,6 +27,8 @@ export default function Page() {
 }
 
 async function List() {
+  // Ordering sends rates to suppliers: real rates only, so not from the Accountant's login.
+  if (accountantView(await need(["inventory.view"]))) forbidden();
   const [data, lists] = await Promise.all([getReorderList(), getInvLists()]);
   const count = data.groups.reduce((a, g) => a + g.items.length, 0);
   if (!count) return <EmptyState icon={PackageCheck} title="Nothing to order right now" description="Items appear here when stock reaches the reorder level, or will run out before new stock can arrive." />;

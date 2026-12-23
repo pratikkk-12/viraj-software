@@ -4,6 +4,7 @@
  * not see them: they never reach the browser.
  */
 import "server-only";
+import { accountantView, costMarkup, markUpPaise } from "@/lib/cost-view";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { db } from "@/db";
@@ -22,13 +23,21 @@ export function restrictedView(me: Parameters<typeof can>[0]) {
   return { supplier: can(me, "suppliers.view"), cost: can(me, "money.stock_costs") };
 }
 
-/** Removes what this person may not see from a timeline entry's restricted details. */
-export function cleanRestricted(r: Record<string, string | number | null> | null, v: { supplier: boolean; cost: boolean }) {
+/**
+ * Removes what this person may not see from a timeline entry's restricted details. In the
+ * Accountant's login (pct), the purchase rate is at the Owner's % and interfirm rates are left out.
+ */
+export function cleanRestricted(r: Record<string, string | number | null> | null, v: { supplier: boolean; cost: boolean }, accountant?: { pct: number | null; kind: string }) {
   if (!r) return null;
   const out: Record<string, string | number | null> = {};
   for (const [k, x] of Object.entries(r)) {
     if ((k === "supplier" || k === "supplierInvoice" || k === "purchaseNo") && !v.supplier) continue;
     if ((k === "ratePaise" || k === "costPaise" || k === "valuePaise") && !v.cost) continue;
+    if (accountant && (k === "ratePaise" || k === "costPaise" || k === "valuePaise")) {
+      if (accountant.kind.startsWith("INTERFIRM") || accountant.pct == null) continue;
+      out[k] = typeof x === "number" ? markUpPaise(x, accountant.pct) : null;
+      continue;
+    }
     out[k] = x;
   }
   return Object.keys(out).length ? out : null;
@@ -43,6 +52,9 @@ export async function getUnitPage(serialParam: string) {
   const serial = normalizeSerial(decodeURIComponent(serialParam));
   const ctx = await getFirmContext();
   const v = restrictedView(me);
+  const acc = accountantView(me);
+  const pct = await costMarkup(me);
+  const unitCost = (p: number | null) => (!v.cost ? null : acc ? (pct == null ? p : markUpPaise(p, pct)) : p);
   const rows = await db
     .select({ u: serialUnits, itemName: invItems.name, model: invItems.model, firm: firms.shortName })
     .from(serialUnits)
@@ -103,7 +115,7 @@ export async function getUnitPage(serialParam: string) {
         statusLabel: status,
         toFirmId: u.toFirmId,
         /** Restricted: purchase rate. */
-        costPaise: v.cost ? u.costPaise : null,
+        costPaise: unitCost(u.costPaise),
         purchaseId: v.supplier ? u.purchaseId : null,
         sale: sale && firmAllowed(me, sale.firmId) ? { id: sale.id, invoiceNo: sale.invoiceNo, kind: sale.kind } : null,
         hasWarranty: warrantyRows.some((w) => w.unitId === u.id),
@@ -126,7 +138,7 @@ export async function getUnitPage(serialParam: string) {
             refNo: e.refType === "purchase" && !v.supplier ? null : e.refNo,
             refType: e.refType,
             refId: e.refType === "purchase" && !v.supplier ? null : e.refId,
-            restricted: cleanRestricted(e.restricted, v),
+            restricted: cleanRestricted(e.restricted, v, acc ? { pct, kind: e.kind } : undefined),
             byName: e.byName,
             visit: e.refType === "service_attempt" ? visitOf(e.refId) : null,
           })),
@@ -256,6 +268,7 @@ export async function listUnits(filter: { status?: string; q?: string } = {}) {
   const me = await need(["inventory.view"]);
   const ctx = await getFirmContext();
   const v = restrictedView(me);
+  const pct = await costMarkup(me);
   const q = (filter.q ?? "").trim().toUpperCase();
   const rows = await db
     .select({ u: serialUnits, itemName: invItems.name, model: invItems.model, firm: firms.shortName })
@@ -271,5 +284,5 @@ export async function listUnits(filter: { status?: string; q?: string } = {}) {
     )
     .orderBy(desc(serialUnits.updatedAt))
     .limit(500);
-  return rows.map(({ u, itemName, model, firm }) => ({ id: u.id, serialNo: u.serialNo, itemName, model, firm, status: u.status, toFirmId: u.toFirmId, costPaise: v.cost ? u.costPaise : null }));
+  return rows.map(({ u, itemName, model, firm }) => ({ id: u.id, serialNo: u.serialNo, itemName, model, firm, status: u.status, toFirmId: u.toFirmId, costPaise: v.cost ? (pct == null ? u.costPaise : markUpPaise(u.costPaise, pct)) : null }));
 }

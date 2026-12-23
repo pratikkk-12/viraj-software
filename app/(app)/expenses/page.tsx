@@ -30,7 +30,7 @@ const TABS = [
 
 export default function ExpensesPage({ searchParams }: { searchParams: Sp }) {
   return (
-    <AreaGate perm={["expenses.create", "expenses.approve"]} area="Expenses">
+    <AreaGate perm={["expenses.create", "expenses.approve", "expenses.view"]} area="Expenses">
       <Suspense fallback={<Skeleton className="h-96 rounded-2xl" />}>
         <Body searchParams={searchParams} />
       </Suspense>
@@ -48,7 +48,7 @@ async function Body({ searchParams }: { searchParams: Sp }) {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Expenses"
-        description={d.canApprove ? "Expenses of the firms on screen. Approve or reject the ones waiting." : "Your expenses for the firm on screen."}
+        description={d.canApprove ? "Expenses of the firms on screen. Approve or reject the ones waiting." : d.seesAll ? "Expenses of the firms on screen." : "Your expenses for the firm on screen."}
         actions={
           <>
             <Button asChild variant="outline">

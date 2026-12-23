@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { copyRoleAction, deleteRoleAction, saveRoleAction } from "@/lib/actions/users";
-import { ADMIN_LOCKED, ALL_PERMISSIONS, AREAS, isScoped, PERMISSIONS, type Permission } from "@/lib/auth/permissions";
+import { ADMIN_LOCKED, ALL_PERMISSIONS, AREAS, HIDDEN_PERMISSIONS, isScoped, PERMISSIONS, type Permission } from "@/lib/auth/permissions";
 
 export type RoleFormValues = { name: string; description: string; scopeOwnDepartments: boolean; permissions: string[] };
 
@@ -61,7 +61,7 @@ export function RoleForm({ id, initial, people }: { id: number | null; initial: 
       </section>
 
       {AREAS.map((area) => {
-        const perms = ALL_PERMISSIONS.filter((p) => PERMISSIONS[p].area === area);
+        const perms = ALL_PERMISSIONS.filter((p) => PERMISSIONS[p].area === area && !HIDDEN_PERMISSIONS.includes(p));
         return (
           <section key={area} className="rounded-2xl border bg-card p-4 sm:p-6">
             <h2 className="mb-3 text-lg font-semibold">{area}</h2>

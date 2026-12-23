@@ -56,6 +56,7 @@ export const PERMISSIONS = {
   "stock.receive": { area: "Stock", label: "Receive stock sent by another firm" },
   // Sales, interfirm, warranty and expenses
   "sales.create": { area: "Sales", label: "Make customer sales and deliver" },
+  "sales.view": { area: "Sales", label: "See customer sales, bills and payments received (view only)" },
   "payments.receive": { area: "Sales", label: "Receive payments on bills (cash, UPI, RTGS, NEFT)" },
   "bank_accounts.manage": { area: "Settings", label: "Add, change and switch off the firms' bank accounts" },
   "terms.manage": { area: "Settings", label: "Add and change the terms printed on invoices and quotations" },
@@ -87,6 +88,7 @@ export const PERMISSIONS = {
   "warranty.view": { area: "Warranty", label: "Look up warranties" },
   "expenses.create": { area: "Expenses", label: "Add expenses" },
   "expenses.approve": { area: "Expenses", label: "Approve or reject expenses" },
+  "expenses.view": { area: "Expenses", label: "See every expense of their firms (view only; salaries only with Payroll)" },
   "dashboard.view": { area: "Firm dashboard", label: "See the Firm dashboard" },
   "ca.export": { area: "Reports", label: "CA exports: Excel registers per firm and period" },
   // Rate Card
@@ -101,6 +103,9 @@ export const PERMISSIONS = {
   // Money
   "money.sale_prices": { area: "Money", label: "See sale prices: rates, quotation and ticket values, kept after materials, earnings" },
   "money.stock_costs": { area: "Money", label: "See stock costs: purchase rates, average cost, stock value" },
+  /** Not shown in the role editor (see HIDDEN_PERMISSIONS): set only by the built-in Accountant role. */
+  "money.accountant_costs": { area: "Money", label: "Built-in" },
+  "settings.accountant_view": { area: "Settings", label: "Settings > Accountant view (Owner only)" },
   // Admin
   "settings.edit": { area: "Settings", label: "Change settings (organisation, lists, working hours)" },
   "users.manage": { area: "Settings", label: "Manage users, roles and the activity log" },
@@ -120,6 +125,13 @@ const pick = (prefix: string) => ALL_PERMISSIONS.filter((p) => p.startsWith(pref
 /** The dealer Enquiries permissions: not part of the lab roles' CRM. */
 const DEALER_CRM: Permission[] = ["crm.view_own", "crm.view_firm", "crm.view_all", "crm.assign", "crm.meta_settings"];
 
+/**
+ * Never shown in the role editor and never given by "everything" roles (Owner, Admin, Viewer):
+ * only the built-in Accountant role has it. Saving a role keeps it as it was.
+ */
+export const HIDDEN_PERMISSIONS: Permission[] = ["money.accountant_costs"];
+const notHidden = (p: Permission) => !HIDDEN_PERMISSIONS.includes(p);
+
 export interface DefaultRole {
   name: string;
   description: string;
@@ -129,7 +141,7 @@ export interface DefaultRole {
 
 /** Section 3.1. */
 export const DEFAULT_ROLES: DefaultRole[] = [
-  { name: "Admin", description: "Everything, including users, roles and settings.", scopeOwnDepartments: false, permissions: ALL_PERMISSIONS.filter((p) => p !== "inventory.use_own_jobs") },
+  { name: "Admin", description: "Everything, including users, roles and settings.", scopeOwnDepartments: false, permissions: ALL_PERMISSIONS.filter((p) => p !== "inventory.use_own_jobs" && notHidden(p) && p !== "settings.accountant_view") },
   {
     name: "Manager",
     description: "Runs the work: everything except users, roles and settings.",
@@ -174,7 +186,14 @@ export const DEFAULT_ROLES: DefaultRole[] = [
  * limited to their own firms (Users > Firms) unless they have "All firms".
  */
 /** In the dealer roles, only the Owner gets these (not even Admin): the owner decides them. */
-export const OWNER_ONLY: Permission[] = ["service.settings", "incentives.manage", "gst_lock.unlock"];
+export const OWNER_ONLY: Permission[] = ["service.settings", "incentives.manage", "gst_lock.unlock", "settings.accountant_view"];
+
+
+/** The Accountant (dealers): view only, with costs shown at the Owner's % (Settings > Accountant view). */
+export const ACCOUNTANT_PERMISSIONS: Permission[] = [
+  "firms.group_view", "inventory.view", "money.stock_costs", "money.sale_prices", "money.accountant_costs",
+  "sales.view", "customers.view", "statements.customer", "expenses.view", "dashboard.view", "crane.view",
+];
 
 /** The lab's CRM screens (companies, quotations): not part of a dealer's roles (dealers use the Enquiries board). */
 const LAB_CRM_ONLY: Permission[] = ["crm.view", "insights.crm"];
@@ -184,7 +203,7 @@ export const DEALER_ROLES: DefaultRole[] = [
     name: "Owner",
     description: "Everything, in all firms, with the group view, costs and suppliers.",
     scopeOwnDepartments: false,
-    permissions: ALL_PERMISSIONS.filter((p) => p !== "inventory.use_own_jobs" && !LAB_CRM_ONLY.includes(p)),
+    permissions: ALL_PERMISSIONS.filter((p) => p !== "inventory.use_own_jobs" && !LAB_CRM_ONLY.includes(p) && notHidden(p)),
   },
   {
     name: "Accounts",
@@ -222,7 +241,13 @@ export const DEALER_ROLES: DefaultRole[] = [
     scopeOwnDepartments: false,
     permissions: ["ca.export", "statements.customer", "statements.interfirm", "firms.group_view", "suppliers.view", "inventory.view", "money.sale_prices", "money.stock_costs", "customers.view", "dashboard.view"],
   },
+  {
+    name: "Accountant",
+    description: "View only: stock, products, sales and payments received, customers, statements, expenses, the Firm dashboard and crane income. Can't save, change or delete anything.",
+    scopeOwnDepartments: false,
+    permissions: ACCOUNTANT_PERMISSIONS,
+  },
   { name: "Warranty desk", description: "Warranty lookup and service visits.", scopeOwnDepartments: false, permissions: ["warranty.view", "customers.view", "service.manage", "incentives.view_own"] },
   { name: "Service man", description: "His own service visits (with the unit's warranty), Mark done, and his own points. No prices or costs.", scopeOwnDepartments: false, permissions: ["service.do", "incentives.view_own"] },
-  { name: "Admin", description: "Everything, including users, roles and settings, except what only the Owner decides.", scopeOwnDepartments: false, permissions: ALL_PERMISSIONS.filter((p) => p !== "inventory.use_own_jobs" && !OWNER_ONLY.includes(p) && !LAB_CRM_ONLY.includes(p)) },
+  { name: "Admin", description: "Everything, including users, roles and settings, except what only the Owner decides.", scopeOwnDepartments: false, permissions: ALL_PERMISSIONS.filter((p) => p !== "inventory.use_own_jobs" && !OWNER_ONLY.includes(p) && !LAB_CRM_ONLY.includes(p) && notHidden(p)) },
 ];

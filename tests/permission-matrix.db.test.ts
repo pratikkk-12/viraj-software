@@ -37,7 +37,7 @@ const ORDERS_FULL: Permission[] = ["orders.view", "orders.po", "orders.billing",
 const PLANNING_FULL: Permission[] = ["planning.view", "planning.book", "planning.blocks", "planning.operate", "planning.machines"];
 const INVENTORY_FULL: Permission[] = ["inventory.view", "inventory.receive", "inventory.use", "inventory.adjust", "inventory.count", "inventory.reorder", "inventory.items", "inventory.suppliers"];
 const ROLE_TABLE: Record<string, Permission[]> = {
-  Admin: ALL_PERMISSIONS.filter((p) => p !== "inventory.use_own_jobs"),
+  Admin: ALL_PERMISSIONS.filter((p) => p !== "inventory.use_own_jobs" && p !== "money.accountant_costs" && p !== "settings.accountant_view"),
   Manager: ["actions.on_behalf", "crm.view", "crm.edit", "crm.stages", "crm.import", "customers.view", "customers.edit", "quotes.view", "quotes.edit", "quotes.status", ...ORDERS_FULL, ...PLANNING_FULL, ...INVENTORY_FULL, "suppliers.view", "ratecard.view", "ratecard.rates", "ratecard.time_materials", ...INSIGHTS, "money.sale_prices", "money.stock_costs"],
   Sales: ["crm.view", "crm.edit", "crm.import", "customers.view", "customers.edit", "quotes.view", "quotes.edit", "quotes.status", "orders.view", "planning.view", "ratecard.view", "insights.crm", "money.sale_prices"],
   Accounts: ["crm.view", "customers.view", "quotes.view", ...ORDERS_FULL, "planning.view", "inventory.view", "suppliers.view", "ratecard.view", "insights.orders", "money.sale_prices", "money.stock_costs"],
@@ -95,7 +95,7 @@ const NEEDS: Record<string, Need[]> = {
   downloadEinvFileAction: p("einvoice.manage"), uploadEinvResultAction: p("einvoice.manage"), enterIrnByHandAction: p("einvoice.manage"), saveFirmEinvoiceAction: p("gst_lock.manage"),
   saveEmployeeAction: p("employees.manage"), giveAdvanceAction: p("payroll.manage"), paySalaryAction: p("payroll.manage"),
   saveIncentiveRuleAction: p("incentives.manage"), saveVisitPointsAction: p("incentives.manage"), savePointValueAction: p("incentives.manage"), addIncentiveAction: p("incentives.manage"), payOutPointsAction: p("incentives.manage"),
-  visitSerialAction: p("service.manage"), createVisitAction: p("service.manage"), recordVisitResultAction: p("service.manage", "service.do"), saveWorkChoicesAction: p("service.settings"),
+  visitSerialAction: p("service.manage"), createVisitAction: p("service.manage"), recordVisitResultAction: p("service.manage", "service.do"), saveWorkChoicesAction: p("service.settings"), setAccountantCostPctAction: p("settings.accountant_view"),
   saveCraneAction: p("crane.manage"), saveCraneJobAction: p("crane.manage"), receiveCranePaymentAction: p("crane.manage"),
   searchCustomersAction: p("sales.create", "customers.view", "warranty.view"), customerByMobileAction: p("sales.create", "customers.edit"), saveRetailCustomerAction: p("customers.edit", "sales.create"),
   finaliseInterfirmAction: p("interfirm.bill"), dispatchInterfirmAction: p("interfirm.bill"), retryInterfirmLinkAction: p("interfirm.bill"), receiveShipmentAction: p("stock.receive"),
@@ -168,7 +168,8 @@ const ROUTE_NEEDS: Record<string, Need[]> = {
   "labels/units:GET": p("inventory.view"),
   "inventory/labels:GET": p("inventory.view"),
   "inventory/reorder/pdf:GET": p("inventory.view"),
-  "expenses/export:GET": p("expenses.create", "expenses.approve"),
+  "expenses/export:GET": p("expenses.create", "expenses.approve", "expenses.view"),
+  "inventory/stock:GET": p("inventory.view"),
   "enquiries/export:GET": p("crm.view_firm", "crm.view_all"),
   "ca/export:GET": p("ca.export"),
   "statements:GET": p("statements.customer", "statements.interfirm"),
@@ -209,7 +210,7 @@ const DEALER_NEW: Record<string, string[]> = {
   "ca.export": ["Owner", "Accounts", "CA", "Admin"],
   "interfirm.pay": ["Owner", "Accounts", "Admin"],
   "bookings.manage": ["Owner", "Accounts", "Salesperson", "Branch manager", "Admin"],
-  "statements.customer": ["Owner", "Accounts", "Salesperson", "Branch manager", "CA", "Admin"],
+  "statements.customer": ["Owner", "Accounts", "Salesperson", "Branch manager", "CA", "Accountant", "Admin"],
   "statements.interfirm": ["Owner", "Accounts", "Interfirm billing", "CA", "Admin"],
   "service.bill": ["Owner", "Accounts", "Branch manager", "Admin"],
   "warranty.claims": ["Owner", "Accounts", "Admin"],
@@ -224,7 +225,11 @@ const DEALER_NEW: Record<string, string[]> = {
   "service.do": ["Owner", "Service man", "Admin"],
   "service.settings": ["Owner"],
   "crane.manage": ["Owner", "Accounts", "Admin"],
-  "crane.view": ["Owner", "Accounts", "Branch manager", "Admin"],
+  "crane.view": ["Owner", "Accounts", "Branch manager", "Accountant", "Admin"],
+  "sales.view": ["Owner", "Accountant", "Admin"],
+  "expenses.view": ["Owner", "Accountant", "Admin"],
+  "money.accountant_costs": ["Accountant"],
+  "settings.accountant_view": ["Owner"],
 };
 /** The new actions and routes, and what they need (checked as every dealer role). */
 const DEALER_ACTIONS: Record<string, Need[]> = {
@@ -268,6 +273,7 @@ const DEALER_ACTIONS: Record<string, Need[]> = {
   createVisitAction: p("service.manage"),
   recordVisitResultAction: p("service.manage", "service.do"),
   saveWorkChoicesAction: p("service.settings"),
+  setAccountantCostPctAction: p("settings.accountant_view"),
   saveCraneAction: p("crane.manage"),
   saveCraneJobAction: p("crane.manage"),
   receiveCranePaymentAction: p("crane.manage"),

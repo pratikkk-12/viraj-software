@@ -1,5 +1,6 @@
 /** Order list as Excel (Reorder list > Send to supplier > Excel). */
 import { routeAllow } from "@/lib/auth/guard";
+import { accountantView } from "@/lib/cost-view";
 import { getOrderListData } from "@/lib/inventory-data";
 import { orderListWorkbook } from "@/lib/inventory/excel";
 import { parseOrderListQuery } from "@/lib/inventory/order-params";
@@ -7,6 +8,8 @@ import { parseOrderListQuery } from "@/lib/inventory/order-params";
 export async function GET(request: Request) {
   const gate = await routeAllow("inventory.view");
   if (gate.denied) return gate.denied;
+  // Order lists go to suppliers: real rates only, so never from the Accountant's login.
+  if (accountantView(gate.me)) return new Response("You don't have access to order lists.", { status: 403 });
   const q = parseOrderListQuery(new URL(request.url).searchParams);
   if (!q) return Response.json({ error: "This order list link doesn't look right." }, { status: 400 });
   const data = await getOrderListData(q.supplierId, q.lines);

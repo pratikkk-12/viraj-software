@@ -392,10 +392,22 @@ export const settings = pgTable("settings", {
   visitPoints: jsonb("visit_points").$type<Record<string, number>>().notNull().default({}),
   /** "Value of 1 point" in paise: only suggests the rupees when paying out points. */
   pointValuePaise: integer("point_value_paise").notNull().default(100),
+  /** Settings > Accountant view (Owner only): % added to costs in the Accountant's login. Real costs are never changed. */
+  accountantCostPct: numeric("accountant_cost_pct", { precision: 5, scale: 2 }).notNull().default("10"),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .default(sql`now()`)
     .$onUpdate(() => new Date()),
+});
+
+/** Every change to the Accountant view %: who, when, old and new (shown only to the Owner). */
+export const accountantViewChanges = pgTable("accountant_view_changes", {
+  id: serial("id").primaryKey(),
+  oldPct: numeric("old_pct", { precision: 5, scale: 2 }).notNull(),
+  newPct: numeric("new_pct", { precision: 5, scale: 2 }).notNull(),
+  byUserId: text("by_user_id"),
+  byName: text("by_name").notNull(),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 // ---------------------------------------------------------------------------

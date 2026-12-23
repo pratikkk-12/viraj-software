@@ -3,6 +3,7 @@
  * Cost-based figures (stock value) only for people who may see stock costs.
  */
 import "server-only";
+import { accountantView, costMarkup, unitCostSql } from "@/lib/cost-view";
 import { sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { db } from "@/db";
@@ -72,10 +73,10 @@ export async function searchWarranty(q: string) {
 
 export async function listExpenses(status?: string) {
   await connection();
-  const me = await need(["expenses.create", "expenses.approve"]);
+  const me = await need(["expenses.create", "expenses.approve", "expenses.view"]);
   const ctx = await getFirmContext();
-  // People who only add expenses see their own; Accounts see every expense of the firms on screen.
-  const all = can(me, "expenses.approve");
+  // People who only add expenses see their own; Accounts (and view-only roles) see every expense of the firms on screen.
+  const all = can(me, "expenses.approve") || can(me, "expenses.view");
   // Salaries and advances only with payroll.view: removed here for everyone else.
   const pay = can(me, "payroll.view");
   const st = ["PENDING", "APPROVED", "REJECTED"].includes(status ?? "") ? status : null;
@@ -85,7 +86,9 @@ export async function listExpenses(status?: string) {
     where ${inFirms("e.firm_id", ctx.inView)} ${all ? sql`` : sql`and e.created_by = ${me.id}`} ${st ? sql`and e.status = ${st}` : sql``} ${pay ? sql`` : sql`and e.category not in (${SALARY}, ${ADVANCE}, ${INCENTIVE_PAYMENT}, ${POINTS_PAYOUT})`}
     order by e.expense_date desc, e.created_at desc limit 500`);
   return {
-    canApprove: all,
+    canApprove: can(me, "expenses.approve"),
+    /** Every expense of the firms on screen (not only their own). */
+    seesAll: all,
     /** "Salaries not included" (no payroll.view). */
     payrollHidden: !pay,
     canPay: can(me, "payroll.manage"),
@@ -120,6 +123,9 @@ export async function getDashboard(f: { from: string; to: string }) {
   const ids = ctx.inView;
   const cost = can(me, "money.stock_costs");
   const pay = can(me, "payroll.view");
+  // The Accountant's login: stock value at the Owner's %, and no interfirm amounts.
+  const pct = await costMarkup(me);
+  const interfirm = !accountantView(me);
   const month = todayInIndia().slice(0, 7);
   const [sales, units, stock, balances, exp, top, firmRows] = await Promise.all([
     db.execute<{ firm_id: string; month: string; kind: string; total: string; taxable: string }>(sql`
@@ -134,7 +140,7 @@ export async function getDashboard(f: { from: string; to: string }) {
         coalesce(sum(st.qty_on_hand) filter (where i.has_serials), 0) as units,
         coalesce(sum(st.qty_in_transit) filter (where i.has_serials), 0) as transit_units,
         coalesce(sum(st.qty_on_hand), 0) as qty, coalesce(sum(st.qty_in_transit), 0) as transit,
-        coalesce(sum(round(st.qty_on_hand * st.avg_cost * 100)), 0) as value
+        coalesce(sum(round(st.qty_on_hand * ${unitCostSql(sql`st.avg_cost`, pct)} * 100)), 0) as value
       from inv_stock st join inv_items i on i.id = st.item_id where ${inFirms("st.firm_id", ids)} group by 1`),
     // Interfirm balances: what is still due on each interfirm bill (after payments and credit notes).
     db.execute<{ seller: string; buyer: string; total: string }>(sql`
@@ -166,11 +172,11 @@ export async function getDashboard(f: { from: string; to: string }) {
   }
   const byMonth = months.map((m) => {
     const rows = sales.rows.filter((r) => r.month === m);
-    return { month: m, retail: rows.filter((r) => r.kind === "RETAIL").reduce((a, r) => a + Number(r.total), 0), interfirm: rows.filter((r) => r.kind === "INTERFIRM").reduce((a, r) => a + Number(r.total), 0) };
+    return { month: m, retail: rows.filter((r) => r.kind === "RETAIL").reduce((a, r) => a + Number(r.total), 0), interfirm: interfirm ? rows.filter((r) => r.kind === "INTERFIRM").reduce((a, r) => a + Number(r.total), 0) : 0 };
   });
   const byFirm = shown.map((fr) => {
     const rows = sales.rows.filter((r) => r.firm_id === fr.id);
-    return { firm: fr.short_name, retail: rows.filter((r) => r.kind === "RETAIL").reduce((a, r) => a + Number(r.total), 0), interfirm: rows.filter((r) => r.kind === "INTERFIRM").reduce((a, r) => a + Number(r.total), 0) };
+    return { firm: fr.short_name, retail: rows.filter((r) => r.kind === "RETAIL").reduce((a, r) => a + Number(r.total), 0), interfirm: interfirm ? rows.filter((r) => r.kind === "INTERFIRM").reduce((a, r) => a + Number(r.total), 0) : 0 };
   });
   // Net per pair of firms: "Branch 2 owes Main Branch ₹1,53,400".
   const pair = new Map<string, number>();
@@ -180,7 +186,7 @@ export async function getDashboard(f: { from: string; to: string }) {
     // Positive: the second firm (c) owes the first (a).
     pair.set(k, (pair.get(k) ?? 0) + (b.seller === a ? Number(b.total) : -Number(b.total)));
   }
-  const owed = [...pair]
+  const owed = [...(interfirm ? pair : [])]
     .filter(([, v]) => v !== 0)
     .map(([k, v]) => {
       const [a, c] = k.split("|");
@@ -196,12 +202,12 @@ export async function getDashboard(f: { from: string; to: string }) {
     firmName: ctx.current?.shortName ?? "All firms",
     cards: {
       retailPaise: sum("RETAIL"),
-      interfirmPaise: sum("INTERFIRM"),
+      interfirmPaise: interfirm ? sum("INTERFIRM") : null,
       unitsSold: Number(units.rows[0]?.n ?? 0),
       unitsAvailable: stockByFirm.reduce((a, s) => a + s.available, 0),
       unitsInTransit: stockByFirm.reduce((a, s) => a + s.inTransit, 0),
       stockValuePaise: cost ? stockByFirm.reduce((a, s) => a + (s.valuePaise ?? 0), 0) : null,
-      interfirmOwedPaise: owed.reduce((a, o) => a + o.paise, 0),
+      interfirmOwedPaise: interfirm ? owed.reduce((a, o) => a + o.paise, 0) : null,
       expensesMonthPaise: Number(exp.rows[0]?.total ?? 0),
       expensesPendingPaise: Number(exp.rows[0]?.pending ?? 0),
       expensesPendingCount: Number(exp.rows[0]?.pending_n ?? 0),
@@ -216,6 +222,8 @@ export async function getDashboard(f: { from: string; to: string }) {
       balanceDuePaise: received.duePaise,
       balanceDueBills: received.dueBills,
     },
+    /** Interfirm amounts (not in the Accountant's login). */
+    interfirm,
     byMonth,
     byFirm,
     stockByFirm,

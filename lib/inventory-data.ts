@@ -6,6 +6,7 @@ import "server-only";
 import { and, asc, desc, eq, gt, sql } from "drizzle-orm";
 import { moneyView, need } from "@/lib/auth/guard";
 import { stripStockCosts, stripSuppliers } from "@/lib/auth/redact";
+import { alreadyMarkedUp, costMarkup, markUpCosts, unitCostSql } from "@/lib/cost-view";
 import { can } from "@/lib/auth/can";
 import { connection } from "next/server";
 import { db } from "@/db";
@@ -44,9 +45,12 @@ import { firms, invStock } from "@/db/schema";
 import { isModuleOn } from "@/lib/modules";
 
 
-/** Stock costs and supplier details only for people who may see them (removed on the server otherwise). */
-function costs<T>(me: Parameters<typeof moneyView>[0], data: T): T {
-  const c = moneyView(me).stock ? data : stripStockCosts(data);
+/**
+ * Stock costs and supplier details only for people who may see them (removed on the server
+ * otherwise); in the Accountant's login, costs at the Owner's % (lib/cost-view).
+ */
+async function costs<T>(me: Parameters<typeof moneyView>[0], data: T): Promise<T> {
+  const c = markUpCosts(moneyView(me).stock ? data : stripStockCosts(data), await costMarkup(me));
   return can(me, "suppliers.view") ? c : stripSuppliers(c);
 }
 
@@ -1020,10 +1024,11 @@ export async function getInvOverview() {
   const [set] = await db.select({ warn: settings.invExpiryWarningDays, lead: settings.invDefaultLeadTimeDays }).from(settings).where(eq(settings.id, 1));
   const warnDays = set?.warn ?? 30;
   const until = addDays(today, warnDays);
+  const pct = await costMarkup(me);
   const [reorder, totals, expiringItems, batches, late, jobs, recent] = await Promise.all([
     getReorderList(),
     db.execute<{ value: string; out: string }>(sql`
-      select coalesce(sum(round(qty_on_hand * avg_cost * 100)), 0) as value, count(*) filter (where is_active and qty_on_hand <= 0) as out from ${itemsInFirms(view.ids)} i`),
+      select coalesce(sum(round(qty_on_hand * ${unitCostSql(sql`avg_cost`, pct)} * 100)), 0) as value, count(*) filter (where is_active and qty_on_hand <= 0) as out from ${itemsInFirms(view.ids)} i`),
     expiringItemCount(until, view.ids),
     db.execute<{ id: string; item_id: string; name: string; unit: string; batch_no: string; expiry_date: string; qty: string; value: string }>(sql`
       select b.id, i.id as item_id, i.name, u.name as unit, b.batch_no, b.expiry_date::text, b.qty_on_hand as qty, round(b.qty_on_hand * coalesce(st.avg_cost, 0) * 100) as value
@@ -1048,7 +1053,8 @@ export async function getInvOverview() {
   const batchRows = batches.rows.map((b) => ({ id: b.id, itemId: b.item_id, name: b.name, unit: b.unit, batchNo: b.batch_no, expiryDate: b.expiry_date, qty: b.qty, valuePaise: Number(b.value), days: daysBetween(today, b.expiry_date) }));
   return costs(me, await {
     warnDays,
-    cards: { valuePaise: Number(totals.rows[0].value), toReorder: toReorder.length, outOfStock: Number(totals.rows[0].out), expiring: expiringItems },
+    // The stock value is worked out in SQL (at the Accountant's rate for the Accountant).
+    cards: alreadyMarkedUp({ valuePaise: Number(totals.rows[0].value), toReorder: toReorder.length, outOfStock: Number(totals.rows[0].out), expiring: expiringItems }),
     toReorder,
     late,
     expiringSoon: batchRows.filter((b) => b.days >= 0),

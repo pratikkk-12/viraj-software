@@ -5,7 +5,7 @@ import { expensesWorkbook } from "@/lib/expenses-excel";
 import { todayInIndia } from "@/lib/tickets";
 
 export async function GET() {
-  const gate = await routeAllow(["expenses.create", "expenses.approve"]);
+  const gate = await routeAllow(["expenses.create", "expenses.approve", "expenses.view"]);
   if (gate.denied) return gate.denied;
   const { rows } = await listExpenses();
   const bytes = await expensesWorkbook(rows).xlsx.writeBuffer();

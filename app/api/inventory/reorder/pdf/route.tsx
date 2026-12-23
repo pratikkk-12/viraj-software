@@ -1,5 +1,6 @@
 /** Order list as a PDF (Reorder list > Send to supplier > PDF). */
 import { renderToBuffer } from "@react-pdf/renderer";
+import { accountantView } from "@/lib/cost-view";
 import { routeAllow } from "@/lib/auth/guard";
 import { formatDate } from "@/lib/format";
 import { getOrderListData } from "@/lib/inventory-data";
@@ -10,6 +11,8 @@ import { stampPageNumbers } from "@/lib/pdf/page-numbers";
 export async function GET(request: Request) {
   const gate = await routeAllow("inventory.view");
   if (gate.denied) return gate.denied;
+  // Order lists go to suppliers: real rates only, so never from the Accountant's login.
+  if (accountantView(gate.me)) return new Response("You don't have access to order lists.", { status: 403 });
   const q = parseOrderListQuery(new URL(request.url).searchParams);
   if (!q) return new Response("This order list link doesn't look right.", { status: 400 });
   const data = await getOrderListData(q.supplierId, q.lines);

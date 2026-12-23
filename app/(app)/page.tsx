@@ -1,4 +1,5 @@
 import { DealerHome } from "@/components/dealer/dealer-home";
+import { browserGrants } from "@/lib/auth/can";
 import { isDealerProfile } from "@/lib/sales-data";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -35,7 +36,7 @@ export default function HomePage() {
 async function HomeBody() {
   const me = await signedInUser();
   // A dealer (machinery dealer with firms) gets its own Home.
-  if (me && (await isDealerProfile())) return <DealerHome grants={me.grants} />;
+  if (me && (await isDealerProfile())) return <DealerHome grants={browserGrants(me.grants)} />;
   const c = (p: Parameters<typeof can>[1]) => can(me, p);
   return (
     <>

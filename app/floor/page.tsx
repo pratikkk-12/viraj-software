@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { browserGrants } from "@/lib/auth/can";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -60,7 +61,7 @@ async function Body() {
   if (me?.floor) {
     const data = await getToday();
     return (
-      <PermissionsProvider grants={me.grants} name={me.name} teamMemberId={me.teamMemberId} mayRecordForOthers={false}>
+      <PermissionsProvider grants={browserGrants(me.grants)} name={me.name} teamMemberId={me.teamMemberId} mayRecordForOthers={false}>
         <FloorProvider name={me.name}>
           <Header title="Today" device={device.name} right={<FloorDoneButton />} />
           <TodayBoard data={data} />

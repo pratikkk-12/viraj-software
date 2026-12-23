@@ -62,6 +62,7 @@ export const VIRAJ_DEMO_USERS: DealerDemoUser[] = [
   { name: "Pooja Bhosale", roles: ["Warranty desk"], firms: "all", tryAs: "Warranty desk (all firms)" },
   { name: "Vijay Kale", roles: ["Service man"], firms: ["B3"], tryAs: "Service man, Branch 3" },
   { name: "Mehta & Co (CA)", roles: ["CA"], firms: "all", tryAs: "CA (all firms)" },
+  { name: "Mahesh Patil", roles: ["Accountant"], firms: "all", tryAs: "Accountant (all firms)" },
 ];
 export const VIRAJ_TRY_AS = VIRAJ_DEMO_USERS.map((u) => ({ role: u.tryAs, name: u.name }));
 
@@ -88,7 +89,7 @@ export async function setUpDealerDemoUsers(db: DB, auth: Auth, opts: { log?: (m:
   }
   // Their employee record, when there is one with the same name (My points, My visits).
   for (const [name, u] of Object.entries(ids)) await db.update(employees).set({ userId: u.id }).where(eq(employees.name, name));
-  opts.log?.(`Added ${VIRAJ_DEMO_USERS.length} demo users (Owner, Accounts, Salesperson x2, Branch manager, Interfirm billing, Stock receipt, Warranty desk, Service man, CA).`);
+  opts.log?.(`Added ${VIRAJ_DEMO_USERS.length} demo users (Owner, Accounts, Salesperson x2, Branch manager, Interfirm billing, Stock receipt, Warranty desk, Service man, CA, Accountant).`);
   return ids;
 }
 export const demoEmail = (name: string) => `${name.toLowerCase().replace(/[^a-z]+/g, ".").replace(/^\.+|\.+$/g, "")}@${DEMO_EMAIL_DOMAIN}`;

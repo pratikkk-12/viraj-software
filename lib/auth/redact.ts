@@ -1,3 +1,5 @@
+import { keepMark } from "./cost-marks";
+
 /** Removing money fields on the server (section 3.4): the value becomes null and never reaches the browser. */
 export type Blanked<O, K extends PropertyKey> = { [P in keyof O]: P extends K ? O[P] | null : O[P] };
 
@@ -51,7 +53,7 @@ export function stripSuppliers<T>(data: T): T {
     if (v && typeof v === "object" && !(v instanceof Date)) {
       const out: Record<string, unknown> = {};
       for (const [k, x] of Object.entries(v)) out[k] = SUPPLIER_KEYS.has(k) ? null : SUPPLIER_LISTS.has(k) ? [] : walk(x);
-      return out;
+      return keepMark(v, out);
     }
     return v;
   };

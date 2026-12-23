@@ -19,6 +19,7 @@ Follows their own worked example: RT-101 and RT-102 (Rotavator 5 ft).
 | Pooja Bhosale, Warranty desk | all |
 | Vijay Kale, Service man | Branch 3 |
 | Mehta & Co (CA), CA (read only) | all |
+| Mahesh Patil, Accountant (view only) | all |
 
 ---
 
@@ -192,7 +193,16 @@ Follows their own worked example: RT-101 and RT-102 (Rotavator 5 ft).
 - **Lead sources (connector tools)**: **Make a key** for Pabbly, Make or Zapier. The key is shown once; switch it off any time.
 - When Meta is connected (docs/META-LEADS-SETUP.md), each lead arrives by itself within seconds, and a daily catch-up adds any that were missed.
 
-## 22. Coming soon (1 min)
+## 22. The Accountant's login (2 min). Owner: Anil Pawar, then Accountant: Mahesh Patil
+- Tell this one to the owner only: the Accountant must not hear about it.
+- As **Anil**, open **Inventory > Items** and note a product's average cost and the stock value on **Inventory**. Then **Settings > Accountant view**: it says 10%. Only the Owner sees this page.
+- Sign in as **Mahesh Patil (Accountant)**. Every cost he sees is 10% higher, rounded to the rupee: average cost, purchase rate, stock value, a serial number's purchase rate. Each value is quantity × that rounded cost, so his totals add up. Quantities, sales, receipts, expenses and crane income are the real ones.
+- **Items > Excel** gives him the same numbers as his screen.
+- He can't save, change or delete anything. He has no Settings, no CA exports, no purchases or supplier names, no interfirm bills or amounts, no reorder list, no salaries, advances or points.
+- As **Anil**, set **12** and save. Mahesh's numbers change on his next refresh; the change is listed with who and when. **0** shows him the real costs.
+- Bills, credit notes, receipts, e-invoice and e-way bill files, GST and CA exports, statements and interfirm bills are never changed, for anyone. The CA login always shows the real figures.
+
+## 23. Coming soon (1 min)
 - The sidebar's **Coming soon** list has 1 page:
   - Firm accounts & ledgers
 - Each shows what it will do and what it works with.

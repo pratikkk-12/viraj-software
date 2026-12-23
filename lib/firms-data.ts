@@ -2,11 +2,11 @@
  * Read-only queries for firms and module switches (Settings > Firms, Settings > Modules, the header).
  */
 import "server-only";
-import { asc, eq } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import { connection } from "next/server";
 import { db } from "@/db";
 import { ensurePrimaryFirm } from "@/db/firm-writer";
-import { firms, settings } from "@/db/schema";
+import { accountantViewChanges, firms, settings } from "@/db/schema";
 import { can } from "@/lib/auth/can";
 import { need } from "@/lib/auth/guard";
 import { getFirmContext } from "@/lib/firm-context";
@@ -49,4 +49,18 @@ export async function getModulesOn() {
   await need();
   const [s] = await db.select({ modulesOn: settings.modulesOn, comingSoonSet: settings.comingSoonSet }).from(settings).where(eq(settings.id, 1));
   return { on: s?.modulesOn ?? LEGACY_MODULES, comingSoonSet: s?.comingSoonSet ?? "lab" };
+}
+
+/** Settings > Accountant view (Owner only): the % and every change to it, newest first. */
+export async function getAccountantViewSettings() {
+  await connection();
+  await need("settings.accountant_view");
+  const [[s], changes] = await Promise.all([
+    db.select({ pct: settings.accountantCostPct }).from(settings).where(eq(settings.id, 1)),
+    db.select().from(accountantViewChanges).orderBy(desc(accountantViewChanges.at)).limit(50),
+  ]);
+  return {
+    pct: Number(s?.pct ?? 10),
+    changes: changes.map((c) => ({ id: c.id, oldPct: Number(c.oldPct), newPct: Number(c.newPct), byName: c.byName, at: c.at.toISOString() })),
+  };
 }

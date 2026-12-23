@@ -65,11 +65,11 @@ async function Body({ searchParams }: { searchParams: Sp }) {
         <Card icon={ShoppingBag} label="Retail sales" value={formatINR(c.retailPaise)} note="Customer sales, with GST" />
         <Card icon={Wallet} label="Received" value={formatINR(c.receivedCashPaise + c.receivedUpiPaise + c.receivedBankPaise)} note={`Cash ${formatINR(c.receivedCashPaise)} · UPI ${formatINR(c.receivedUpiPaise)} · Bank ${formatINR(c.receivedBankPaise)}`} />
         <Card icon={Hourglass} label="Balance due from customers" value={formatINR(c.balanceDuePaise)} note={c.balanceDueBills ? `On ${c.balanceDueBills} bill${c.balanceDueBills === 1 ? "" : "s"} (all dates)` : "Every bill is fully paid"} />
-        <Card icon={ArrowLeftRight} label="Interfirm sales" value={formatINR(c.interfirmPaise)} note="Between your firms, shown separately" />
+        {c.interfirmPaise != null ? <Card icon={ArrowLeftRight} label="Interfirm sales" value={formatINR(c.interfirmPaise)} note="Between your firms, shown separately" /> : null}
         <Card icon={PackageCheck} label="Units sold" value={String(c.unitsSold)} note="Units with serial numbers, to customers" />
         <Card icon={Boxes} label="Stock available" value={`${c.unitsAvailable} units`} note={c.stockValuePaise != null ? `Worth ${formatINR(c.stockValuePaise)} at cost` : "Units with serial numbers"} />
         <Card icon={Truck} label="Stock in transit" value={`${c.unitsInTransit} units`} note="Sent between firms, not yet received" />
-        <Card icon={IndianRupee} label="Interfirm balances" value={formatINR(c.interfirmOwedPaise)} note="Owed between firms (from finalised interfirm invoices)" />
+        {c.interfirmOwedPaise != null ? <Card icon={IndianRupee} label="Interfirm balances" value={formatINR(c.interfirmOwedPaise)} note="Owed between firms (from finalised interfirm invoices)" /> : null}
         <Card
           icon={ReceiptIndianRupee}
           label="Expenses this month"
@@ -83,15 +83,15 @@ async function Body({ searchParams }: { searchParams: Sp }) {
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="rounded-2xl border bg-card p-4">
           <h2 className="mb-1 text-lg font-semibold">Sales by month</h2>
-          <p className="mb-3 text-sm text-muted-foreground">Retail and interfirm, invoice totals with GST.</p>
-          <SalesChart rows={d.byMonth.map((m) => ({ label: m.month, retail: m.retail, interfirm: m.interfirm }))} by="month" />
+          <p className="mb-3 text-sm text-muted-foreground">{d.interfirm ? "Retail and interfirm, invoice totals with GST." : "Customer sales, invoice totals with GST."}</p>
+          <SalesChart rows={d.byMonth.map((m) => ({ label: m.month, retail: m.retail, interfirm: m.interfirm }))} by="month" interfirm={d.interfirm} />
         </section>
         <section className="rounded-2xl border bg-card p-4">
           <h2 className="mb-1 text-lg font-semibold">{d.group ? "Sales by firm" : "Stock"}</h2>
           {d.group ? (
             <>
-              <p className="mb-3 text-sm text-muted-foreground">Retail and interfirm, in this period.</p>
-              <SalesChart rows={d.byFirm.map((x) => ({ label: x.firm, retail: x.retail, interfirm: x.interfirm }))} by="firm" />
+              <p className="mb-3 text-sm text-muted-foreground">{d.interfirm ? "Retail and interfirm, in this period." : "Customer sales, in this period."}</p>
+              <SalesChart rows={d.byFirm.map((x) => ({ label: x.firm, retail: x.retail, interfirm: x.interfirm }))} by="firm" interfirm={d.interfirm} />
             </>
           ) : (
             <>
@@ -139,6 +139,7 @@ async function Body({ searchParams }: { searchParams: Sp }) {
             )}
           </section>
         ) : null}
+        {d.interfirm ? (
         <section className="rounded-2xl border bg-card p-4">
           <h2 className="mb-3 text-lg font-semibold">Interfirm balances</h2>
           {d.owed.length ? (
@@ -157,6 +158,7 @@ async function Body({ searchParams }: { searchParams: Sp }) {
           )}
           <p className="mt-3 text-xs text-muted-foreground">From finalised interfirm invoices. Settlement comes with Firm accounts &amp; ledgers (coming soon).</p>
         </section>
+        ) : null}
         <section className="rounded-2xl border bg-card p-4">
           <h2 className="mb-3 text-lg font-semibold">Top products</h2>
           {d.top.length ? (
@@ -193,7 +195,7 @@ async function Body({ searchParams }: { searchParams: Sp }) {
             <tr>
               <th className="pb-2 font-medium">Month</th>
               <th className="pb-2 text-right font-medium">Retail</th>
-              <th className="pb-2 text-right font-medium">Interfirm</th>
+              {d.interfirm ? <th className="pb-2 text-right font-medium">Interfirm</th> : null}
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -201,7 +203,7 @@ async function Body({ searchParams }: { searchParams: Sp }) {
               <tr key={m.month}>
                 <td className="py-1.5">{m.month}</td>
                 <td className="py-1.5 text-right tabular-nums">{formatINR(m.retail)}</td>
-                <td className="py-1.5 text-right tabular-nums">{formatINR(m.interfirm)}</td>
+                {d.interfirm ? <td className="py-1.5 text-right tabular-nums">{formatINR(m.interfirm)}</td> : null}
               </tr>
             ))}
           </tbody>

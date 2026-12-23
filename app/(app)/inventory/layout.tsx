@@ -4,11 +4,14 @@ import { InventoryAutoRefresh } from "@/components/inventory/auto-refresh";
 import { InventoryTabs } from "@/components/inventory/inventory-tabs";
 import { getModulesOn } from "@/lib/firms-data";
 import { isModuleOn } from "@/lib/modules";
+import { getCurrentUser } from "@/lib/auth/current-user";
+import { accountantView } from "@/lib/cost-view";
 
 /** Purchases and Serial numbers are for businesses that sell products (Sales or Interfirm on). */
 async function Tabs() {
-  const { on } = await getModulesOn();
-  return <InventoryTabs dealer={isModuleOn(on, "sales") || isModuleOn(on, "interfirm")} />;
+  const [{ on }, me] = await Promise.all([getModulesOn(), getCurrentUser()]);
+  // The Reorder list sends rates to suppliers: not in the Accountant's login.
+  return <InventoryTabs dealer={isModuleOn(on, "sales") || isModuleOn(on, "interfirm")} reorder={!accountantView(me)} />;
 }
 
 /** Checks who is signed in and what they may see (forbidden() otherwise), so it blocks on the server: no instant-navigation validation. */

@@ -53,12 +53,12 @@ function Tip({ active, payload, label, money, title }: { active?: boolean; paylo
 }
 
 /** Sales per month (or per firm), retail and interfirm stacked. */
-export function SalesChart({ rows, by }: { rows: { label: string; retail: number; interfirm: number }[]; by: "month" | "firm" }) {
+export function SalesChart({ rows, by, interfirm = true }: { rows: { label: string; retail: number; interfirm: number }[]; by: "month" | "firm"; interfirm?: boolean }) {
   if (!rows.some((r) => r.retail || r.interfirm)) return <p className="text-sm text-muted-foreground">No sales in this period.</p>;
   return (
     <figure>
       <Legend items={[[BLUE, "Retail (customer sales)"], [ORANGE, "Interfirm"]]} />
-      <div className="h-64 w-full" role="img" aria-label={`Sales by ${by}, retail and interfirm`}>
+      <div className="h-64 w-full" role="img" aria-label={`Sales by ${by}${interfirm ? ", retail and interfirm" : ""}`}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={rows} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} barCategoryGap="28%">
             <CartesianGrid vertical={false} stroke="var(--border)" />
@@ -66,7 +66,7 @@ export function SalesChart({ rows, by }: { rows: { label: string; retail: number
             <YAxis tick={axis} tickLine={false} axisLine={false} tickFormatter={short} width={56} />
             <Tooltip cursor={{ fill: "var(--secondary)" }} content={<Tip money title={(l) => (by === "month" ? monthLabel(l) : l)} />} />
             <Bar dataKey="retail" name="Retail" stackId="s" fill={BLUE} stroke="var(--card)" strokeWidth={2} />
-            <Bar dataKey="interfirm" name="Interfirm" stackId="s" fill={ORANGE} stroke="var(--card)" strokeWidth={2} radius={[4, 4, 0, 0]} />
+            {interfirm ? <Bar dataKey="interfirm" name="Interfirm" stackId="s" fill={ORANGE} stroke="var(--card)" strokeWidth={2} radius={[4, 4, 0, 0]} /> : null}
           </BarChart>
         </ResponsiveContainer>
       </div>

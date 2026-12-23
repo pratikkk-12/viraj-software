@@ -252,7 +252,7 @@ async function main() {
         // Settings tabs each have their own permission: a tab the person's role doesn't have may refuse.
         const tab = area === "/settings" ? [...SETTINGS_TABS].sort((a, b) => b.href.length - a.href.length).find((t) => u === t.href || u.startsWith(`${t.href}/`)) : undefined;
         const tabNotTheirs = !!tab && !!st.perms && !tab.perms.some((p) => st.perms!.includes(p));
-        if (refused && area !== "/" && !tabNotTheirs && body.includes(`href="${area}"`) && !/\/(new|edit|import)(\/|$)|\/insights|\/inventory\/(purchases|suppliers|correct)|\/warranty\/claims|\/expenses\/(salary|advance)|\/incentives\/pay|\/interfirm\/(receive|pay|[0-9a-f-]{36})/.test(u)) problems.push(`${st.name}: ${u} showed "no access" although their menu offers ${area}`);
+        if (refused && area !== "/" && !tabNotTheirs && body.includes(`href="${area}"`) && !/\/(new|edit|import)(\/|$)|\/insights|\/inventory\/(purchases|suppliers|correct|reorder)|\/warranty\/claims|\/expenses\/(salary|advance)|\/incentives\/pay|\/interfirm\/(receive|pay|[0-9a-f-]{36})/.test(u)) problems.push(`${st.name}: ${u} showed "no access" although their menu offers ${area}`);
         // Words that must not appear anywhere in a page (its HTML and the data streamed with it): the old
         // product name always (the app is "Viraj Agro Products"), plus PAGES_FORBID="acdri|auto ?cluster".
         // The dev server's debug info carries this project's folder path (which has the old name in it);
@@ -282,6 +282,12 @@ async function main() {
           const panel = /doneFollowUps/.test(body);
           if (/Rahul More/.test(st.name) && !panel) problems.push(`${st.name}: ${u} didn't open the enquiry panel`);
           if (/Priya Shinde/.test(st.name) && panel) problems.push(`${st.name}: ${u} opened another salesperson's enquiry`);
+        }
+        // The Accountant's login shows no sign that his costs are adjusted (the setting, its name or its %).
+        if (/^Accountant /.test(st.name)) {
+          // (On /settings/accountant itself the address he typed is in the page, nothing more.)
+          const sign = visible.match(u === "/settings/accountant" ? /accountant[ _-]?(view|costs?|cost_pct)/i : /accountant[ _-]?(view|costs?|cost_pct)|settings\/accountant/i);
+          if (sign) problems.push(`${st.name}: ${u} shows a sign of the Accountant view ("${sign[0]}")`);
         }
         const title = body.match(/<title>([^<]*)<\/title>/)?.[1] ?? "";
         if (OLD_NAME.test(title)) problems.push(`${st.name}: ${u} has the old name in its browser tab title ("${title}")`);

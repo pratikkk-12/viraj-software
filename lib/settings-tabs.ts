@@ -12,6 +12,7 @@ export const SETTINGS_TABS: { href: string; label: string; perms: Permission[] }
   { href: "/settings/incentives", label: "Points", perms: ["incentives.manage"] },
   { href: "/settings/enquiries", label: "Enquiries", perms: ["crm.stages", "crm.meta_settings"] },
   { href: "/settings/service", label: "Service", perms: ["service.settings"] },
+  { href: "/settings/accountant", label: "Accountant view", perms: ["settings.accountant_view"] },
   { href: "/settings/cranes", label: "Cranes", perms: ["crane.manage"] },
   { href: "/settings/ewaybill", label: "E-way bill", perms: ["settings.edit"] },
   { href: "/settings/modules", label: "Modules", perms: ["settings.edit"] },

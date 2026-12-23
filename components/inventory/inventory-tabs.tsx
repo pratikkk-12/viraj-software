@@ -19,7 +19,7 @@ export const INV_TABS: { href: string; label: string; dealer?: boolean; perm?: "
 // Insights needs its own permission; the other tabs need "inventory.view".
 
 /** The Inventory section's tabs. On phones the strip scrolls inside its own box; the page never scrolls sideways. */
-export function InventoryTabs({ dealer = false }: { dealer?: boolean }) {
+export function InventoryTabs({ dealer = false, reorder = true }: { dealer?: boolean; reorder?: boolean }) {
   const pathname = usePathname();
   const can = useCan();
   // People who can only record materials for their jobs don't get the Inventory tabs.
@@ -28,7 +28,7 @@ export function InventoryTabs({ dealer = false }: { dealer?: boolean }) {
   return (
     <nav aria-label="Inventory" className="-mx-4 mb-6 overflow-x-auto px-4 md:mx-0 md:px-0">
       <ul className="flex w-max min-w-full gap-1 rounded-xl bg-secondary p-1">
-        {INV_TABS.filter((t) => (!t.dealer || dealer) && (!t.perm || can(t.perm))).map((t) => (
+        {INV_TABS.filter((t) => (!t.dealer || dealer) && (!t.perm || can(t.perm)) && (reorder || t.href !== "/inventory/reorder")).map((t) => (
           <li key={t.href} className="flex-1">
             <Link
               href={t.href}

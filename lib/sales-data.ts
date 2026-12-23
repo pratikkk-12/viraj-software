@@ -4,6 +4,7 @@
  * products, available serial numbers and selling prices only: never costs or suppliers.
  */
 import "server-only";
+import { accountantView } from "@/lib/cost-view";
 import QRCode from "qrcode";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { connection } from "next/server";
@@ -177,7 +178,7 @@ export async function getInvoiceView(id: string): Promise<InvoiceView | null> {
   const [s] = await db.select().from(sales).where(eq(sales.id, id));
   if (!s || s.status !== "FINAL" || !s.invoiceNo) return null;
   const mayRetail = s.kind === "RETAIL" && firmAllowed(me, s.firmId) && (can(me, "sales.create") || can(me, "money.sale_prices"));
-  const mayInterfirm = s.kind === "INTERFIRM" && (firmAllowed(me, s.firmId) || firmAllowed(me, s.buyerFirmId)) && (can(me, "interfirm.bill") || can(me, "money.stock_costs"));
+  const mayInterfirm = s.kind === "INTERFIRM" && (firmAllowed(me, s.firmId) || firmAllowed(me, s.buyerFirmId)) && (can(me, "interfirm.bill") || (can(me, "money.stock_costs") && !accountantView(me)));
   if (!mayRetail && !mayInterfirm) return null;
   const [[firm], lines, ws, bank, [ewb]] = await Promise.all([
     db.select().from(firms).where(eq(firms.id, s.firmId)),

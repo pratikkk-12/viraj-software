@@ -1,6 +1,6 @@
 /** Roles and their permissions (Module 7). */
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { ADMIN_LOCKED, ALL_PERMISSIONS, DEFAULT_ROLES, type DefaultRole } from "../lib/auth/permissions";
+import { ADMIN_LOCKED, ALL_PERMISSIONS, DEFAULT_ROLES, HIDDEN_PERMISSIONS, type DefaultRole } from "../lib/auth/permissions";
 import { UserFacingError } from "./quote-writer";
 import type { DB, Tx } from "./client";
 import { rolePermissions, roles, userRoles } from "./schema";
@@ -41,7 +41,9 @@ function cleanRole(v: RoleInput) {
   if (name.length < 2) throw new UserFacingError("Please enter the role's name.");
   if (name.length > 40) throw new UserFacingError("Keep the role's name under 40 characters.");
   const known = new Set<string>(ALL_PERMISSIONS);
-  return { name, description: v.description.trim().slice(0, 200), permissions: [...new Set(v.permissions.filter((p) => known.has(p)))] };
+  // Hidden permissions can't be given or taken away in the role editor (they stay as they were).
+  const hidden = new Set<string>(HIDDEN_PERMISSIONS);
+  return { name, description: v.description.trim().slice(0, 200), permissions: [...new Set(v.permissions.filter((p) => known.has(p) && !hidden.has(p)))] };
 }
 
 /** Saves a role. Returns what changed (for the Activity log); applies to everyone's next action. */
@@ -64,6 +66,7 @@ export async function saveRole(db: DB, id: number | null, v: RoleInput): Promise
       if (missing.length) throw new UserFacingError("The Admin role always keeps “Manage users, roles and the activity log” and “Change settings”.");
     }
     const old = (await tx.select().from(rolePermissions).where(eq(rolePermissions.roleId, id))).map((p) => p.permission);
+    for (const p of old) if ((HIDDEN_PERMISSIONS as string[]).includes(p) && !permissions.includes(p)) permissions.push(p);
     const added = permissions.filter((p) => !old.includes(p));
     const removed = old.filter((p) => !permissions.includes(p));
     const changes: string[] = [];

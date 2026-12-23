@@ -3,7 +3,7 @@
  * on the server and in the browser (for showing or greying out buttons). The server always checks
  * again: hiding a button is never the protection.
  */
-import { ALL_PERMISSIONS, isScoped, type Permission } from "./permissions";
+import { ALL_PERMISSIONS, HIDDEN_PERMISSIONS, isScoped, type Permission } from "./permissions";
 
 /** Per permission: true = everywhere, or the departments it applies to. */
 export type Grants = Partial<Record<Permission, true | string[]>>;
@@ -51,3 +51,10 @@ export function can(who: { grants: Grants } | null | undefined, perm: Permission
 
 /** Any of these permissions (anywhere). */
 export const canAny = (who: { grants: Grants } | null | undefined, perms: Permission[]) => perms.some((p) => can(who, p));
+
+/** Grants for the browser: hidden permissions (HIDDEN_PERMISSIONS) never leave the server. */
+export function browserGrants(grants: Grants): Grants {
+  const out: Grants = { ...grants };
+  for (const p of HIDDEN_PERMISSIONS) delete out[p];
+  return out;
+}

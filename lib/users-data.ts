@@ -4,6 +4,7 @@ import { asc, eq, isNull, sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { db } from "@/db";
 import { appUsers, departments, rolePermissions, roles, sharedDevices, userDepartments, userRoles } from "@/db/schema";
+import { HIDDEN_PERMISSIONS } from "@/lib/auth/permissions";
 import { need } from "@/lib/auth/guard";
 import { lockedEmails } from "@/lib/auth/sign-in-limits";
 
@@ -123,7 +124,7 @@ export async function listRoles() {
   const r = await db.execute<{ id: number; name: string; description: string; is_system: boolean; scope: boolean; users: string; perms: string }>(sql`
     select r.id, r.name, r.description, r.is_system, r.scope_own_departments as scope,
       (select count(*) from user_roles ur join app_users u on u.id = ur.user_id where ur.role_id = r.id and u.deactivated_at is null) as users,
-      (select count(*) from role_permissions p where p.role_id = r.id) as perms
+      (select count(*) from role_permissions p where p.role_id = r.id and p.permission <> all(${sql.param(HIDDEN_PERMISSIONS as string[])}::text[])) as perms
     from roles r order by r.sort_order, r.name`);
   return r.rows.map((x) => ({ id: x.id, name: x.name, description: x.description, isSystem: x.is_system, scopeOwnDepartments: x.scope, users: Number(x.users), permissions: Number(x.perms) }));
 }
@@ -137,7 +138,7 @@ export async function getRole(id: number) {
     db.select({ p: rolePermissions.permission }).from(rolePermissions).where(eq(rolePermissions.roleId, id)),
     db.execute<{ id: string; name: string }>(sql`select u.id, u.full_name as name from user_roles ur join app_users u on u.id = ur.user_id where ur.role_id = ${id} and u.deactivated_at is null order by u.full_name`),
   ]);
-  return { id: r.id, name: r.name, description: r.description, isSystem: r.isSystem, scopeOwnDepartments: r.scopeOwnDepartments, permissions: perms.map((x) => x.p), people: people.rows };
+  return { id: r.id, name: r.name, description: r.description, isSystem: r.isSystem, scopeOwnDepartments: r.scopeOwnDepartments, permissions: perms.map((x) => x.p).filter((p) => !(HIDDEN_PERMISSIONS as string[]).includes(p)), people: people.rows };
 }
 export type RoleDetail = NonNullable<Awaited<ReturnType<typeof getRole>>>;
 
