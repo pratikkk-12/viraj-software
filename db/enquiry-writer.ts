@@ -16,7 +16,7 @@ import { formatDate } from "../lib/format";
 import { financialYear } from "../lib/pricing";
 import { todayInIndia } from "../lib/tickets";
 import type { DB, Tx } from "./client";
-import { moveLead, nextLeadSeq, stagesInOrder } from "./lead-writer";
+import { moveLead, stagesInOrder } from "./lead-writer";
 import { once } from "./request-key";
 import { UserFacingError } from "./quote-writer";
 import { appUsers, crmActivities, crmLostReasons, crmSources, crmStages, customers, firms, invItems, leadEvents, leadProducts, leads, rolePermissions, sales, teamMembers, userFirms, userRoles } from "./schema";
@@ -144,7 +144,7 @@ export async function createEnquiry(db: DB | Tx, input: EnquiryInput) {
       const at = input.at ?? new Date();
       // Each firm has its own series: MB/EN/26-27/0001.
       const fy = financialYear(new Date(`${todayInIndia(at)}T00:00:00`));
-      const seq = await nextLeadSeq(tx, `${firm.code}:${fy}`);
+      const seq = await nextFirmSeq(tx, firm.id, firm.code, fy);
       const leadNo = enquiryNo(firm.code, fy, seq);
       const interested = clean(input.interestedText, 300);
       const [row] = await tx
@@ -233,6 +233,19 @@ export async function assignEnquiry(db: DB | Tx, id: string, teamMemberId: strin
 }
 
 // ---- Follow-ups (planned activities: Call, Visit to farm, Demo, Showroom visit) -----------------
+
+/**
+ * The next number in this firm's series for the year. The first time a firm's counter is made, it starts
+ * after the firm's highest number so far (enquiries numbered before the series was per firm never clash).
+ */
+async function nextFirmSeq(tx: Tx, firmId: string, firmCode: string, fy: string) {
+  const top = sql`(select coalesce(max(seq), 0) from leads where firm_id = ${firmId} and fy = ${fy})`;
+  const r = await tx.execute<{ seq: number }>(sql`
+    insert into lead_counters (fy, last_seq) values (${`${firmCode}:${fy}`}, ${top} + 1)
+    on conflict (fy) do update set last_seq = greatest(lead_counters.last_seq, ${top}) + 1
+    returning last_seq as seq`);
+  return Number(r.rows[0].seq);
+}
 
 /** The enquiry's next follow-up is its earliest open one (kept on the enquiry for the board and Home). */
 export async function refreshNextFollowUp(tx: DB | Tx, leadId: string) {

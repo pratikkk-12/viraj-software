@@ -86,6 +86,13 @@ describe.skipIf(skip)("Enquiries: cards and side panel", () => {
     expect(a.data.leadNo).toMatch(/^MB\/EN\/\d{2}-\d{2}\/\d{4}$/);
     const [row] = await db.select().from(s.leads).where(eq(s.leads.id, a.data.id));
     expect(row.stageId).toBe(contacted.id);
+    // An older enquiry numbered in the old shared series (seq 900): the firm's series carries on after it.
+    const [old] = await db.select().from(s.leads).where(eq(s.leads.id, a.data.id));
+    await db.update(s.leads).set({ seq: 900 }).where(eq(s.leads.id, old.id));
+    await db.delete(s.leadCounters).where(eq(s.leadCounters.fy, `MB:${old.fy}`));
+    const next = await createEnquiryAction({ name: "After Old", mobile: "9371100009", source: "Walk-in", requestKey: key() });
+    if (!next.ok) throw new Error(next.message);
+    expect(next.data.leadNo).toMatch(/\/0901$/);
     const won = await stage("Won");
     const b = await createEnquiryAction({ name: "Not Won Yet", mobile: "9371100002", source: "Walk-in", stageId: won.id, requestKey: key() });
     expect(b.ok).toBe(false);
