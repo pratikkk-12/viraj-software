@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { confirmsHost, hostOf, LIVE_PUSH_VAR, livePushEnv, liveResetEnv, liveUrl, lookupProblem, pushOutcome, scrubSecrets } from "./live-reset";
+import { confirmsHost, hostOf, LIVE_PUSH_VAR, livePushEnv, liveResetEnv, liveUrl, lookupProblem, pushOutcome, scrubSecrets, blobTokenProblem, BLOB_TOKEN_STEPS } from "./live-reset";
 
 describe("db:reset:live confirmation", () => {
   const host = "ep-quiet-sky-123456.ap-southeast-1.aws.neon.tech";
@@ -96,5 +96,26 @@ describe("db:push:live messages", () => {
     expect(pushOutcome(1, null)).toEqual({ ok: false, message: expect.stringContaining("exit code 1") });
     expect(pushOutcome(null, "SIGINT").ok).toBe(false);
     expect(pushOutcome(null, null, "spawn npx ENOENT").message).toContain("could not start");
+  });
+});
+
+describe("db:reset:live file storage token", () => {
+  const good = "vercel_blob_rw_AbC123xyz_0123456789abcdefGHIJ";
+
+  it("needs a token that looks like Vercel's, with nothing around it", () => {
+    expect(blobTokenProblem(good)).toBeNull();
+    expect(blobTokenProblem(` ${good} `)).toBeNull();
+    expect(blobTokenProblem(undefined)).toMatch(/no BLOB_READ_WRITE_TOKEN line/);
+    expect(blobTokenProblem("")).toMatch(/no BLOB_READ_WRITE_TOKEN line/);
+    expect(blobTokenProblem(`"${good}"`)).toMatch(/quotes or spaces/);
+    expect(blobTokenProblem("abc123")).toMatch(/starts with vercel_blob_rw_/);
+  });
+
+  it("never prints the token, and says where to copy it from and which file it goes in", () => {
+    for (const bad of [undefined, "abc", `"${good}"`]) expect(blobTokenProblem(bad)).not.toContain(good);
+    expect(scrubSecrets(`Access denied for token ${good}`)).not.toContain(good);
+    expect(BLOB_TOKEN_STEPS).toMatch(/Storage tab/);
+    expect(BLOB_TOKEN_STEPS).toMatch(/\.env\.neon/);
+    expect(BLOB_TOKEN_STEPS).not.toMatch(/vercel_blob_rw_\w/);
   });
 });

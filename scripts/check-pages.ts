@@ -109,6 +109,8 @@ async function main() {
     }
     const key = Object.keys(ids).find((k) => p.startsWith(k));
     const id = key ? ids[key] : undefined;
+    // Nothing left in Coming soon (the dealer list): there's no page to open; old links are checked below.
+    if (key === "/soon/[slug]" && !COMING_SOON.length) continue;
     // A page of a module that is switched off is still opened (it must refuse cleanly), with a made-up id.
     const off = (() => {
       const m = moduleOfPath(p.replace(/\[[^\]]+\]/g, "x"));
@@ -144,8 +146,8 @@ async function main() {
     }
   }
   // A cancelled coming-soon page: old links show the normal "Page not found", with no errors.
-  const GONE = "/soon/subsidy";
-  if (set?.coming_soon_set === "dealer") urls.push(GONE);
+  const GONE = ["/soon/subsidy", "/soon/firm-accounts"];
+  if (set?.coming_soon_set === "dealer") urls.push(...GONE);
   // PAGES_ONLY="^/sales/,^/interfirm/" (comma-separated patterns) checks only the pages that match.
   const onlyUrls = (process.env.PAGES_ONLY ?? "").split(",").map((x) => x.trim()).filter(Boolean).map((x) => new RegExp(x));
   if (onlyUrls.length) urls.splice(0, urls.length, ...urls.filter((u) => onlyUrls.some((re) => re.test(u))));
@@ -273,7 +275,9 @@ async function main() {
           if (near) problems.push(`${st.name}: ${u} shows a ₹ next to points ("${near[0]}")`);
         }
         // Signed out (or a shared device with nobody signed in) is sent to sign in first, which is right.
-        if (u === GONE && !/^(signed out|shared device, nobody)/.test(st.name) && !/couldn(&#x27;|')t find that page|NEXT_HTTP_ERROR_FALLBACK;404/.test(body)) problems.push(`${st.name}: ${u} should show "Page not found"`);
+        // Nothing left in Coming soon: the menus must not show it.
+        if (!COMING_SOON.length && /Coming soon \(\d+\)|>Coming soon</.test(body)) problems.push(`${st.name}: ${u} still shows Coming soon in the menu`);
+        if (GONE.includes(u) && !/^(signed out|shared device, nobody)/.test(st.name) && !/couldn(&#x27;|')t find that page|NEXT_HTTP_ERROR_FALLBACK;404/.test(body)) problems.push(`${st.name}: ${u} should show "Page not found"`);
         // The simple Mark done form must really show for the people who mark visits done.
         if (dealer && ids["/service/[id]"] && u === `/service/${ids["/service/[id]"]}` && /^(Owner|Branch manager|Service man)/.test(st.name) && !body.includes("What happened?")) problems.push(`${st.name}: ${u} didn't show the Mark done form ("What happened?"): ${status} ${body.length} ${["couldn&#x27;t find", "NEXT_HTTP_ERROR_FALLBACK;404", "NEXT_HTTP_ERROR_FALLBACK;403", "have access", "NEXT_REDIRECT", "Visit", "Branch 3"].map((w) => `${w}:${body.includes(w)}`).join(" ")}`);
         // Enquiries: the cards are calm (no call links; Call is in each card's menu and the panel), and the

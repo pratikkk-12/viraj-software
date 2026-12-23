@@ -101,17 +101,17 @@ export async function DealerHome({ grants }: { grants: Grants }) {
       ) : null}
       {c("inventory.view") || c("sales.create") ? (
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <div className="rounded-2xl border bg-card p-4">
+          <div className="min-w-0 rounded-2xl border bg-card p-4 @container">
             <dt className="text-sm text-muted-foreground">Units available</dt>
-            <dd className="text-2xl font-semibold tabular-nums">{h.available}</dd>
+            <dd className="big-number">{h.available}</dd>
           </div>
-          <div className="rounded-2xl border bg-card p-4">
+          <div className="min-w-0 rounded-2xl border bg-card p-4 @container">
             <dt className="text-sm text-muted-foreground">On the way here</dt>
-            <dd className="text-2xl font-semibold tabular-nums">{h.incoming}</dd>
+            <dd className="big-number">{h.incoming}</dd>
           </div>
-          <div className="rounded-2xl border bg-card p-4">
+          <div className="min-w-0 rounded-2xl border bg-card p-4 @container">
             <dt className="text-sm text-muted-foreground">Sales this month</dt>
-            <dd className="text-2xl font-semibold tabular-nums">{h.salesThisMonth}</dd>
+            <dd className="big-number">{h.salesThisMonth}</dd>
           </div>
         </dl>
       ) : null}

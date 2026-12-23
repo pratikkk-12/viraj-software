@@ -32,11 +32,9 @@ describe("module switches", () => {
     expect(moduleOfPath("/u/RT-101")).toBe("scan");
     expect(moduleOfPath("/settings/modules")).toBe("settings");
   });
-  it("Coming soon: the dealer list has 1 module, and hides plans whose modules are all off", () => {
+  it("Coming soon: nothing is left in the dealer list (so the menus hide it), and the lab list hides plans whose modules are all off", () => {
     const dealer = visibleComingSoon("dealer", ["sales", "interfirm", "inventory", "warranty", "expenses", "customers"]);
-    expect(dealer.map((m) => m.name)).toEqual([
-      "Firm accounts & ledgers",
-    ]);
+    expect(dealer).toEqual([]);
     const lab = visibleComingSoon("lab", ["inventory"]);
     expect(lab.some((m) => m.slug === "customer-portal")).toBe(false); // Quotations, Orders and Planning are off
     expect(lab.some((m) => m.slug === "purchase")).toBe(true);

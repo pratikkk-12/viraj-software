@@ -82,10 +82,10 @@ async function Overview() {
         {cards.map(({ label, value, href, icon: Icon, tone }) => (
           <Link key={label} href={href} className="rounded-2xl">
             <Card className="h-full transition hover:border-primary/30">
-              <CardContent className="flex flex-col gap-3">
+              <CardContent className="flex min-w-0 flex-col gap-3 @container">
                 <Icon className={cn("size-6", tone || "text-primary/70")} aria-hidden />
-                <div>
-                  <div className={cn("text-2xl font-semibold tabular-nums md:text-3xl", tone || "text-primary")}>{value}</div>
+                <div className="min-w-0">
+                  <div className={cn("big-number", tone || "text-primary")}>{value}</div>
                   <div className="text-sm text-muted-foreground">{label}</div>
                 </div>
               </CardContent>

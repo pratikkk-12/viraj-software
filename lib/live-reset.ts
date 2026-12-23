@@ -57,7 +57,8 @@ export function liveResetEnv(base: Record<string, string | undefined>, neon: Rec
 export function scrubSecrets(msg: string): string {
   return msg
     .replace(/postgres(ql)?:\/\/[^\s'"]+/gi, "<database string>")
-    .replace(/(password(=|:\s*)|npg_)[^\s'"&]+/gi, "$1<hidden>");
+    .replace(/(password(=|:\s*)|npg_)[^\s'"&]+/gi, "$1<hidden>")
+    .replace(/vercel_blob_rw_[^\s'"&]+/gi, "<file storage token>");
 }
 
 /**
@@ -91,3 +92,26 @@ export function pushOutcome(status: number | null, signal: string | null, spawnE
   if (status === 0) return { ok: true, message: "drizzle-kit finished (exit code 0)." };
   return { ok: false, message: `drizzle-kit stopped early with exit code ${status ?? "unknown"}, without saying why.` };
 }
+
+/** What a file storage token from Vercel looks like (vercel_blob_rw_<store>_<secret>). Never printed. */
+export const BLOB_TOKEN_FORMAT = /^vercel_blob_rw_[A-Za-z0-9]+_[A-Za-z0-9]+$/;
+
+/** Is the BLOB_READ_WRITE_TOKEN line in .env.neon usable? A plain reason when it isn't, null when it looks right. */
+export function blobTokenProblem(token: string | undefined): string | null {
+  const t = (token ?? "").trim();
+  if (!t) return ".env.neon has no BLOB_READ_WRITE_TOKEN line, so the sample documents (subsidy papers, bills, POs) can't be uploaded to the live file storage.";
+  if (/^["']|["']$/.test(t) || /\s/.test(t)) return "The BLOB_READ_WRITE_TOKEN line in .env.neon has quotes or spaces in it. Put the token right after the = sign, with nothing around it.";
+  if (!BLOB_TOKEN_FORMAT.test(t)) return "The BLOB_READ_WRITE_TOKEN in .env.neon doesn't look like a Vercel file storage token (it starts with vercel_blob_rw_). Copy it again.";
+  return null;
+}
+
+/** Where to copy the token from in Vercel and where to put it (no token is ever shown). */
+export const BLOB_TOKEN_STEPS = [
+  "To add it (once):",
+  "  1. Open vercel.com, then your project viraj-software, then the Storage tab.",
+  "  2. Click the Blob store (erpone-viraj). Under Quickstart, choose the .env.local tab and click Show secret.",
+  "  3. Copy only the BLOB_READ_WRITE_TOKEN=... line.",
+  "  4. In VS Code, open erpone-viraj/.env.neon, paste that line on a new line at the end, and save.",
+  "     (.env.neon is never committed. Don't paste the token in a chat.)",
+  "  5. Run npm run db:reset:live again.",
+].join("\n");

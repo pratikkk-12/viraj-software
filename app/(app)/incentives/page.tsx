@@ -91,7 +91,7 @@ async function Body({ searchParams }: { searchParams: SP }) {
                     </span>
                   </span>
                   <span className="text-right">
-                    <span className="block text-2xl font-bold tabular-nums">{e.balance.toLocaleString("en-IN")}</span>
+                    <span className="block text-2xl font-bold tabular-nums [overflow-wrap:anywhere]">{e.balance.toLocaleString("en-IN")}</span>
                     <span className="text-xs text-muted-foreground">balance</span>
                   </span>
                 </Link>

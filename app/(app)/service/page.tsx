@@ -85,9 +85,9 @@ async function Body() {
         {!d.own && d.perMan.length ? (
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {d.perMan.map((m) => (
-              <div key={m.name} className="rounded-2xl border bg-card p-4">
+              <div key={m.name} className="min-w-0 rounded-2xl border bg-card p-4 @container">
                 <dt className="text-sm text-muted-foreground">{m.name}</dt>
-                <dd className="text-2xl font-semibold tabular-nums">{m.count}</dd>
+                <dd className="big-number">{m.count}</dd>
               </div>
             ))}
           </dl>

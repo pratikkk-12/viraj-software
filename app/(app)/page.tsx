@@ -240,7 +240,7 @@ async function CrmStats() {
       {shown.map(({ label, value, icon: Icon, href, hint, sub, alert }) => (
         <Link key={label} href={href} className="rounded-2xl" title={hint}>
           <Card className="h-full transition hover:border-primary/30">
-            <CardContent className="flex flex-col gap-3">
+            <CardContent className="flex min-w-0 flex-col gap-3 @container">
               <Icon className="size-6 text-primary/70" aria-hidden />
               <div>
                 <div className="text-2xl font-semibold text-primary tabular-nums md:text-3xl">{value}</div>
@@ -273,7 +273,7 @@ async function Stats() {
       {items.map(({ label, value, icon: Icon, href, hint }) => (
         <Link key={label} href={href} className="rounded-2xl" title={hint}>
           <Card className="h-full transition hover:border-primary/30">
-            <CardContent className="flex flex-col gap-3">
+            <CardContent className="flex min-w-0 flex-col gap-3 @container">
               <Icon className="size-6 text-primary/70" aria-hidden />
               <div>
                 <div className="text-2xl font-semibold text-primary tabular-nums md:text-3xl">{value}</div>
@@ -312,10 +312,10 @@ async function OrderStats() {
       {items.map(({ label, value, icon: Icon, href, hint, tone }) => (
         <Link key={label} href={href} className="rounded-2xl" title={hint}>
           <Card className="h-full transition hover:border-primary/30">
-            <CardContent className="flex flex-col gap-3">
+            <CardContent className="flex min-w-0 flex-col gap-3 @container">
               <Icon className={`size-6 ${tone || "text-primary/70"}`} aria-hidden />
-              <div>
-                <div className={`text-2xl font-semibold tabular-nums md:text-3xl ${tone || "text-primary"}`}>{value}</div>
+              <div className="min-w-0">
+                <div className={`big-number ${tone || "text-primary"}`}>{value}</div>
                 <div className="text-sm text-muted-foreground">{label}</div>
               </div>
             </CardContent>
@@ -346,10 +346,10 @@ async function PlanningStats() {
       {items.map(({ label, value, icon: Icon, href, hint, tone }) => (
         <Link key={label} href={href} className="rounded-2xl" title={hint}>
           <Card className="h-full transition hover:border-primary/30">
-            <CardContent className="flex flex-col gap-3">
+            <CardContent className="flex min-w-0 flex-col gap-3 @container">
               <Icon className={`size-6 ${tone || "text-primary/70"}`} aria-hidden />
-              <div>
-                <div className={`text-2xl font-semibold tabular-nums md:text-3xl ${tone || "text-primary"}`}>{value.toLocaleString("en-IN")}</div>
+              <div className="min-w-0">
+                <div className={`big-number ${tone || "text-primary"}`}>{value.toLocaleString("en-IN")}</div>
                 <div className="text-sm text-muted-foreground">{label}</div>
               </div>
             </CardContent>
@@ -385,10 +385,10 @@ async function InventoryStats() {
       {items.map(({ label, value, icon: Icon, href, hint, tone }) => (
         <Link key={label} href={href} className="rounded-2xl" title={hint}>
           <Card className="h-full transition hover:border-primary/30">
-            <CardContent className="flex flex-col gap-3">
+            <CardContent className="flex min-w-0 flex-col gap-3 @container">
               <Icon className={`size-6 ${tone || "text-primary/70"}`} aria-hidden />
-              <div>
-                <div className={`text-2xl font-semibold tabular-nums md:text-3xl ${tone || "text-primary"}`}>{value.toLocaleString("en-IN")}</div>
+              <div className="min-w-0">
+                <div className={`big-number ${tone || "text-primary"}`}>{value.toLocaleString("en-IN")}</div>
                 <div className="text-sm text-muted-foreground">{label}</div>
               </div>
             </CardContent>

@@ -63,7 +63,7 @@ async function LiveUserMenu() {
   // Demo site: which role this is, and "Switch role".
   const role = tryAsRoles().find((r) => r.name === me.name)?.role ?? (me.roles.map((r) => r.name).join(" + ") || "No role");
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex min-w-0 items-center gap-2">
       <DemoChip label={`${role} (${me.name})`} roles={tryAsRoles()} />
       {menu}
     </div>

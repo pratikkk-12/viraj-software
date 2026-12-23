@@ -7,7 +7,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
 import { parse } from "dotenv";
 import { createPool } from "../db/client";
-import { confirmsHost, hostOf, liveUrl, lookupProblem, scrubSecrets } from "../lib/live-reset";
+import { list } from "@vercel/blob";
+import { BLOB_TOKEN_STEPS, blobTokenProblem, confirmsHost, hostOf, liveUrl, lookupProblem, scrubSecrets } from "../lib/live-reset";
 
 export const NEON_FILE = ".env.neon";
 
@@ -72,5 +73,26 @@ export async function liveReachable(url: string, host: string): Promise<boolean>
     return false;
   } finally {
     await pool.end().catch(() => {});
+  }
+}
+
+/**
+ * Read-only: is the live file storage token in .env.neon there and working? Asks one tiny list call
+ * (it changes nothing). Prints a plain reason and the steps when not; never prints the token.
+ */
+export async function liveFileStorageReady(neon: Record<string, string>): Promise<boolean> {
+  const problem = blobTokenProblem(neon.BLOB_READ_WRITE_TOKEN);
+  if (problem) {
+    console.log(`\n${problem}\n\n${BLOB_TOKEN_STEPS}\n\nNothing was changed.\n`);
+    return false;
+  }
+  try {
+    await list({ limit: 1, prefix: "live/", token: neon.BLOB_READ_WRITE_TOKEN.trim() });
+    return true;
+  } catch (e) {
+    console.log("\nThe file storage token in .env.neon didn't work (Vercel refused it):");
+    console.log(`  ${scrubSecrets(e instanceof Error ? e.message : String(e))}`);
+    console.log(`\nIt may be an old token or another store's. Copy it again.\n\n${BLOB_TOKEN_STEPS}\n\nNothing was changed.\n`);
+    return false;
   }
 }

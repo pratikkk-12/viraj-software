@@ -62,9 +62,9 @@ async function Body({ searchParams }: { searchParams: SP }) {
       {d.total ? (
         <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
           {SUBSIDY_STATUSES.map((s) => (
-            <Link key={s} href={`/subsidy?status=${s}`} className="rounded-2xl border bg-card p-3 hover:border-primary/40">
+            <Link key={s} href={`/subsidy?status=${s}`} className="min-w-0 rounded-2xl border bg-card p-3 @container hover:border-primary/40">
               <dt className="text-xs text-muted-foreground">{STATUS_SHORT[s]}</dt>
-              <dd className="text-2xl font-semibold tabular-nums">{d.counts[s]}</dd>
+              <dd className="big-number">{d.counts[s]}</dd>
             </Link>
           ))}
         </dl>

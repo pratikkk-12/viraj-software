@@ -123,6 +123,18 @@
     -moz-appearance: textfield;
   }
 }
+/*
+ * Big numbers in cards (₹26,38,887): sized from the card's own width (the card has @container), between
+ * 20 px and 30 px, and allowed to wrap as a last resort, so a number never gets cut off at 360 px or 1024 px.
+ */
+@utility big-number {
+  font-size: clamp(1.25rem, 12cqi, 1.875rem);
+  line-height: 1.15;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
 @utility font-title {
   font-family: var(--font-dm-serif), Georgia, serif;
   font-weight: 400;

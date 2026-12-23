@@ -54,13 +54,13 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
       {e.pay ? (
         <>
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <div className="rounded-2xl border bg-card p-4">
+            <div className="min-w-0 rounded-2xl border bg-card p-4 @container">
               <dt className="text-sm text-muted-foreground">Monthly salary</dt>
-              <dd className="text-2xl font-semibold tabular-nums">{formatINRShort(e.pay.salaryPaise)}</dd>
+              <dd className="big-number">{formatINRShort(e.pay.salaryPaise)}</dd>
             </div>
-            <div className="rounded-2xl border bg-card p-4">
+            <div className="min-w-0 rounded-2xl border bg-card p-4 @container">
               <dt className="text-sm text-muted-foreground">Advance to take back</dt>
-              <dd className="text-2xl font-semibold tabular-nums">{formatINRShort(e.pay.advanceBalancePaise)}</dd>
+              <dd className="big-number">{formatINRShort(e.pay.advanceBalancePaise)}</dd>
             </div>
             <div className="rounded-2xl border bg-card p-4">
               <dt className="text-sm text-muted-foreground">Points balance</dt>

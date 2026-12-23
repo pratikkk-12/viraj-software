@@ -2,7 +2,7 @@
  * "Coming soon" modules: shown in the sidebar and on /soon/<slug> so people can see the full plan.
  * Nothing here is a working feature and nothing touches the database.
  */
-import { BookOpen, Building2, FileCheck2, FlaskConical, Globe, GraduationCap, LayoutDashboard, Lightbulb, RefreshCw, ShoppingCart, Wrench, type LucideIcon } from "lucide-react";
+import { Building2, FileCheck2, FlaskConical, Globe, GraduationCap, LayoutDashboard, Lightbulb, RefreshCw, ShoppingCart, Wrench, type LucideIcon } from "lucide-react";
 import { isModuleOn, moduleOfPath } from "./modules";
 
 /** The shape of the faded sketch on the module's page (grey placeholders only, no data). */
@@ -146,20 +146,11 @@ export const COMING_SOON: ComingSoonModule[] = [
 
 // ---- A machinery dealer with several firms (DEMO_COMPANY=viraj) -----------------------------------
 
-const INTERFIRM = { label: "Interfirm", href: "/interfirm" };
-const EXPENSES = { label: "Expenses", href: "/expenses" };
-
-export const DEALER_COMING_SOON: ComingSoonModule[] = [
-  {
-    slug: "firm-accounts",
-    name: "Firm accounts & ledgers",
-    icon: BookOpen,
-    summary: "Separate books for every firm.",
-    bullets: ["Receivables and payables per firm", "Interfirm settlement", "Bank and cash books", "Expense ledger", "Trial balance per firm"],
-    worksWith: [INTERFIRM, EXPENSES],
-    sketch: "dashboard",
-  },
-];
+/**
+ * Nothing left: every dealer plan is built (Firm accounts & ledgers became Statements). The menus hide
+ * Coming soon when this list is empty, and old /soon/... links show the normal "Page not found".
+ */
+export const DEALER_COMING_SOON: ComingSoonModule[] = [];
 
 /** Which list shows (Settings coming_soon_set): "lab" (the testing institute) or "dealer". */
 export const COMING_SOON_SETS: Record<string, ComingSoonModule[]> = { lab: COMING_SOON, dealer: DEALER_COMING_SOON };

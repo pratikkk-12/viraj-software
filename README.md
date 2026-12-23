@@ -19,15 +19,7 @@ Sales, stock and warranty software for a dealer of agricultural machinery (rotav
 - **Settings > Modules.**
 - **Every save is protected:** a double click, retry or timeout never posts twice.
 
-**Shown as Coming soon (8):**
-- Subsidy & MahaDBT
-- Receipts, refunds & bank matching
-- Firm accounts & ledgers
-- Corrections, returns & credit notes
-- CA registers
-- Warranty claims
-- Tally sync
-- Purchase orders
+**Coming soon:** nothing left. Every planned area is built (Firm accounts & ledgers became Statements), so the menus don't show Coming soon.
 
 The demo walkthrough is in **`DEMO-SCRIPT-VIRAJ.md`**.
 

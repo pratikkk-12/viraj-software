@@ -159,7 +159,7 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
             ).map(([label, p]) => (
               <div key={label} className={`rounded-xl border p-3 ${label === "Balance" ? "bg-secondary" : ""}`}>
                 <dt className="text-xs text-muted-foreground">{label}</dt>
-                <dd className="text-lg font-semibold tabular-nums">{formatINRShort(p)}</dd>
+                <dd className="font-semibold tabular-nums [overflow-wrap:anywhere]">{formatINRShort(p)}</dd>
               </div>
             ))}
           </dl>

@@ -28,9 +28,9 @@ export default function CranePage({ searchParams }: { searchParams: SP }) {
 
 function Card({ label, paise, strong }: { label: string; paise: number; strong?: boolean }) {
   return (
-    <div className={`rounded-2xl border p-4 ${strong ? "bg-secondary" : "bg-card"}`}>
+    <div className={`min-w-0 rounded-2xl border p-4 @container ${strong ? "bg-secondary" : "bg-card"}`}>
       <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="text-2xl font-semibold tabular-nums">{formatINRShort(paise)}</dd>
+      <dd className="big-number">{formatINRShort(paise)}</dd>
     </div>
   );
 }

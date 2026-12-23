@@ -8,14 +8,15 @@
  * - Prints only the database host name (never a password) and asks you to type it to confirm.
  *   A wrong or empty answer stops here and changes nothing.
  * - Then runs scripts/reset.ts (which also asks you to type RESET) with only the live settings.
- * - Sample PDFs upload only if .env.neon also holds the live BLOB_READ_WRITE_TOKEN.
+ * - Needs the live BLOB_READ_WRITE_TOKEN in .env.neon too (checked read-only first, never printed), so the
+ *   sample documents upload and open on the live site. Without it, it stops and says where to copy it from.
  */
 import { spawnSync } from "node:child_process";
 import { createPool } from "../db/client";
 import * as schema from "../db/schema";
 import { liveResetEnv } from "../lib/live-reset";
 import { missingFromDb, NEEDS_PUSH_MESSAGE, readDbShape, schemaShape } from "../lib/live-schema";
-import { confirmLiveHost, inTerminal, liveReachable, NEON_FILE, readNeon } from "./live-env";
+import { confirmLiveHost, inTerminal, liveFileStorageReady, liveReachable, readNeon } from "./live-env";
 
 async function main() {
   const live = readNeon();
@@ -23,7 +24,9 @@ async function main() {
     process.exitCode = 1;
     return;
   }
-  if (!inTerminal("npm run db:reset:live") || !(await liveReachable(live.url, live.host))) {
+  // Read-only checks before anything changes: a Terminal, the database, and the file storage token
+  // (so the sample documents upload and can be opened on the live site).
+  if (!inTerminal("npm run db:reset:live") || !(await liveReachable(live.url, live.host)) || !(await liveFileStorageReady(live.neon))) {
     process.exitCode = 1;
     return;
   }
@@ -48,7 +51,7 @@ async function main() {
     return;
   }
 
-  if (!live.neon.BLOB_READ_WRITE_TOKEN) console.log(`(${NEON_FILE} has no BLOB_READ_WRITE_TOKEN, so sample PDFs will be recorded but not uploaded.)`);
+  console.log("File storage: the token in .env.neon works, so the sample documents will upload.");
   const run = spawnSync("npx", ["tsx", "scripts/reset.ts"], { stdio: "inherit", env: liveResetEnv(process.env, live.neon) });
   process.exitCode = run.status ?? 1;
   if (run.status !== 0) console.log(`\nThe reset stopped (${run.signal ?? `exit code ${run.status ?? "unknown"}`}). Scroll up for the reason.\n`);

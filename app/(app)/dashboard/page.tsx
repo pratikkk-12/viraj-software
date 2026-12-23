@@ -33,11 +33,11 @@ export default function DashboardPage({ searchParams }: { searchParams: Sp }) {
 
 function Card({ icon: Icon, label, value, note }: { icon: typeof ShoppingBag; label: string; value: string; note?: string }) {
   return (
-    <div className="flex flex-col gap-1 rounded-2xl border bg-card p-4">
+    <div className="flex min-w-0 flex-col gap-1 rounded-2xl border bg-card p-4 @container">
       <span className="flex items-center gap-2 text-sm text-muted-foreground">
         <Icon className="size-4 text-primary" aria-hidden /> {label}
       </span>
-      <span className="text-2xl font-semibold tabular-nums">{value}</span>
+      <span className="big-number">{value}</span>
       {note ? <span className="text-xs text-muted-foreground">{note}</span> : null}
     </div>
   );

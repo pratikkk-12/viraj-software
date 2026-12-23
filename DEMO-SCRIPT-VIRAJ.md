@@ -213,10 +213,8 @@ Follows their own worked example: RT-101 and RT-102 (Rotavator 5 ft).
 - The **Subsidy case** chip shows on the customer, the bill and the serial's page. **Firm dashboard** has a Subsidy cases card.
 - As **Ganesh Jadhav (Branch manager, Branch 3)**: only Branch 3's cases, view only. As **Rahul More (Salesperson)**: no Subsidy menu; the chip on a customer shows the case number and status only.
 
-## 24. Coming soon (1 min)
-- The sidebar's **Coming soon** list has 1 page:
-  - Firm accounts & ledgers
-- Each shows what it will do and what it works with.
+## 24. Switched-off areas (1 min)
+- Nothing is left under **Coming soon**, so the menus don't show it (Firm accounts & ledgers became Statements).
 - Planning, Quotations, Orders & Billing and Rate Card are switched off (**Settings > Modules**). Enquiries is on.
 
 ---
