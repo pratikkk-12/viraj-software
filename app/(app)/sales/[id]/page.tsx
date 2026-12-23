@@ -7,6 +7,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/common/page-header";
+import { SubsidyChips } from "@/components/subsidy/status-chip";
+import { subsidyChips } from "@/lib/subsidy-data";
 import { PaymentPanel } from "@/components/sales/payment-panel";
 import { CorrectionsPanel } from "@/components/corrections/corrections-panel";
 import { ReverseReceiptButton } from "@/components/corrections/reverse-receipt-button";
@@ -34,6 +36,7 @@ export default function SalePage({ params }: { params: Promise<{ id: string }> }
 async function Body({ params }: { params: Promise<{ id: string }> }) {
   const s = await getSale((await params).id);
   if (!s) notFound();
+  const chips = await subsidyChips({ saleId: s.id });
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -54,6 +57,7 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
           </>
         }
       />
+      <SubsidyChips chips={chips} />
       <section className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-2xl border bg-card p-4">
           <p className="text-sm text-muted-foreground">Customer</p>

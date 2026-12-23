@@ -35,7 +35,7 @@ const rupees = (paise: number | null | undefined) => (paise != null ? String(pai
  * one stock deduction and the warranty. The salesperson sees only the customer, product,
  * available serial numbers and selling prices.
  */
-export function SaleForm({ data, startSerial, begin }: { data: Data; startSerial?: string; begin?: { customer?: PickedCustomer | null; productId?: string | null; enquiry?: { id: string; leadNo: string } | null } }) {
+export function SaleForm({ data, startSerial, begin }: { data: Data; startSerial?: string; begin?: { customer?: PickedCustomer | null; productId?: string | null; enquiry?: { id: string; leadNo: string } | null; subsidy?: { id: string; caseNo: string } | null } }) {
   const router = useRouter();
   const me = useMe();
   const canBook = useCan()("bookings.manage");
@@ -53,15 +53,25 @@ export function SaleForm({ data, startSerial, begin }: { data: Data; startSerial
   // "Use booking amount ₹X": the customer's booking balance in this firm, looked up when the customer is chosen.
   const [booking, setBooking] = useState<{ customerId: string; balancePaise: number } | null>(null);
   const [useBooking, setUseBooking] = useState(false);
+  const subsidyStart = !!begin?.subsidy;
   useEffect(() => {
     if (!customer || !data.firm || !canBook) return;
     let live = true;
-    void bookingBalanceAction(data.firm.id, customer.id).then((r) => live && setBooking(r.ok ? { customerId: customer.id, balancePaise: r.data.balancePaise } : null));
+    void bookingBalanceAction(data.firm.id, customer.id).then((r) => {
+      if (!live) return;
+      setBooking(r.ok ? { customerId: customer.id, balancePaise: r.data.balancePaise } : null);
+      // A subsidy case: the bill uses the booking amount taken when the farmer applied.
+      if (r.ok && r.data.balancePaise > 0 && subsidyStart && customer.id === begin?.customer?.id) setUseBooking(true);
+    });
     return () => {
       live = false;
     };
-  }, [customer, data.firm, canBook]);
-  const [terms, setTerms] = useState<TermsValue>(() => initialTerms(data.terms.sets));
+  }, [customer, data.firm, canBook, subsidyStart, begin?.customer?.id]);
+  // A subsidy case's bill starts with the firm's "Subsidy" terms, when it has a set by that name.
+  const [terms, setTerms] = useState<TermsValue>(() => {
+    const sub = begin?.subsidy ? data.terms.sets.find((t) => /subsidy/i.test(t.name)) : undefined;
+    return sub ? { setId: sub.id, lines: null } : initialTerms(data.terms.sets);
+  });
   const [key, setKey] = useState(newRequestKey);
   const [error, setError] = useState<string | null>(null);
   const item = (id: string) => data.items.find((i) => i.id === id);
@@ -120,6 +130,7 @@ export function SaleForm({ data, startSerial, begin }: { data: Data; startSerial
       const r = await saveAndDeliverAction({
         customerId: customer.id,
         enquiryId: begin?.enquiry?.id ?? null,
+        subsidyCaseId: begin?.subsidy?.id ?? null,
         requestKey: key,
         delivery: { deliveryDate, deliveryNo: deliveryNo || null, deliveredBy: deliveredBy || null },
         soldByEmployeeId: soldBy || null,
@@ -134,7 +145,8 @@ export function SaleForm({ data, startSerial, begin }: { data: Data; startSerial
       if (!r.ok) return setError(r.message);
       setKey(newRequestKey());
       setPayRows([newPaymentRow()]);
-      toast.success(`Invoice ${r.data.invoiceNo} saved and delivered (${r.data.deliveryNo})${begin?.enquiry ? `. Enquiry ${begin.enquiry.leadNo} is Won.` : ""}`);
+      toast.success(`Invoice ${r.data.invoiceNo} saved and delivered (${r.data.deliveryNo})${begin?.enquiry ? `. Enquiry ${begin.enquiry.leadNo} is Won.` : ""}${begin?.subsidy ? `. Subsidy case ${begin.subsidy.caseNo} is Machine billed.` : ""}`);
+      if (begin?.subsidy) return router.push(`/subsidy/${begin.subsidy.id}`);
       // A customer with an open enquiry: one tap to mark it Won with this bill.
       if (r.data.openEnquiry) return setAskWon({ saleId: r.data.id, enquiry: r.data.openEnquiry });
       router.push(`/sales/${r.data.id}`);
@@ -145,6 +157,12 @@ export function SaleForm({ data, startSerial, begin }: { data: Data; startSerial
 
   return (
     <div className="flex flex-col gap-6">
+      {begin?.subsidy ? (
+        <p className="rounded-2xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950 dark:text-sky-100" data-testid="from-subsidy">
+          Making the sale for subsidy case <strong>{begin.subsidy.caseNo}</strong>. Saving links this bill and serial to the case and moves it to Machine billed.
+          {startItem?.hasSerials ? ` Scan the ${startItem.name} being sold.` : ""}
+        </p>
+      ) : null}
       {begin?.enquiry ? (
         <p className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900" data-testid="from-enquiry">
           Making the sale for enquiry <strong>{begin.enquiry.leadNo}</strong>. Saving marks it Won and links it to this bill.

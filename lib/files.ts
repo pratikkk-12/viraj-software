@@ -3,11 +3,11 @@
 export const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
 export const ALLOWED_FILE_TYPES = ["application/pdf", "image/jpeg", "image/png"] as const;
 export const FILE_ACCEPT = ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png";
-export type FileKindName = "PO" | "INVOICE" | "BILL" | "JOB" | "PHOTO" | "VISIT" | "CRANE" | "VOICE";
-export const FILE_KINDS = ["PO", "INVOICE", "BILL", "JOB", "PHOTO", "VISIT", "CRANE", "VOICE"] as const satisfies readonly FileKindName[];
+export type FileKindName = "PO" | "INVOICE" | "BILL" | "JOB" | "PHOTO" | "VISIT" | "CRANE" | "VOICE" | "SUBSIDY";
+export const FILE_KINDS = ["PO", "INVOICE", "BILL", "JOB", "PHOTO", "VISIT", "CRANE", "VOICE", "SUBSIDY"] as const satisfies readonly FileKindName[];
 
 /** Storage sub-folder for each kind of file. */
-export const KIND_FOLDER: Record<FileKindName, string> = { PO: "po", INVOICE: "invoice", BILL: "bill", JOB: "job", PHOTO: "photo", VISIT: "visit", CRANE: "crane", VOICE: "voice" };
+export const KIND_FOLDER: Record<FileKindName, string> = { PO: "po", INVOICE: "invoice", BILL: "bill", JOB: "job", PHOTO: "photo", VISIT: "visit", CRANE: "crane", VOICE: "voice", SUBSIDY: "subsidy" };
 
 /** The kind of file a storage folder holds, or null. */
 export function kindOfFolder(folder: string | undefined): FileKindName | null {

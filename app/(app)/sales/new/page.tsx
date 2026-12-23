@@ -29,6 +29,6 @@ export default function NewSalePage({ searchParams }: { searchParams: Sp }) {
 async function Body({ searchParams }: { searchParams: Sp }) {
   const [data, sp] = await Promise.all([getSaleFormData(), searchParams]);
   const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : undefined);
-  const start = one("customer") || one("enquiry") ? await getSaleStart({ customer: one("customer"), enquiry: one("enquiry"), product: one("product") }) : undefined;
+  const start = one("customer") || one("enquiry") || one("subsidy") ? await getSaleStart({ customer: one("customer"), enquiry: one("enquiry"), product: one("product"), subsidy: one("subsidy") }) : undefined;
   return <SaleForm data={data} startSerial={one("serial")} begin={start} />;
 }

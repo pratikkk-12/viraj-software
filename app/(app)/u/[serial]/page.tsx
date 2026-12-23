@@ -4,6 +4,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { AreaGate } from "@/components/auth/area-gate";
 import { PageHeader } from "@/components/common/page-header";
+import { SubsidyChips } from "@/components/subsidy/status-chip";
+import { subsidyChips } from "@/lib/subsidy-data";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UnitStatusChip } from "@/components/units/unit-bits";
@@ -41,6 +43,7 @@ async function Body({ params }: { params: Promise<{ serial: string }> }) {
       </div>
     );
   }
+  const chips = await subsidyChips({ unitIds: units.map((u) => u.id) });
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-8">
       {units.map((u) => (
@@ -56,6 +59,7 @@ async function Body({ params }: { params: Promise<{ serial: string }> }) {
               <span className="text-sm text-muted-foreground">Firm: {u.firm}</span>
               {u.costPaise != null ? <span className="text-sm text-muted-foreground">· Purchase rate {formatINR(u.costPaise)}</span> : null}
             </div>
+            <SubsidyChips chips={chips.filter((c) => c.unitId === u.id)} />
           </header>
           <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
             {u.actions.receive ? (

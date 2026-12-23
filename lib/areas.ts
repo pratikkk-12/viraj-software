@@ -13,6 +13,8 @@ const AREAS: [RegExp, string][] = [
   [/^\/settings\/firms/, "Firms"],
   [/^\/settings\/modules/, "Modules"],
   [/^\/settings/, "Settings"],
+  [/^\/subsidy\/new/, "adding subsidy cases"],
+  [/^\/subsidy/, "Subsidy cases"],
   [/^\/enquiries\/new/, "adding enquiries"],
   [/^\/enquiries\/import/, "importing enquiries"],
   [/^\/enquiries/, "Enquiries"],

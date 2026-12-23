@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ArrowLeftRight, Boxes, Construction, HandCoins, Hourglass, IndianRupee, PackageCheck, ReceiptIndianRupee, ShoppingBag, Truck, Wallet } from "lucide-react";
+import Link from "next/link";
 import { Suspense } from "react";
 import { AreaGate } from "@/components/auth/area-gate";
 import { PageHeader } from "@/components/common/page-header";
@@ -7,6 +8,8 @@ import { SalesChart, StockChart } from "@/components/dealer/dashboard-charts";
 import { Skeleton } from "@/components/ui/skeleton";
 import { dashboardFilters, getDashboard } from "@/lib/dealer-data";
 import { dashboardEnquiries } from "@/lib/enquiries-data";
+import { STATUS_SHORT, SUBSIDY_STATUSES } from "@/lib/subsidy";
+import { subsidyDashboard } from "@/lib/subsidy-data";
 import { formatDate } from "@/lib/format";
 import { SALARIES_NOT_INCLUDED } from "@/lib/payroll";
 import { formatINR, formatQty } from "@/lib/pricing";
@@ -42,7 +45,7 @@ function Card({ icon: Icon, label, value, note }: { icon: typeof ShoppingBag; la
 
 async function Body({ searchParams }: { searchParams: Sp }) {
   const f = await dashboardFilters(await searchParams);
-  const [d, enq] = await Promise.all([getDashboard(f), dashboardEnquiries()]);
+  const [d, enq, sub] = await Promise.all([getDashboard(f), dashboardEnquiries(), subsidyDashboard()]);
   const c = d.cards;
   return (
     <div className="flex flex-col gap-6">
@@ -105,6 +108,31 @@ async function Body({ searchParams }: { searchParams: Sp }) {
             <h2 className="mb-1 text-lg font-semibold">Stock by firm</h2>
             <p className="mb-3 text-sm text-muted-foreground">Units with serial numbers: available and in transit.</p>
             <StockChart rows={d.stockByFirm} />
+          </section>
+        ) : null}
+        {sub && sub.total ? (
+          <section className="rounded-2xl border bg-card p-4" aria-label="Subsidy cases">
+            <h2 className="mb-1 text-lg font-semibold">
+              <Link href="/subsidy" className="underline-offset-4 hover:underline">
+                Subsidy cases
+              </Link>
+            </h2>
+            <p className="mb-3 text-sm text-muted-foreground">All cases of the firms on screen, by where they stand now.</p>
+            {sub.approvedNotBilled ? (
+              <Link href="/subsidy?status=APPROVED" className="mb-3 flex min-h-11 items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 text-sm font-medium text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">
+                Approved but not billed <span className="text-lg tabular-nums">{sub.approvedNotBilled}</span>
+              </Link>
+            ) : null}
+            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {SUBSIDY_STATUSES.map((st) => (
+                <li key={st}>
+                  <Link href={`/subsidy?status=${st}`} className="flex min-h-11 items-center justify-between gap-2 rounded-xl border px-3 text-sm hover:border-primary/40">
+                    <span>{STATUS_SHORT[st]}</span>
+                    <span className="font-semibold tabular-nums">{sub.counts[st]}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </section>
         ) : null}
         {enq ? (

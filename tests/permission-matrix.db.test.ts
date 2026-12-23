@@ -97,6 +97,7 @@ const NEEDS: Record<string, Need[]> = {
   saveIncentiveRuleAction: p("incentives.manage"), saveVisitPointsAction: p("incentives.manage"), savePointValueAction: p("incentives.manage"), addIncentiveAction: p("incentives.manage"), payOutPointsAction: p("incentives.manage"),
   visitSerialAction: p("service.manage"), createVisitAction: p("service.manage"), recordVisitResultAction: p("service.manage", "service.do"), saveWorkChoicesAction: p("service.settings"), setAccountantCostPctAction: p("settings.accountant_view"),
   saveCraneAction: p("crane.manage"), saveCraneJobAction: p("crane.manage"), receiveCranePaymentAction: p("crane.manage"),
+  createSubsidyCaseAction: p("subsidy.manage"), startCaseFromBillAction: p("subsidy.manage"), searchBillsForCaseAction: p("subsidy.manage"), moveSubsidyCaseAction: p("subsidy.manage"), updateSubsidyCaseAction: p("subsidy.manage"), subsidyLinkableAction: p("subsidy.manage"), linkSubsidyMoneyAction: p("subsidy.manage"), unlinkSubsidyMoneyAction: p("subsidy.manage"), addSubsidyDocumentAction: p("subsidy.manage"), addSubsidyNoteAction: p("subsidy.manage"),
   searchCustomersAction: p("sales.create", "customers.view", "warranty.view"), customerByMobileAction: p("sales.create", "customers.edit"), saveRetailCustomerAction: p("customers.edit", "sales.create"),
   finaliseInterfirmAction: p("interfirm.bill"), dispatchInterfirmAction: p("interfirm.bill"), retryInterfirmLinkAction: p("interfirm.bill"), receiveShipmentAction: p("stock.receive"),
   // Customers and quotations
@@ -181,6 +182,7 @@ const ROUTE_NEEDS: Record<string, Need[]> = {
   "receipts/[id]/pdf:GET": p("payments.receive", "sales.create", "money.sale_prices"),
   "employees/[id]/export:GET": p("payroll.view"),
   "crane/export:GET": p("crane.view", "crane.manage"),
+  "subsidy/export:GET": p("subsidy.view", "subsidy.manage"),
   // Who may see a document depends on its kind (filled in with real files below).
   "files/[id]:GET": [],
 };
@@ -230,6 +232,8 @@ const DEALER_NEW: Record<string, string[]> = {
   "expenses.view": ["Owner", "Accountant", "Admin"],
   "money.accountant_costs": ["Accountant"],
   "settings.accountant_view": ["Owner"],
+  "subsidy.view": ["Owner", "Accounts", "Branch manager", "Admin"],
+  "subsidy.manage": ["Owner", "Accounts", "Admin"],
 };
 /** The new actions and routes, and what they need (checked as every dealer role). */
 const DEALER_ACTIONS: Record<string, Need[]> = {
@@ -277,12 +281,23 @@ const DEALER_ACTIONS: Record<string, Need[]> = {
   saveCraneAction: p("crane.manage"),
   saveCraneJobAction: p("crane.manage"),
   receiveCranePaymentAction: p("crane.manage"),
+  createSubsidyCaseAction: p("subsidy.manage"),
+  startCaseFromBillAction: p("subsidy.manage"),
+  searchBillsForCaseAction: p("subsidy.manage"),
+  moveSubsidyCaseAction: p("subsidy.manage"),
+  updateSubsidyCaseAction: p("subsidy.manage"),
+  subsidyLinkableAction: p("subsidy.manage"),
+  linkSubsidyMoneyAction: p("subsidy.manage"),
+  unlinkSubsidyMoneyAction: p("subsidy.manage"),
+  addSubsidyDocumentAction: p("subsidy.manage"),
+  addSubsidyNoteAction: p("subsidy.manage"),
 };
 const DEALER_ROUTES: Record<string, Need[]> = {
   "sales/payments/export:GET": p("payments.receive", "money.sale_prices"),
   "receipts/[id]/pdf:GET": p("payments.receive", "sales.create", "money.sale_prices"),
   "employees/[id]/export:GET": p("payroll.view"),
   "crane/export:GET": p("crane.view", "crane.manage"),
+  "subsidy/export:GET": p("subsidy.view", "subsidy.manage"),
 };
 
 // ---- Helpers ---------------------------------------------------------------------------------------

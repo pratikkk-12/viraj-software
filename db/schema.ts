@@ -40,7 +40,7 @@ export const unitTypeEnum = pgEnum("unit_type", ["PER_CC", "PER_HOUR", "PER_SAMP
 export const customerStatusEnum = pgEnum("customer_status", ["DRAFT", "ACTIVE"]);
 export const quotationStatusEnum = pgEnum("quotation_status", ["DRAFT", "SENT", "ACCEPTED", "REJECTED"]);
 export const ticketStageEnum = pgEnum("ticket_stage", ["WAITING_PO", "BILLING", "PAYMENT", "PAID", "CANCELLED"]);
-export const fileKindEnum = pgEnum("file_kind", ["PO", "INVOICE", "BILL", "JOB", "PHOTO", "VISIT", "CRANE", "VOICE"]);
+export const fileKindEnum = pgEnum("file_kind", ["PO", "INVOICE", "BILL", "JOB", "PHOTO", "VISIT", "CRANE", "VOICE", "SUBSIDY"]);
 export const unitStatusEnum = pgEnum("unit_status", ["AVAILABLE", "RESERVED", "IN_TRANSIT", "SOLD", "LOST", "RETURNED"]);
 export const saleKindEnum = pgEnum("sale_kind", ["RETAIL", "INTERFIRM"]);
 export const saleStatusEnum = pgEnum("sale_status", ["DRAFT", "FINAL", "CANCELLED"]);
@@ -2694,3 +2694,113 @@ export const warrantyClaims = pgTable(
   (t) => [uniqueIndex("warranty_claims_no_idx").on(t.firmId, t.claimNo), uniqueIndex("warranty_claims_visit_idx").on(t.visitId)],
 );
 export type WarrantyClaim = typeof warrantyClaims.$inferSelect;
+
+/**
+ * Subsidy cases (module "Subsidy"): a farmer buying a machine with a government subsidy, numbered
+ * MB/SUB/26-27/0001 in the firm's series. A case points to the real bill and serial; it never makes a
+ * bill, and money is only linked (subsidy_case_money), never recorded here.
+ * Status: APPLIED, APPROVED, BILLED, DOCS_SUBMITTED, RECEIVED (subsidy received by the farmer), CLOSED, REJECTED.
+ */
+export const subsidyCases = pgTable(
+  "subsidy_cases",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    firmId: uuid("firm_id")
+      .notNull()
+      .references(() => firms.id),
+    caseNo: text("case_no").notNull(),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => invItems.id),
+    /** The real bill and unit, once billed (never a second bill for a sold serial). */
+    saleId: uuid("sale_id").references(() => sales.id),
+    unitId: uuid("unit_id").references(() => serialUnits.id),
+    serialNo: text("serial_no"),
+    scheme: text("scheme").notNull(),
+    applicationNo: text("application_no"),
+    appliedOn: date("applied_on").notNull(),
+    status: text("status").notNull().default("APPLIED"),
+    statusChangedAt: timestamp("status_changed_at", { withTimezone: true }).notNull().defaultNow(),
+    approvedOn: date("approved_on"),
+    billedOn: date("billed_on"),
+    docsSubmittedOn: date("docs_submitted_on"),
+    receivedOn: date("received_on"),
+    closedOn: date("closed_on"),
+    rejectedOn: date("rejected_on"),
+    rejectReason: text("reject_reason"),
+    /** The machine's line on the bill, with GST (copied when the bill is linked). */
+    machinePricePaise: paise("machine_price_paise"),
+    approvedPaise: paise("approved_paise"),
+    /** What the farmer says he received from the department. */
+    farmerReceivedPaise: paise("farmer_received_paise"),
+    /** Started from a bill made before the case. */
+    fromOldBill: boolean("from_old_bill").notNull().default(false),
+    createdByName: text("created_by_name"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    uniqueIndex("subsidy_cases_no_idx").on(t.firmId, t.caseNo),
+    uniqueIndex("subsidy_cases_unit_idx").on(t.unitId),
+    index("subsidy_cases_customer_idx").on(t.customerId),
+    index("subsidy_cases_sale_idx").on(t.saleId),
+    index("subsidy_cases_firm_status_idx").on(t.firmId, t.status),
+  ],
+);
+export type SubsidyCase = typeof subsidyCases.$inferSelect;
+
+/** Receipts (booking amounts included) and refunds the owner tied to a case. Each belongs to at most one case. */
+export const subsidyCaseMoney = pgTable(
+  "subsidy_case_money",
+  {
+    id: serial("id").primaryKey(),
+    caseId: uuid("case_id")
+      .notNull()
+      .references(() => subsidyCases.id),
+    receiptId: uuid("receipt_id").references(() => receipts.id),
+    refundId: uuid("refund_id").references(() => refunds.id),
+    linkedByName: text("linked_by_name"),
+    linkedAt: timestamp("linked_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("subsidy_case_money_receipt_idx").on(t.receiptId), uniqueIndex("subsidy_case_money_refund_idx").on(t.refundId), index("subsidy_case_money_case_idx").on(t.caseId)],
+);
+
+/** Documents of a case: APPROVAL (approval letter), BILL (bill copy), BANK (farmer's bank proof), PHOTO, OTHER. */
+export const subsidyCaseFiles = pgTable(
+  "subsidy_case_files",
+  {
+    id: serial("id").primaryKey(),
+    caseId: uuid("case_id")
+      .notNull()
+      .references(() => subsidyCases.id),
+    fileId: uuid("file_id")
+      .notNull()
+      .references(() => files.id),
+    docType: text("doc_type").notNull(),
+    addedByName: text("added_by_name"),
+    addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("subsidy_case_files_file_idx").on(t.fileId), index("subsidy_case_files_case_idx").on(t.caseId)],
+);
+
+/** Notes and history of a case: kind NOTE, CREATED, STATUS, AMOUNTS, DETAILS, BILL, MONEY, FILE. */
+export const subsidyCaseEvents = pgTable(
+  "subsidy_case_events",
+  {
+    id: serial("id").primaryKey(),
+    caseId: uuid("case_id")
+      .notNull()
+      .references(() => subsidyCases.id),
+    kind: text("kind").notNull(),
+    message: text("message").notNull(),
+    byName: text("by_name"),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("subsidy_case_events_case_idx").on(t.caseId, t.at)],
+);

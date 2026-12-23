@@ -256,7 +256,7 @@ export async function getRetailCustomer(id: string) {
 export type RetailCustomerDetail = NonNullable<Awaited<ReturnType<typeof getRetailCustomer>>>;
 
 /** "Make the sale": the customer and enquiry the sale form starts with (only ones this person may see). */
-export async function getSaleStart(sp: { customer?: string; enquiry?: string; product?: string }) {
+export async function getSaleStart(sp: { customer?: string; enquiry?: string; product?: string; subsidy?: string }) {
   await connection();
   const me = await need(["sales.create"]);
   const uuid = /^[0-9a-f-]{36}$/i;
@@ -269,9 +269,23 @@ export async function getSaleStart(sp: { customer?: string; enquiry?: string; pr
       enquiry = l ?? null;
     }
   }
+  // "Make the sale" from an Approved subsidy case: its farmer and machine.
+  let subsidy: { id: string; caseNo: string } | null = null;
+  let cust = c;
+  let productId = sp.product && uuid.test(sp.product) ? sp.product : null;
+  if (sp.subsidy && uuid.test(sp.subsidy)) {
+    const { mayOpenSubsidyCase } = await import("@/lib/subsidy-data");
+    const sc = await mayOpenSubsidyCase(me, sp.subsidy);
+    if (sc && sc.status === "APPROVED" && !sc.saleId) {
+      subsidy = { id: sc.id, caseNo: sc.caseNo };
+      productId = sc.itemId;
+      [cust] = await db.select().from(customers).where(eq(customers.id, sc.customerId));
+    }
+  }
   return {
-    customer: c ? { id: c.id, name: c.companyName, village: c.village, mobile: c.mobile, gstin: c.gstin } : null,
-    productId: sp.product && uuid.test(sp.product) ? sp.product : null,
+    customer: cust ? { id: cust.id, name: cust.companyName, village: cust.village, mobile: cust.mobile, gstin: cust.gstin } : null,
+    productId,
     enquiry,
+    subsidy,
   };
 }

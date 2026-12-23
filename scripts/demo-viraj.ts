@@ -36,6 +36,8 @@ import { takeBooking } from "../db/booking-amount-writer";
 import { makeClaim, makeServiceBill } from "../db/service-parts-writer";
 import * as s from "../db/schema";
 import { virajEnquiries } from "./demo-viraj-enquiries";
+import { virajSubsidyCases } from "./demo-viraj-subsidy";
+import type { BlobEnv } from "../lib/files";
 import { addDays, todayInIndia } from "../lib/tickets";
 import { EMPTY_ITEM_FORM, EMPTY_SUPPLIER_FORM } from "../lib/validation/inventory";
 
@@ -875,7 +877,7 @@ export async function loadVirajVolume(db: DB | Tx, x: VirajContext, farmers: s.C
   x.log(`  ${counts.retail} customer sales, ${counts.interfirm} interfirm sales, ${counts.expenses} expenses over 6 months.`);
 }
 
-export async function loadVirajDemo(db: DB | Tx, opts: { log?: (m: string) => void } = {}) {
+export async function loadVirajDemo(db: DB | Tx, opts: { log?: (m: string) => void; blobFolder?: BlobEnv } = {}) {
   const log = opts.log ?? (() => {});
   const rnd = seeded();
   ewbSeq = 0;
@@ -914,6 +916,8 @@ export async function loadVirajDemo(db: DB | Tx, opts: { log?: (m: string) => vo
   await virajServiceParts(db, x);
   log("Enquiries (half from Meta ads), with follow-ups, won ones linked to their bills...");
   await virajEnquiries(db, x);
+  log("Subsidy cases in every status, with booking amounts and sample documents...");
+  await virajSubsidyCases(db, x, { blobFolder: opts.blobFolder ?? "local" });
   // A stock count done at Branch 3 last month (the spares shelf).
   const c = await startCount(db, { firmId: x.firms.B3.id, categoryId: (await db.select().from(s.invCategories).where(eq(s.invCategories.name, "Spare parts")))[0].id }, { today: addDays(x.today, -30) });
   for (const l of await db.select().from(s.invCountLines).where(eq(s.invCountLines.countId, c.id))) await saveCountLine(db, l.id, l.systemQty);

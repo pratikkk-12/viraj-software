@@ -202,7 +202,18 @@ Follows their own worked example: RT-101 and RT-102 (Rotavator 5 ft).
 - As **Anil**, set **12** and save. Mahesh's numbers change on his next refresh; the change is listed with who and when. **0** shows him the real costs.
 - Bills, credit notes, receipts, e-invoice and e-way bill files, GST and CA exports, statements and interfirm bills are never changed, for anyone. The CA login always shows the real figures.
 
-## 23. Coming soon (1 min)
+## 23. Subsidy cases (4 min). Accounts: Sneha Kulkarni, then Branch manager, then Salesperson
+- Sign in as **Sneha Kulkarni (Accounts)** and open **Subsidy**. 12 cases, with a count for every status, and "Approved but not billed" at the top. Try the filters: status, scheme, firm, and **Waiting more than 30 days**. **Excel** downloads the list on screen.
+- Open the **Approved** case at Branch 2 (choose Branch 2 at the top first). It has the farmer, machine, scheme, application number, the approval letter (sample) and the booking amount linked in **Money for this case**.
+- **Make the sale** opens Save and deliver with the farmer and machine filled in, **Use booking amount** ticked and the firm's Subsidy terms. Scan the unit and save: the case moves to **Machine billed**, with the bill and serial. Then **Receive payment** on the bill, and on the case **Link payment** ties that receipt to it. The money box shows billed, received, refunded and a balance of 0.
+- **The two rules:** the case only points to the real bill and the serial on it (a sold serial can't be sold again), and money is only linked. Linking never changes a receipt's amount, date or mode.
+- Open the **Rejected** case: the reason, the booking amount, and its refund linked as money out.
+- **New case > Start case from an old bill**: search a bill or serial. The case takes the farmer, machine, serial and bill date from the bill, and the bill doesn't change. Six demo cases started this way.
+- On the case, add a document (approval letter, bill copy, bank proof, photo), a note, and move the status with the chips. Every change is in the **History**.
+- The **Subsidy case** chip shows on the customer, the bill and the serial's page. **Firm dashboard** has a Subsidy cases card.
+- As **Ganesh Jadhav (Branch manager, Branch 3)**: only Branch 3's cases, view only. As **Rahul More (Salesperson)**: no Subsidy menu; the chip on a customer shows the case number and status only.
+
+## 24. Coming soon (1 min)
 - The sidebar's **Coming soon** list has 1 page:
   - Firm accounts & ledgers
 - Each shows what it will do and what it works with.

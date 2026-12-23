@@ -1,5 +1,6 @@
 "use server";
 
+import { mayOpenSubsidyCase } from "@/lib/subsidy-data";
 import { mayOpenEnquiry } from "@/lib/enquiries-data";
 
 import { revalidatePath } from "next/cache";
@@ -28,6 +29,7 @@ const key = z.string().min(8).max(80);
 const saleSchema = z.object({
   customerId: z.string().uuid({ message: "Please choose the customer." }),
   enquiryId: z.string().uuid().nullish(),
+  subsidyCaseId: z.string().uuid().nullish(),
   note: z.string().max(1000).nullish(),
   requestKey: key,
   delivery: z.object({ deliveryNo: z.string().max(40).nullish(), deliveryDate: z.string().max(10).nullish(), deliveredBy: z.string().max(60).nullish() }).optional(),
@@ -64,6 +66,8 @@ export async function saveAndDeliverAction(input: SaleFormInput): Promise<Result
     const firm = await actingFirm();
     // "Make the sale" from an enquiry: only an enquiry this person may see.
     if (v.enquiryId && !(await mayOpenEnquiry(g.me, v.enquiryId))) return { ok: false, message: "That enquiry could not be found, or it isn't one of yours." };
+    // "Make the sale" from a subsidy case: only a case this person may open (subsidy.view, its firm).
+    if (v.subsidyCaseId && !(await mayOpenSubsidyCase(g.me, v.subsidyCaseId))) return { ok: false, message: "That subsidy case could not be found, or it isn't one of your firm's." };
     const r = await saveAndDeliverSale(db, { ...v, lines: v.lines.map((l) => ({ ...l, gstPct: l.gstPct || null })), payments: v.payments ?? null, firmId: firm.id, by: { userId: g.me.id, name: g.me.name } });
     revalidatePath("/", "layout");
     return { ok: true, data: { id: r.id, invoiceNo: r.invoiceNo, deliveryNo: r.deliveryNo, receiptId: r.receiptId, repeat: r.repeat, openEnquiry: r.openEnquiry ?? null } };

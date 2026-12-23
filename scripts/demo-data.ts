@@ -32,7 +32,7 @@ import { loadVirajDemo } from "./demo-viraj";
 import { DEALER_ROLES } from "../lib/auth/permissions";
 
 /** Modules for the dealer demo (Planning, Quotations, Orders & Billing, Rate Card and CRM are off). */
-export const VIRAJ_MODULES = ["crm", "sales", "interfirm", "inventory", "scan", "warranty", "customers", "expenses", "service", "crane", "dashboard"] as const;
+export const VIRAJ_MODULES = ["crm", "sales", "interfirm", "inventory", "scan", "warranty", "customers", "expenses", "service", "crane", "subsidy", "dashboard"] as const;
 
 export function scriptDb() {
   const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
@@ -229,7 +229,7 @@ export async function loadDemoData(db: DB | Tx, opts: { quiet?: boolean; orders?
   });
   if (company === "viraj") {
     // The dealer demo: its own firms, products and story (no lab rate card, quotations or planning).
-    await loadVirajDemo(db, { log: (m) => console.log(m) });
+    await loadVirajDemo(db, { log: (m) => console.log(m), blobFolder: opts.orders?.blobFolder ?? "local" });
     await ensureInventoryDefaults(db);
     await ensureAppUsersForTeam(db);
     await ensureDefaultRoles(db, DEALER_ROLES);

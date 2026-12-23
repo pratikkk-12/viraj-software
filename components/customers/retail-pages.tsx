@@ -12,6 +12,8 @@ import { unitPath } from "@/lib/serials";
 import { RetailCustomerForm } from "./retail-form";
 import { BookingPanel } from "@/components/money/booking-panel";
 import { bookingBalances } from "@/lib/money-data";
+import { SubsidyChips } from "@/components/subsidy/status-chip";
+import { subsidyChips } from "@/lib/subsidy-data";
 
 /** Customers of a dealer: farmers and businesses, found by name, mobile, bill number or serial number. */
 export async function RetailCustomersList({ q }: { q: string }) {
@@ -63,7 +65,7 @@ export async function RetailCustomerPage({ id }: { id: string }) {
   const d = await getRetailCustomer(id);
   if (!d) notFound();
   const c = d.customer;
-  const bookings = await bookingBalances(c.id);
+  const [bookings, chips] = await Promise.all([bookingBalances(c.id), subsidyChips({ customerId: c.id })]);
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -89,6 +91,7 @@ export async function RetailCustomerPage({ id }: { id: string }) {
         }
       />
       {c.gstin ? <p className="font-mono text-sm">GSTIN {c.gstin}</p> : null}
+      <SubsidyChips chips={chips} />
       <BookingPanel customerId={c.id} {...bookings} />
       <section className="flex flex-col gap-2">
         <h2 className="text-lg font-semibold">Purchases</h2>

@@ -84,6 +84,8 @@ export const PERMISSIONS = {
   "service.settings": { area: "Service", label: "Settings > Service: the Mark done work choices (Owner only)" },
   "crane.manage": { area: "Crane", label: "Cranes, crane jobs and money received for them" },
   "crane.view": { area: "Crane", label: "See the Crane page: income, balance due, crane expenses and net" },
+  "subsidy.view": { area: "Subsidy", label: "See subsidy cases of their firms: status, documents and the money tied to each case" },
+  "subsidy.manage": { area: "Subsidy", label: "Add subsidy cases, change their status and amounts, link payments and add documents" },
   "interfirm.bill": { area: "Interfirm", label: "Create, finalise and dispatch interfirm sales" },
   "warranty.view": { area: "Warranty", label: "Look up warranties" },
   "expenses.create": { area: "Expenses", label: "Add expenses" },
@@ -209,7 +211,7 @@ export const DEALER_ROLES: DefaultRole[] = [
     name: "Accounts",
     description: "Supplier purchases, costs, suppliers, expense approval and the group view.",
     scopeOwnDepartments: false,
-    permissions: ["firms.group_view", "suppliers.view", "purchases.manage", "stock.receive", "inventory.view", "inventory.receive", "inventory.adjust", "inventory.suppliers", "inventory.items", "insights.inventory", "customers.view", "warranty.view", "expenses.create", "expenses.approve", "dashboard.view", "money.sale_prices", "money.stock_costs", "ca.export", "payments.receive", "bank_accounts.manage", "terms.manage", "terms.edit_on_document", "ewaybill.manage", "ewaybill.not_needed", "einvoice.manage", "gst_lock.manage", "corrections.manage", "returns.create", "interfirm.pay", "bookings.manage", "statements.customer", "statements.interfirm", "service.bill", "warranty.claims", "employees.manage", "incentives.view_own", "crane.manage", "crane.view", "crm.view_all"],
+    permissions: ["firms.group_view", "suppliers.view", "purchases.manage", "stock.receive", "inventory.view", "inventory.receive", "inventory.adjust", "inventory.suppliers", "inventory.items", "insights.inventory", "customers.view", "warranty.view", "expenses.create", "expenses.approve", "dashboard.view", "money.sale_prices", "money.stock_costs", "ca.export", "payments.receive", "bank_accounts.manage", "terms.manage", "terms.edit_on_document", "ewaybill.manage", "ewaybill.not_needed", "einvoice.manage", "gst_lock.manage", "corrections.manage", "returns.create", "interfirm.pay", "bookings.manage", "statements.customer", "statements.interfirm", "service.bill", "warranty.claims", "employees.manage", "incentives.view_own", "crane.manage", "crane.view", "crm.view_all", "subsidy.view", "subsidy.manage"],
   },
   {
     name: "Salesperson",
@@ -221,7 +223,7 @@ export const DEALER_ROLES: DefaultRole[] = [
     name: "Branch manager",
     description: "Sales, warranty lookup and stock, without costs or suppliers.",
     scopeOwnDepartments: false,
-    permissions: ["sales.create", "payments.receive", "returns.create", "bookings.manage", "statements.customer", "service.bill", "terms.edit_on_document", "ewaybill.manage", "customers.view", "customers.edit", "inventory.view", "inventory.count", "warranty.view", "expenses.create", "dashboard.view", "money.sale_prices", "service.manage", "incentives.view_own", "crane.view", "crm.view_firm", "crm.edit", "crm.assign", "crm.import"],
+    permissions: ["sales.create", "payments.receive", "returns.create", "bookings.manage", "statements.customer", "service.bill", "terms.edit_on_document", "ewaybill.manage", "customers.view", "customers.edit", "inventory.view", "inventory.count", "warranty.view", "expenses.create", "dashboard.view", "money.sale_prices", "service.manage", "incentives.view_own", "crane.view", "crm.view_firm", "crm.edit", "crm.assign", "crm.import", "subsidy.view"],
   },
   {
     name: "Interfirm billing",

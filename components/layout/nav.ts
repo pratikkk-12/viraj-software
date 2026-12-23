@@ -2,7 +2,7 @@ import { can, type Grants } from "@/lib/auth/can";
 import type { Permission } from "@/lib/auth/permissions";
 import { isModuleOn, type ModuleKey } from "@/lib/modules";
 import { SETTINGS_PERMS } from "@/lib/settings-tabs";
-import { ArrowLeftRight, Award, BookOpenText, CalendarClock, Construction, FileCheck2, FileSpreadsheet, FileText, Handshake, Home, Inbox, LayoutDashboard, Package, ReceiptIndianRupee, ScanLine, Settings, ShieldCheck, ShoppingBag, SquareKanban, Tags, Truck, Users, Wrench, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, Award, BookOpenText, CalendarClock, Construction, FileCheck2, FileSpreadsheet, FileText, Handshake, Home, Inbox, LayoutDashboard, Package, ReceiptIndianRupee, ScanLine, Settings, ShieldCheck, ShoppingBag, SquareKanban, Tags, Truck, Users, Wrench, Landmark, type LucideIcon } from "lucide-react";
 
 /**
  * `short` is used in the phone bottom bar. `bar: true` items sit in the phone bottom bar;
@@ -29,6 +29,7 @@ export const NAV: { href: string; label: string; short?: string; icon: LucideIco
   { href: "/service", label: "Service", icon: Wrench, bar: true, perms: ["service.manage", "service.do", "service.bill", "warranty.claims"], module: "service" },
   { href: "/expenses", label: "Expenses", icon: ReceiptIndianRupee, perms: ["expenses.create", "expenses.approve", "expenses.view"], module: "expenses" },
   { href: "/crane", label: "Crane", icon: Construction, perms: ["crane.view", "crane.manage"], module: "crane" },
+  { href: "/subsidy", label: "Subsidy", icon: Landmark, perms: ["subsidy.view", "subsidy.manage"], module: "subsidy" },
   { href: "/incentives", label: "Points", icon: Award, perms: ["incentives.manage", "incentives.view_own"], module: "home" },
   { href: "/statements", label: "Statements", icon: BookOpenText, perms: ["statements.customer", "statements.interfirm"], module: "home" },
   { href: "/ca-exports", label: "CA exports", icon: FileSpreadsheet, perms: ["ca.export"], module: "home" },

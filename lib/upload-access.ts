@@ -18,6 +18,7 @@ export const UPLOAD_PERMS: Record<FileKindName, Permission[]> = {
   VISIT: ["service.do", "service.manage"],
   VOICE: ["service.do", "service.manage"],
   CRANE: ["crane.manage"],
+  SUBSIDY: ["subsidy.manage"],
 };
 
 /** The visit id an upload ticket was asked for (sent as JSON {"visitId": "..."}), or null. */

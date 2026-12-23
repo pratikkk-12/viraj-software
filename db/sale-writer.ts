@@ -23,6 +23,7 @@ import { openEwbOnSave } from "./ewaybill-writer";
 import { PIN_REGEX } from "../lib/ewaybill-rules";
 import { stateByCode } from "../lib/india";
 import { addSaleIncentives, checkSoldBy } from "./incentive-writer";
+import { linkCaseToSale } from "./subsidy-writer";
 import { once } from "./request-key";
 import { resolveTerms, termsColumns, type TermsChoice } from "./terms-writer";
 import { overpaidMessage, postReceipt } from "./receipt-writer";
@@ -62,6 +63,8 @@ export interface SaleInput {
   requestKey?: string | null;
   /** "Make the sale" from an enquiry: the enquiry is marked Won and linked to this bill. */
   enquiryId?: string | null;
+  /** "Make the sale" from an Approved subsidy case: the case gets this bill and serial, and moves to Machine billed. */
+  subsidyCaseId?: string | null;
 }
 
 /** "RT-101 was just sold by Priya (B2/2026-27/0081)" when two people try to sell the same unit. */
@@ -210,6 +213,7 @@ export async function saveAndDeliverSale(db: DB | Tx, input: SaleInput, opts: { 
       // customer's mobile is offered ("Mark the enquiry for <name> as Won?").
       let openEnquiry: { id: string; leadNo: string; name: string } | null = null;
       if (input.enquiryId) await markWonWithSale(tx, input.enquiryId, sale.id, { name: input.by?.name ?? null });
+      if (input.subsidyCaseId) await linkCaseToSale(tx, input.subsidyCaseId, sale.id, { by: { name: input.by?.name ?? null }, at });
       else openEnquiry = await openEnquiryForCustomer(tx, cust.id);
       return { id: sale.id, invoiceNo: num.no, deliveryNo, totalPaise: totals.totalPaise, warranties: warrantyCount, receiptId: receipt?.id ?? null, receiptNo: receipt?.receiptNo ?? null, bookingUsedPaise: usedBooking, ewayBillNeeded: ewb.needed, incentives: earned.length, enquiryWon: !!input.enquiryId, openEnquiry };
     }),
