@@ -32,7 +32,7 @@ import { loadVirajDemo } from "./demo-viraj";
 import { DEALER_ROLES } from "../lib/auth/permissions";
 
 /** Modules for the dealer demo (Planning, Quotations, Orders & Billing, Rate Card and CRM are off). */
-export const VIRAJ_MODULES = ["sales", "interfirm", "inventory", "scan", "warranty", "customers", "expenses", "service", "crane", "dashboard"] as const;
+export const VIRAJ_MODULES = ["crm", "sales", "interfirm", "inventory", "scan", "warranty", "customers", "expenses", "service", "crane", "dashboard"] as const;
 
 export function scriptDb() {
   const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
@@ -58,7 +58,7 @@ export async function isEmpty(db: DB | Tx) {
 
 export async function wipe(db: DB | Tx) {
   await db.execute(
-    sql`TRUNCATE inv_stock, user_firms, firms, activity_log, sign_in_attempts, shared_devices, user_roles, user_departments, role_permissions, roles, app_users, auth_sessions, auth_accounts, auth_verifications, auth_users, job_time_logs, job_events, job_files, job_bookings, jobs, machine_blocks, machine_services, machines, holidays, inv_reorder_sends, inv_count_lines, inv_counts, inv_service_materials, inv_movements, inv_documents, inv_batches, inv_supplier_items, inv_item_departments, inv_items, inv_suppliers, inv_counters, inv_categories, inv_units, inv_purposes, inv_adjust_reasons, lead_events, crm_activities, lead_tags, lead_services, lead_departments, leads, lead_counters, crm_stage_changes, crm_stages, crm_sources, crm_lost_reasons, crm_tags, team_members, ticket_events, follow_ups, payments, tickets, invoices, purchase_orders, billing_exports, files, ticket_counters, quotation_items, quotations, quote_counters, customer_services, customer_departments, customers, services, departments, service_work_choices, settings RESTART IDENTITY CASCADE`,
+    sql`TRUNCATE inv_stock, user_firms, firms, activity_log, sign_in_attempts, shared_devices, user_roles, user_departments, role_permissions, roles, app_users, auth_sessions, auth_accounts, auth_verifications, auth_users, job_time_logs, job_events, job_files, job_bookings, jobs, machine_blocks, machine_services, machines, holidays, inv_reorder_sends, inv_count_lines, inv_counts, inv_service_materials, inv_movements, inv_documents, inv_batches, inv_supplier_items, inv_item_departments, inv_items, inv_suppliers, inv_counters, inv_categories, inv_units, inv_purposes, inv_adjust_reasons, lead_products, meta_leads, meta_forms, lead_source_keys, lead_events, crm_activities, lead_tags, lead_services, lead_departments, leads, lead_counters, crm_stage_changes, crm_stages, crm_sources, crm_lost_reasons, crm_tags, team_members, ticket_events, follow_ups, payments, tickets, invoices, purchase_orders, billing_exports, files, ticket_counters, quotation_items, quotations, quote_counters, customer_services, customer_departments, customers, services, departments, service_work_choices, settings RESTART IDENTITY CASCADE`,
   );
 }
 

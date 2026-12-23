@@ -683,9 +683,36 @@ export const leads = pgTable(
     lostAt: timestamp("lost_at", { withTimezone: true }),
     stageChangedAt: timestamp("stage_changed_at", { withTimezone: true }).notNull().defaultNow(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    // Dealers (Enquiries board): the farmer, where they live, what they want, which firm, follow-up.
+    /** The firm the enquiry belongs to (follows the firm picker). Empty on lab enquiries. */
+    firmId: uuid("firm_id").references((): AnyPgColumn => firms.id),
+    /** 10 digits (the main key, checked against customers and open enquiries). */
+    mobile: text("mobile"),
+    village: text("village"),
+    taluka: text("taluka"),
+    district: text("district"),
+    /** What they want in their own words, e.g. "7 ft rotavator, second hand OK". */
+    interestedText: text("interested_text"),
+    nextFollowUp: date("next_follow_up"),
+    /** The customer sale it was won with ("Make the sale"). */
+    saleId: uuid("sale_id").references((): AnyPgColumn => sales.id),
+    /** The mobile isn't a valid Indian mobile ("Check number"). */
+    checkNumber: boolean("check_number").notNull().default(false),
+    /** A Meta lead from a form with no firm set yet ("Needs a firm"). */
+    needsFirm: boolean("needs_firm").notNull().default(false),
+    // Meta ad leads (only these fields are kept; the raw message is not stored).
+    metaLeadId: text("meta_lead_id"),
+    metaFormId: text("meta_form_id"),
+    metaFormName: text("meta_form_name"),
+    metaCampaign: text("meta_campaign"),
+    metaAd: text("meta_ad"),
+    metaCreatedAt: timestamp("meta_created_at", { withTimezone: true }),
     ...timestamps,
   },
   (t) => [
+    uniqueIndex("leads_meta_lead_idx").on(t.metaLeadId),
+    index("leads_mobile_idx").on(t.mobile),
+    index("leads_firm_idx").on(t.firmId, t.stageId),
     uniqueIndex("leads_lead_no_idx").on(t.leadNo),
     uniqueIndex("leads_fy_seq_idx").on(t.fy, t.seq),
     index("leads_stage_idx").on(t.stageId),
@@ -693,6 +720,72 @@ export const leads = pgTable(
     index("leads_assigned_idx").on(t.assignedTo),
   ],
 );
+
+/** Products an enquiry is interested in (dealers). */
+export const leadProducts = pgTable(
+  "lead_products",
+  {
+    leadId: uuid("lead_id")
+      .notNull()
+      .references(() => leads.id, { onDelete: "cascade" }),
+    itemId: uuid("item_id")
+      .notNull()
+      .references((): AnyPgColumn => invItems.id),
+  },
+  (t) => [primaryKey({ columns: [t.leadId, t.itemId] })],
+);
+
+/**
+ * Meta (Facebook and Instagram) lead forms seen so far, with the Owner's settings: which firm,
+ * turn-by-turn assignment, and where each question's answer goes.
+ */
+export const metaForms = pgTable("meta_forms", {
+  formId: text("form_id").primaryKey(),
+  name: text("name").notNull(),
+  firmId: uuid("firm_id").references((): AnyPgColumn => firms.id),
+  turnByTurn: boolean("turn_by_turn").notNull().default(false),
+  /** Whose turn is next (index into the firm's salespeople, in name order). */
+  nextTurn: integer("next_turn").notNull().default(0),
+  /** Question -> "village" | "taluka" | "district" | "interested" | "notes". */
+  mapping: jsonb("mapping").$type<Record<string, string>>().notNull().default({}),
+  /** Questions seen on this form (so the Owner can map them). */
+  questions: text("questions").array().notNull().default(sql`'{}'::text[]`),
+  lastLeadAt: timestamp("last_lead_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Every Meta lead ID we have heard of, from any way in. "Waiting": known but not fetched yet (the
+ * reason is kept); "Done": its enquiry exists. The ID is unique, so retries from Meta are harmless.
+ */
+export const metaLeads = pgTable(
+  "meta_leads",
+  {
+    leadgenId: text("leadgen_id").primaryKey(),
+    status: text("status").notNull().default("WAITING"),
+    /** webhook | inbound | import | catchup */
+    via: text("via").notNull(),
+    formId: text("form_id"),
+    leadId: uuid("lead_id").references(() => leads.id),
+    error: text("error"),
+    attempts: integer("attempts").notNull().default(0),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+    processedAt: timestamp("processed_at", { withTimezone: true }),
+  },
+  (t) => [index("meta_leads_status_idx").on(t.status, t.receivedAt)],
+);
+
+/** Keys for connector tools (Pabbly, Make, Zapier) that send leads in. Only a hash is stored. */
+export const leadSourceKeys = pgTable("lead_source_keys", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  keyHash: text("key_hash").notNull().unique(),
+  /** The first characters, to tell keys apart on screen. */
+  hint: text("hint").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 export const leadDepartments = pgTable(
   "lead_departments",

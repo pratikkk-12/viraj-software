@@ -83,6 +83,7 @@ async function main() {
     // A bill whose e-way bill is still to make, when there is one (the panel's full form).
     "/sales/[id]": await one(sql`select s.id from sales s left join eway_bills e on e.sale_id = s.id where s.kind = 'RETAIL' order by (e.status = 'NEEDED') desc nulls last, s.invoice_date limit 1`),
     "/u/[serial]": (await one(sql`select serial_no as id from serial_units order by serial_no limit 1`)) ?? "NO-UNITS",
+    "/enquiries/[id]": await one(sql`select l.id from leads l join team_members tm on tm.id = l.assigned_to where tm.name = 'Rahul More' and l.deleted_at is null order by l.created_at limit 1`),
     "/crm/enquiries/[id]": await one(sql`select id from leads where deleted_at is null limit 1`),
     "/customers/[id]": await one(sql`select id from customers where deleted_at is null limit 1`),
     "/quotations/[id]": await one(sql`select id from quotations where deleted_at is null limit 1`),

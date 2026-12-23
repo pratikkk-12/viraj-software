@@ -4,7 +4,7 @@ import { AreaGate } from "@/components/auth/area-gate";
 import { FormSkeleton } from "@/components/common/form-skeleton";
 import { PageHeader } from "@/components/common/page-header";
 import { SaleForm } from "@/components/sales/sale-form";
-import { getSaleFormData } from "@/lib/sales-data";
+import { getSaleFormData, getSaleStart } from "@/lib/sales-data";
 
 /** Checks who is signed in and what they may see (forbidden() otherwise), so it blocks on the server: no instant-navigation validation. */
 export const instant = false;
@@ -28,5 +28,7 @@ export default function NewSalePage({ searchParams }: { searchParams: Sp }) {
 
 async function Body({ searchParams }: { searchParams: Sp }) {
   const [data, sp] = await Promise.all([getSaleFormData(), searchParams]);
-  return <SaleForm data={data} startSerial={typeof sp.serial === "string" ? sp.serial : undefined} />;
+  const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : undefined);
+  const start = one("customer") || one("enquiry") ? await getSaleStart({ customer: one("customer"), enquiry: one("enquiry"), product: one("product") }) : undefined;
+  return <SaleForm data={data} startSerial={one("serial")} begin={start} />;
 }

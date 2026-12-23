@@ -1,5 +1,7 @@
 "use server";
 
+import { mayOpenEnquiry } from "@/lib/enquiries-data";
+
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
@@ -25,6 +27,7 @@ const key = z.string().min(8).max(80);
 
 const saleSchema = z.object({
   customerId: z.string().uuid({ message: "Please choose the customer." }),
+  enquiryId: z.string().uuid().nullish(),
   note: z.string().max(1000).nullish(),
   requestKey: key,
   delivery: z.object({ deliveryNo: z.string().max(40).nullish(), deliveryDate: z.string().max(10).nullish(), deliveredBy: z.string().max(60).nullish() }).optional(),
@@ -49,7 +52,7 @@ const saleSchema = z.object({
 export type SaleFormInput = z.input<typeof saleSchema>;
 
 /** "Save and deliver": the GST invoice, the delivery, one stock deduction and the warranty, at once. */
-export async function saveAndDeliverAction(input: SaleFormInput): Promise<Result<{ id: string; invoiceNo: string; deliveryNo: string; receiptId: string | null; repeat?: boolean }>> {
+export async function saveAndDeliverAction(input: SaleFormInput): Promise<Result<{ id: string; invoiceNo: string; deliveryNo: string; receiptId: string | null; repeat?: boolean; openEnquiry: { id: string; leadNo: string; name: string } | null }>> {
   const g = await allow("sales.create");
   if (!g.ok) return { ok: false, message: g.message };
   try {
@@ -59,9 +62,11 @@ export async function saveAndDeliverAction(input: SaleFormInput): Promise<Result
     if (v.useBookingPaise && !can(g.me, "bookings.manage")) return { ok: false, message: denyMessage("bookings.manage") };
     if (v.terms?.lines && !can(g.me, "terms.edit_on_document")) return { ok: false, message: denyMessage("terms.edit_on_document") };
     const firm = await actingFirm();
+    // "Make the sale" from an enquiry: only an enquiry this person may see.
+    if (v.enquiryId && !(await mayOpenEnquiry(g.me, v.enquiryId))) return { ok: false, message: "That enquiry could not be found, or it isn't one of yours." };
     const r = await saveAndDeliverSale(db, { ...v, lines: v.lines.map((l) => ({ ...l, gstPct: l.gstPct || null })), payments: v.payments ?? null, firmId: firm.id, by: { userId: g.me.id, name: g.me.name } });
     revalidatePath("/", "layout");
-    return { ok: true, data: { id: r.id, invoiceNo: r.invoiceNo, deliveryNo: r.deliveryNo, receiptId: r.receiptId, repeat: r.repeat } };
+    return { ok: true, data: { id: r.id, invoiceNo: r.invoiceNo, deliveryNo: r.deliveryNo, receiptId: r.receiptId, repeat: r.repeat, openEnquiry: r.openEnquiry ?? null } };
   } catch (e) {
     return fail(e, "sale");
   }

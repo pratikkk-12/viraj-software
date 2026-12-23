@@ -90,7 +90,9 @@ async function Form() {
   await settingsAccess();
   const s = await getSettings();
   // CRM stages only when CRM is on (its loader is refused while CRM is off).
-  const stages = isModuleOn(s.modulesOn, "crm") ? await getCrmStages() : [];
+  // Dealers' Enquiries have their own stage settings (Settings > Enquiries): the lab CRM's are for crm.view.
+  const me = await signedInUser();
+  const stages = isModuleOn(s.modulesOn, "crm") && me && can(me, "crm.view") ? await getCrmStages() : [];
   return (
     <SettingsForm
       modulesOn={s.modulesOn}

@@ -8,7 +8,7 @@ import QRCode from "qrcode";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { db } from "@/db";
-import { customers, employees, ewayBills, firms, invItems, invStock, invUnits, saleLines, sales, serialUnits, settings, warranties, einvoices } from "@/db/schema";
+import { leads, customers, employees, ewayBills, firms, invItems, invStock, invUnits, saleLines, sales, serialUnits, settings, warranties, einvoices } from "@/db/schema";
 import { bankAccountOptions, invoiceBankAccount, receiptsForSale } from "@/lib/receipts-data";
 import { termsForForm } from "@/lib/terms-data";
 import { einvPanel } from "@/lib/einvoice-data";
@@ -253,3 +253,24 @@ export async function getRetailCustomer(id: string) {
   };
 }
 export type RetailCustomerDetail = NonNullable<Awaited<ReturnType<typeof getRetailCustomer>>>;
+
+/** "Make the sale": the customer and enquiry the sale form starts with (only ones this person may see). */
+export async function getSaleStart(sp: { customer?: string; enquiry?: string; product?: string }) {
+  await connection();
+  const me = await need(["sales.create"]);
+  const uuid = /^[0-9a-f-]{36}$/i;
+  const [c] = sp.customer && uuid.test(sp.customer) ? await db.select().from(customers).where(and(eq(customers.id, sp.customer), isNull(customers.deletedAt))) : [];
+  let enquiry: { id: string; leadNo: string } | null = null;
+  if (sp.enquiry && uuid.test(sp.enquiry)) {
+    const { mayOpenEnquiry } = await import("@/lib/enquiries-data");
+    if (await mayOpenEnquiry(me, sp.enquiry)) {
+      const [l] = await db.select({ id: leads.id, leadNo: leads.leadNo }).from(leads).where(eq(leads.id, sp.enquiry));
+      enquiry = l ?? null;
+    }
+  }
+  return {
+    customer: c ? { id: c.id, name: c.companyName, village: c.village, mobile: c.mobile, gstin: c.gstin } : null,
+    productId: sp.product && uuid.test(sp.product) ? sp.product : null,
+    enquiry,
+  };
+}

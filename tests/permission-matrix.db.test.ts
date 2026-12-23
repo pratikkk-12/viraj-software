@@ -73,6 +73,10 @@ const NEEDS: Record<string, Need[]> = {
   whereIsUnitAction: p("inventory.count"),
   scanForCountAction: p("inventory.count"),
   addExpenseAction: p("expenses.create"), decideExpenseAction: p("expenses.approve"),
+  // Enquiries (dealers)
+  createEnquiryAction: p("crm.edit"), updateEnquiryAction: p("crm.edit"), moveEnquiryAction: p("crm.edit"), assignEnquiryAction: p("crm.assign"), takeEnquiryAction: p("crm.edit"),
+  logCallAction: p("crm.edit"), setFollowUpAction: p("crm.edit"), addEnquiryNoteAction: p("crm.edit"), markEnquiryWonForSaleAction: p("crm.edit"),
+  makeSaleFromEnquiryAction: [{ all: ["crm.edit", "sales.create"] }],
   saveAndDeliverAction: p("sales.create"),
   // Split payments and bank accounts
   receivePaymentAction: p("payments.receive"), saveBankAccountAction: p("bank_accounts.manage"), setBankAccountActiveAction: p("bank_accounts.manage"),
@@ -161,6 +165,7 @@ const ROUTE_NEEDS: Record<string, Need[]> = {
   "inventory/labels:GET": p("inventory.view"),
   "inventory/reorder/pdf:GET": p("inventory.view"),
   "expenses/export:GET": p("expenses.create", "expenses.approve"),
+  "enquiries/export:GET": p("crm.view_firm", "crm.view_all"),
   "ca/export:GET": p("ca.export"),
   "statements:GET": p("statements.customer", "statements.interfirm"),
   "claims/[id]/pdf:GET": p("warranty.claims"),

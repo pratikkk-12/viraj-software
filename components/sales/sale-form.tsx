@@ -10,6 +10,8 @@ import { ScanBox } from "@/components/scan/scan-box";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { saveAndDeliverAction } from "@/lib/actions/sales";
+import { markEnquiryWonForSaleAction } from "@/lib/actions/enquiries";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { bookingBalanceAction } from "@/lib/actions/money";
 import { checkUnitForSaleAction } from "@/lib/actions/scan";
 import { formatINR } from "@/lib/pricing";
@@ -33,13 +35,16 @@ const rupees = (paise: number | null | undefined) => (paise != null ? String(pai
  * one stock deduction and the warranty. The salesperson sees only the customer, product,
  * available serial numbers and selling prices.
  */
-export function SaleForm({ data, startSerial }: { data: Data; startSerial?: string }) {
+export function SaleForm({ data, startSerial, begin }: { data: Data; startSerial?: string; begin?: { customer?: PickedCustomer | null; productId?: string | null; enquiry?: { id: string; leadNo: string } | null } }) {
   const router = useRouter();
   const me = useMe();
   const canBook = useCan()("bookings.manage");
   const [pending, start] = useTransition();
-  const [customer, setCustomer] = useState<PickedCustomer | null>(null);
-  const [lines, setLines] = useState<Line[]>([]);
+  const [customer, setCustomer] = useState<PickedCustomer | null>(begin?.customer ?? null);
+  // From an enquiry ("Make the sale"): a quantity product is added; a product with serial numbers waits for its unit to be scanned.
+  const startItem = begin?.productId ? data.items.find((i) => i.id === begin.productId) : undefined;
+  const [lines, setLines] = useState<Line[]>(startItem && !startItem.hasSerials ? [newLine(startItem.id, rupees(startItem.sellingPricePaise))] : []);
+  const [askWon, setAskWon] = useState<{ saleId: string; enquiry: { id: string; leadNo: string; name: string } } | null>(null);
   const [deliveryDate, setDeliveryDate] = useState(todayInIndia());
   const [deliveryNo, setDeliveryNo] = useState("");
   const [deliveredBy, setDeliveredBy] = useState(me.name ?? "");
@@ -114,6 +119,7 @@ export function SaleForm({ data, startSerial }: { data: Data; startSerial?: stri
     start(async () => {
       const r = await saveAndDeliverAction({
         customerId: customer.id,
+        enquiryId: begin?.enquiry?.id ?? null,
         requestKey: key,
         delivery: { deliveryDate, deliveryNo: deliveryNo || null, deliveredBy: deliveredBy || null },
         soldByEmployeeId: soldBy || null,
@@ -128,7 +134,9 @@ export function SaleForm({ data, startSerial }: { data: Data; startSerial?: stri
       if (!r.ok) return setError(r.message);
       setKey(newRequestKey());
       setPayRows([newPaymentRow()]);
-      toast.success(`Invoice ${r.data.invoiceNo} saved and delivered (${r.data.deliveryNo})`);
+      toast.success(`Invoice ${r.data.invoiceNo} saved and delivered (${r.data.deliveryNo})${begin?.enquiry ? `. Enquiry ${begin.enquiry.leadNo} is Won.` : ""}`);
+      // A customer with an open enquiry: one tap to mark it Won with this bill.
+      if (r.data.openEnquiry) return setAskWon({ saleId: r.data.id, enquiry: r.data.openEnquiry });
       router.push(`/sales/${r.data.id}`);
     });
   };
@@ -137,6 +145,20 @@ export function SaleForm({ data, startSerial }: { data: Data; startSerial?: stri
 
   return (
     <div className="flex flex-col gap-6">
+      {begin?.enquiry ? (
+        <p className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900" data-testid="from-enquiry">
+          Making the sale for enquiry <strong>{begin.enquiry.leadNo}</strong>. Saving marks it Won and links it to this bill.
+          {startItem?.hasSerials ? ` Scan the ${startItem.name} being sold.` : ""}
+        </p>
+      ) : null}
+      <AskWonDialog
+        ask={askWon}
+        onDone={() => {
+          const id = askWon?.saleId;
+          setAskWon(null);
+          if (id) router.push(`/sales/${id}`);
+        }}
+      />
       <FormSection title="Customer" description="Shared by all firms. Search by name, mobile, village, bill number or serial number.">
         <CustomerPicker value={customer} onChange={setCustomer} />
       </FormSection>
@@ -269,5 +291,40 @@ export function SaleForm({ data, startSerial }: { data: Data; startSerial?: stri
         </Button>
       </div>
     </div>
+  );
+}
+
+/** "Mark the enquiry for <name> as Won?" after a sale for a customer with an open enquiry. */
+function AskWonDialog({ ask, onDone }: { ask: { saleId: string; enquiry: { id: string; leadNo: string; name: string } } | null; onDone: () => void }) {
+  const [pending, start] = useTransition();
+  return (
+    <Dialog open={!!ask} onOpenChange={(o) => !o && onDone()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Mark the enquiry for {ask?.enquiry.name} as Won?</DialogTitle>
+          <DialogDescription>Enquiry {ask?.enquiry.leadNo} is still open for this customer. Yes links it to this bill.</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" size="lg" onClick={onDone} disabled={pending}>
+            No
+          </Button>
+          <Button
+            size="lg"
+            disabled={pending}
+            onClick={() =>
+              start(async () => {
+                if (!ask) return;
+                const r = await markEnquiryWonForSaleAction(ask.enquiry.id, ask.saleId);
+                if (!r.ok) toast.error(r.message);
+                else toast.success(`Enquiry ${ask.enquiry.leadNo} marked Won`);
+                onDone();
+              })
+            }
+          >
+            Yes, mark it Won
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

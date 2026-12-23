@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { SalesChart, StockChart } from "@/components/dealer/dashboard-charts";
 import { Skeleton } from "@/components/ui/skeleton";
 import { dashboardFilters, getDashboard } from "@/lib/dealer-data";
+import { dashboardEnquiries } from "@/lib/enquiries-data";
 import { formatDate } from "@/lib/format";
 import { SALARIES_NOT_INCLUDED } from "@/lib/payroll";
 import { formatINR, formatQty } from "@/lib/pricing";
@@ -41,7 +42,7 @@ function Card({ icon: Icon, label, value, note }: { icon: typeof ShoppingBag; la
 
 async function Body({ searchParams }: { searchParams: Sp }) {
   const f = await dashboardFilters(await searchParams);
-  const d = await getDashboard(f);
+  const [d, enq] = await Promise.all([getDashboard(f), dashboardEnquiries()]);
   const c = d.cards;
   return (
     <div className="flex flex-col gap-6">
@@ -104,6 +105,38 @@ async function Body({ searchParams }: { searchParams: Sp }) {
             <h2 className="mb-1 text-lg font-semibold">Stock by firm</h2>
             <p className="mb-3 text-sm text-muted-foreground">Units with serial numbers: available and in transit.</p>
             <StockChart rows={d.stockByFirm} />
+          </section>
+        ) : null}
+        {enq ? (
+          <section className="rounded-2xl border bg-card p-4">
+            <h2 className="mb-1 text-lg font-semibold">Enquiries this month</h2>
+            <p className="mb-3 text-sm text-muted-foreground">
+              {enq.created} new · {enq.won} won · {enq.lost} lost. Won % = won out of won and lost.
+            </p>
+            {enq.bySource.length ? (
+              <table className="w-full text-sm">
+                <thead className="text-left text-muted-foreground">
+                  <tr>
+                    <th className="pb-2 font-medium">Source</th>
+                    <th className="pb-2 text-right font-medium">New</th>
+                    <th className="pb-2 text-right font-medium">Won</th>
+                    <th className="pb-2 text-right font-medium">Won %</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {enq.bySource.map((s) => (
+                    <tr key={s.source}>
+                      <td className="py-2">{s.source}</td>
+                      <td className="py-2 text-right tabular-nums">{s.created}</td>
+                      <td className="py-2 text-right tabular-nums">{s.won}</td>
+                      <td className="py-2 text-right tabular-nums">{s.wonPct == null ? "—" : `${s.wonPct}%`}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <p className="text-sm text-muted-foreground">No enquiries this month yet.</p>
+            )}
           </section>
         ) : null}
         <section className="rounded-2xl border bg-card p-4">

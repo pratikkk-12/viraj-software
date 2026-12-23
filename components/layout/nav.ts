@@ -2,7 +2,7 @@ import { can, type Grants } from "@/lib/auth/can";
 import type { Permission } from "@/lib/auth/permissions";
 import { isModuleOn, type ModuleKey } from "@/lib/modules";
 import { SETTINGS_PERMS } from "@/lib/settings-tabs";
-import { ArrowLeftRight, Award, BookOpenText, CalendarClock, Construction, FileCheck2, FileSpreadsheet, FileText, Handshake, Home, LayoutDashboard, Package, ReceiptIndianRupee, ScanLine, Settings, ShieldCheck, ShoppingBag, SquareKanban, Tags, Truck, Users, Wrench, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, Award, BookOpenText, CalendarClock, Construction, FileCheck2, FileSpreadsheet, FileText, Handshake, Home, Inbox, LayoutDashboard, Package, ReceiptIndianRupee, ScanLine, Settings, ShieldCheck, ShoppingBag, SquareKanban, Tags, Truck, Users, Wrench, type LucideIcon } from "lucide-react";
 
 /**
  * `short` is used in the phone bottom bar. `bar: true` items sit in the phone bottom bar;
@@ -13,6 +13,7 @@ const UNIT_PERMS: Permission[] = ["inventory.view", "warranty.view", "sales.crea
 
 export const NAV: { href: string; label: string; short?: string; icon: LucideIcon; bar?: boolean; big?: boolean; perms: Permission[]; module: ModuleKey }[] = [
   { href: "/", label: "Home", icon: Home, bar: true, perms: [], module: "home" },
+  { href: "/enquiries", label: "Enquiries", icon: Inbox, bar: true, perms: ["crm.view_own", "crm.view_firm", "crm.view_all"], module: "crm" },
   { href: "/crm", label: "CRM", icon: Handshake, bar: true, perms: ["crm.view"], module: "crm" },
   { href: "/sales", label: "Sales", icon: ShoppingBag, bar: true, perms: ["sales.create"], module: "sales" },
   { href: "/interfirm", label: "Interfirm", icon: ArrowLeftRight, bar: true, perms: ["interfirm.bill", "stock.receive"], module: "interfirm" },

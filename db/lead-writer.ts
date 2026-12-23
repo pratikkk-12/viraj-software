@@ -80,7 +80,7 @@ export async function logLeadEvent(db: DB | Tx, leadId: string, type: string, me
 }
 
 /** Atomically takes the next enquiry number for a financial year. */
-async function nextLeadSeq(tx: Tx, fy: string): Promise<number> {
+export async function nextLeadSeq(tx: Tx, fy: string): Promise<number> {
   const [row] = await tx
     .insert(leadCounters)
     .values({ fy, lastSeq: 1 })

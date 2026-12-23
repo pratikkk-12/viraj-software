@@ -14,6 +14,12 @@ export const PERMISSIONS = {
   "crm.edit": { area: "CRM", label: "Add and change enquiries, activities and follow-ups" },
   "crm.stages": { area: "CRM", label: "Change the pipeline stages" },
   "crm.import": { area: "CRM", label: "Import enquiries from Excel" },
+  // Enquiries board (dealers)
+  "crm.view_own": { area: "Enquiries", label: "See the enquiries assigned to them, and unassigned ones of their firm (which they can take)" },
+  "crm.view_firm": { area: "Enquiries", label: "See every enquiry of their firms" },
+  "crm.view_all": { area: "Enquiries", label: "See every enquiry, in all firms" },
+  "crm.assign": { area: "Enquiries", label: "Assign enquiries to salespeople" },
+  "crm.meta_settings": { area: "Enquiries", label: "Set up Meta ad leads and connector keys" },
   // Customers
   "customers.view": { area: "Customers", label: "See customers" },
   "customers.edit": { area: "Customers", label: "Add and change customers" },
@@ -111,6 +117,8 @@ export const ADMIN_LOCKED: Permission[] = ["users.manage", "settings.edit"];
 const VIEW_ALL: Permission[] = ["crm.view", "customers.view", "quotes.view", "orders.view", "planning.view", "inventory.view", "ratecard.view"];
 const INSIGHTS_ALL: Permission[] = ["insights.crm", "insights.orders", "insights.planning", "insights.inventory"];
 const pick = (prefix: string) => ALL_PERMISSIONS.filter((p) => p.startsWith(prefix));
+/** The dealer Enquiries permissions: not part of the lab roles' CRM. */
+const DEALER_CRM: Permission[] = ["crm.view_own", "crm.view_firm", "crm.view_all", "crm.assign", "crm.meta_settings"];
 
 export interface DefaultRole {
   name: string;
@@ -126,7 +134,7 @@ export const DEFAULT_ROLES: DefaultRole[] = [
     name: "Manager",
     description: "Runs the work: everything except users, roles and settings.",
     scopeOwnDepartments: false,
-    permissions: ["actions.on_behalf", ...pick("crm."), "customers.view", "customers.edit", ...pick("quotes."), ...pick("orders."), ...pick("planning."), ...pick("inventory.").filter((p) => p !== "inventory.use_own_jobs"), "suppliers.view", ...pick("ratecard."), ...INSIGHTS_ALL, "money.sale_prices", "money.stock_costs"],
+    permissions: ["actions.on_behalf", ...pick("crm.").filter((p) => !DEALER_CRM.includes(p)), "customers.view", "customers.edit", ...pick("quotes."), ...pick("orders."), ...pick("planning."), ...pick("inventory.").filter((p) => p !== "inventory.use_own_jobs"), "suppliers.view", ...pick("ratecard."), ...INSIGHTS_ALL, "money.sale_prices", "money.stock_costs"],
   },
   {
     name: "Sales",
@@ -168,30 +176,33 @@ export const DEFAULT_ROLES: DefaultRole[] = [
 /** In the dealer roles, only the Owner gets these (not even Admin): the owner decides them. */
 export const OWNER_ONLY: Permission[] = ["service.settings", "incentives.manage", "gst_lock.unlock"];
 
+/** The lab's CRM screens (companies, quotations): not part of a dealer's roles (dealers use the Enquiries board). */
+const LAB_CRM_ONLY: Permission[] = ["crm.view", "insights.crm"];
+
 export const DEALER_ROLES: DefaultRole[] = [
   {
     name: "Owner",
     description: "Everything, in all firms, with the group view, costs and suppliers.",
     scopeOwnDepartments: false,
-    permissions: ALL_PERMISSIONS.filter((p) => p !== "inventory.use_own_jobs"),
+    permissions: ALL_PERMISSIONS.filter((p) => p !== "inventory.use_own_jobs" && !LAB_CRM_ONLY.includes(p)),
   },
   {
     name: "Accounts",
     description: "Supplier purchases, costs, suppliers, expense approval and the group view.",
     scopeOwnDepartments: false,
-    permissions: ["firms.group_view", "suppliers.view", "purchases.manage", "stock.receive", "inventory.view", "inventory.receive", "inventory.adjust", "inventory.suppliers", "inventory.items", "insights.inventory", "customers.view", "warranty.view", "expenses.create", "expenses.approve", "dashboard.view", "money.sale_prices", "money.stock_costs", "ca.export", "payments.receive", "bank_accounts.manage", "terms.manage", "terms.edit_on_document", "ewaybill.manage", "ewaybill.not_needed", "einvoice.manage", "gst_lock.manage", "corrections.manage", "returns.create", "interfirm.pay", "bookings.manage", "statements.customer", "statements.interfirm", "service.bill", "warranty.claims", "employees.manage", "incentives.view_own", "crane.manage", "crane.view"],
+    permissions: ["firms.group_view", "suppliers.view", "purchases.manage", "stock.receive", "inventory.view", "inventory.receive", "inventory.adjust", "inventory.suppliers", "inventory.items", "insights.inventory", "customers.view", "warranty.view", "expenses.create", "expenses.approve", "dashboard.view", "money.sale_prices", "money.stock_costs", "ca.export", "payments.receive", "bank_accounts.manage", "terms.manage", "terms.edit_on_document", "ewaybill.manage", "ewaybill.not_needed", "einvoice.manage", "gst_lock.manage", "corrections.manage", "returns.create", "interfirm.pay", "bookings.manage", "statements.customer", "statements.interfirm", "service.bill", "warranty.claims", "employees.manage", "incentives.view_own", "crane.manage", "crane.view", "crm.view_all"],
   },
   {
     name: "Salesperson",
     description: "Customer sales and expenses. Sees customers, products, available serial numbers and selling prices only.",
     scopeOwnDepartments: false,
-    permissions: ["sales.create", "payments.receive", "bookings.manage", "statements.customer", "customers.view", "customers.edit", "inventory.view", "expenses.create", "warranty.view", "money.sale_prices", "incentives.view_own"],
+    permissions: ["sales.create", "payments.receive", "bookings.manage", "statements.customer", "customers.view", "customers.edit", "inventory.view", "expenses.create", "warranty.view", "money.sale_prices", "incentives.view_own", "crm.view_own", "crm.edit"],
   },
   {
     name: "Branch manager",
     description: "Sales, warranty lookup and stock, without costs or suppliers.",
     scopeOwnDepartments: false,
-    permissions: ["sales.create", "payments.receive", "returns.create", "bookings.manage", "statements.customer", "service.bill", "terms.edit_on_document", "ewaybill.manage", "customers.view", "customers.edit", "inventory.view", "inventory.count", "warranty.view", "expenses.create", "dashboard.view", "money.sale_prices", "service.manage", "incentives.view_own", "crane.view"],
+    permissions: ["sales.create", "payments.receive", "returns.create", "bookings.manage", "statements.customer", "service.bill", "terms.edit_on_document", "ewaybill.manage", "customers.view", "customers.edit", "inventory.view", "inventory.count", "warranty.view", "expenses.create", "dashboard.view", "money.sale_prices", "service.manage", "incentives.view_own", "crane.view", "crm.view_firm", "crm.edit", "crm.assign", "crm.import"],
   },
   {
     name: "Interfirm billing",
@@ -213,5 +224,5 @@ export const DEALER_ROLES: DefaultRole[] = [
   },
   { name: "Warranty desk", description: "Warranty lookup and service visits.", scopeOwnDepartments: false, permissions: ["warranty.view", "customers.view", "service.manage", "incentives.view_own"] },
   { name: "Service man", description: "His own service visits (with the unit's warranty), Mark done, and his own points. No prices or costs.", scopeOwnDepartments: false, permissions: ["service.do", "incentives.view_own"] },
-  { name: "Admin", description: "Everything, including users, roles and settings, except what only the Owner decides.", scopeOwnDepartments: false, permissions: ALL_PERMISSIONS.filter((p) => p !== "inventory.use_own_jobs" && !OWNER_ONLY.includes(p)) },
+  { name: "Admin", description: "Everything, including users, roles and settings, except what only the Owner decides.", scopeOwnDepartments: false, permissions: ALL_PERMISSIONS.filter((p) => p !== "inventory.use_own_jobs" && !OWNER_ONLY.includes(p) && !LAB_CRM_ONLY.includes(p)) },
 ];

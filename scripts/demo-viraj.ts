@@ -35,6 +35,7 @@ import { openInterfirmBills, payFirm } from "../db/interfirm-pay-writer";
 import { takeBooking } from "../db/booking-amount-writer";
 import { makeClaim, makeServiceBill } from "../db/service-parts-writer";
 import * as s from "../db/schema";
+import { virajEnquiries } from "./demo-viraj-enquiries";
 import { addDays, todayInIndia } from "../lib/tickets";
 import { EMPTY_ITEM_FORM, EMPTY_SUPPLIER_FORM } from "../lib/validation/inventory";
 
@@ -911,6 +912,8 @@ export async function loadVirajDemo(db: DB | Tx, opts: { log?: (m: string) => vo
   await virajMoney(db, x);
   log("Parts used on service visits, a service bill and a claim to the maker...");
   await virajServiceParts(db, x);
+  log("Enquiries (half from Meta ads), with follow-ups, won ones linked to their bills...");
+  await virajEnquiries(db, x);
   // A stock count done at Branch 3 last month (the spares shelf).
   const c = await startCount(db, { firmId: x.firms.B3.id, categoryId: (await db.select().from(s.invCategories).where(eq(s.invCategories.name, "Spare parts")))[0].id }, { today: addDays(x.today, -30) });
   for (const l of await db.select().from(s.invCountLines).where(eq(s.invCountLines.countId, c.id))) await saveCountLine(db, l.id, l.systemQty);

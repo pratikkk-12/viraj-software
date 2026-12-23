@@ -31,6 +31,7 @@ import { assertOpenMonth } from "./bill-due";
 import { UserFacingError } from "./quote-writer";
 import { customers, saleLines, sales, saleUnits, serialUnits, warranties } from "./schema";
 import { stockOut } from "./stock-writer";
+import { markWonWithSale, openEnquiryForCustomer } from "./enquiry-writer";
 import { addUnitEvents, lockUnits, unitNotAvailableReason } from "./unit-writer";
 
 export interface SaleLineInput {
@@ -59,6 +60,8 @@ export interface SaleInput {
   useBookingPaise?: number | null;
   by?: { userId?: string | null; name?: string | null };
   requestKey?: string | null;
+  /** "Make the sale" from an enquiry: the enquiry is marked Won and linked to this bill. */
+  enquiryId?: string | null;
 }
 
 /** "RT-101 was just sold by Priya (B2/2026-27/0081)" when two people try to sell the same unit. */
@@ -203,7 +206,12 @@ export async function saveAndDeliverSale(db: DB | Tx, input: SaleInput, opts: { 
       const usedBooking = bookingPaise ? await useBookingOnSale(tx, { firmId: firm.id, customerId: cust.id, saleId: sale.id, invoiceNo: num.no, amountPaise: bookingPaise, date: invoiceDate, by: input.by }) : 0;
       const receipt = input.payments?.length ? await postReceipt(tx, { firm, saleId: sale.id, duePaise: totals.totalPaise - usedBooking, label: num.no }, { lines: input.payments, receivedOn: invoiceDate }, { by: input.by, today, at }) : null;
       await reportActivity(tx, { area: "Sales", action: "sold", summary: `Sale ${num.no} to ${cust.companyName} (${firm.shortName}), delivered ${deliveryNo}`, entityType: "sale", entityId: sale.id });
-      return { id: sale.id, invoiceNo: num.no, deliveryNo, totalPaise: totals.totalPaise, warranties: warrantyCount, receiptId: receipt?.id ?? null, receiptNo: receipt?.receiptNo ?? null, bookingUsedPaise: usedBooking, ewayBillNeeded: ewb.needed, incentives: earned.length };
+      // Enquiries: "Make the sale" links its enquiry (Won); otherwise an open enquiry for this
+      // customer's mobile is offered ("Mark the enquiry for <name> as Won?").
+      let openEnquiry: { id: string; leadNo: string; name: string } | null = null;
+      if (input.enquiryId) await markWonWithSale(tx, input.enquiryId, sale.id, { name: input.by?.name ?? null });
+      else openEnquiry = await openEnquiryForCustomer(tx, cust.id);
+      return { id: sale.id, invoiceNo: num.no, deliveryNo, totalPaise: totals.totalPaise, warranties: warrantyCount, receiptId: receipt?.id ?? null, receiptNo: receipt?.receiptNo ?? null, bookingUsedPaise: usedBooking, ewayBillNeeded: ewb.needed, incentives: earned.length, enquiryWon: !!input.enquiryId, openEnquiry };
     }),
   );
 }

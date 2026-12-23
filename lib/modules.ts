@@ -59,7 +59,7 @@ export const MODULES: Record<ModuleKey, ModuleInfo> = {
   service: { label: "Service", description: "Service visits by your service men, with the unit's warranty, and the points they earn for each visit.", perms: prefix("service."), paths: ["/service"] },
   crane: { label: "Crane", description: "Crane hire jobs, money received, crane expenses and net per crane (income tracking, not GST bills).", perms: prefix("crane."), paths: ["/crane"] },
   dashboard: { label: "Firm dashboard", description: "Sales, stock, interfirm balances and expenses by firm.", perms: prefix("dashboard."), paths: ["/dashboard"] },
-  crm: { label: "CRM", description: "Enquiries from first contact until won or lost.", perms: (p) => p.startsWith("crm.") || p === "insights.crm", paths: ["/crm"] },
+  crm: { label: "Enquiries (CRM)", description: "Enquiries from first contact until won or lost, including Meta ad leads.", perms: (p) => p.startsWith("crm.") || p === "insights.crm", paths: ["/crm", "/enquiries"] },
   quotations: { label: "Quotations", description: "Quotations with rates, discounts and GST worked out.", perms: prefix("quotes."), paths: ["/quotations"] },
   orders: { label: "Orders & Billing", description: "From purchase order to payment.", perms: (p) => p.startsWith("orders.") || p === "insights.orders", paths: ["/orders"] },
   planning: {
