@@ -13,6 +13,8 @@ Sales, stock and warranty software for a dealer of agricultural machinery (rotav
 - **Customer sale:** GST invoice PDF with serial numbers and warranty terms, delivery and payments.
 - **Warranty lookup:** by name, mobile, bill number or serial number.
 - **Expenses:** with approval.
+- **Enquiries:** a 5-stage board (New enquiry, Contacted, Negotiation, Won, Lost) with follow-ups, Lost reasons and "Make the sale". Salespeople see their own enquiries, branch managers their firm, the owner all firms.
+- **Meta ad leads:** three ways in: the Meta webhook, a connector tool (Pabbly, Make, Zapier) with a key, or the file downloaded from Meta. Setup: [docs/META-LEADS-SETUP.md](docs/META-LEADS-SETUP.md).
 - **Firm dashboard.**
 - **Settings > Modules.**
 - **Every save is protected:** a double click, retry or timeout never posts twice.
@@ -56,6 +58,7 @@ npm run dev                       # http://localhost:3000
 | `CRON_SECRET` | Vercel only: lets the nightly clean-up run. |
 | `BLOB_READ_WRITE_TOKEN` | The Vercel Blob store, for bills and photos of bills. |
 | `DEMO_PASSWORD` | Optional: a shared password in front of the whole site. |
+| `META_APP_SECRET`, `META_VERIFY_TOKEN`, `META_PAGE_ACCESS_TOKEN`, `META_PAGE_ID`, `META_GRAPH_VERSION` | Optional: Meta ad leads straight from Meta ([docs/META-LEADS-SETUP.md](docs/META-LEADS-SETUP.md)). Without them, the file import and connector keys still work. |
 
 ## Commands
 
@@ -103,6 +106,7 @@ Its own **Neon project**, **Vercel project** (`viraj-software`, from this reposi
 - `CRON_SECRET`
 - the two database strings
 - `BLOB_READ_WRITE_TOKEN`
+- when Meta is set up: the five `META_…` values
 
 Then run `npm run db:push` and `npm run db:reset` against the Neon database.
 

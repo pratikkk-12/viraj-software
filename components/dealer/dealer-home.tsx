@@ -36,9 +36,12 @@ export async function DealerHome({ grants }: { grants: Grants }) {
   const tiles: React.ReactNode[] = [];
   if (c("sales.create")) tiles.push(<Tile key="sale" href="/sales/new" icon={ShoppingBag} title="New sale" text="Scan the unit, pick the customer, save and deliver" primary />);
   if (enq) {
-    tiles.push(<Tile key="fu" href="/enquiries?due=1" icon={CalendarClock} title="Follow-ups today" text={enq.due ? `${enq.due} to call${enq.overdue ? `, ${enq.overdue} overdue` : ""}` : "No calls due today"} primary={!c("sales.create")} />);
-    if (enq.newFromMeta) tiles.push(<Tile key="meta" href={`/enquiries?source=meta`} icon={Megaphone} title="New from Meta ads" text={`${enq.newFromMeta} new enquir${enq.newFromMeta === 1 ? "y" : "ies"} not contacted yet`} />);
-    tiles.push(<Tile key="enqm" href="/enquiries" icon={Inbox} title="Enquiries this month" text={`${enq.month.created} new · ${enq.month.won} won · ${enq.month.lost} lost`} />);
+    // Salesperson and Branch manager: their calls and new Meta leads. Owner (and Accounts): the month.
+    if (c("crm.edit") && !c("crm.view_all")) {
+      tiles.push(<Tile key="fu" href="/enquiries?due=1" icon={CalendarClock} title="Follow-ups today" text={enq.due ? `${enq.due} to call${enq.overdue ? `, ${enq.overdue} overdue` : ""}` : "No calls due today"} primary={!c("sales.create")} />);
+      tiles.push(<Tile key="meta" href="/enquiries?source=meta" icon={Megaphone} title="New from Meta ads" text={enq.newFromMeta ? `${enq.newFromMeta} new enquir${enq.newFromMeta === 1 ? "y" : "ies"} not contacted yet` : "No new Meta leads waiting"} />);
+    }
+    if (c("crm.view_all")) tiles.push(<Tile key="enqm" href="/enquiries" icon={Inbox} title="Enquiries this month" text={`${enq.month.created} new · ${enq.month.won} won · ${enq.month.lost} lost`} />);
   }
   const units = (["inventory.view", "warranty.view", "sales.create", "stock.receive", "interfirm.bill"] as const).some((p) => c(p));
   if (units) tiles.push(<Tile key="scan" href="/scan" icon={ScanLine} title="Scan a label" text="See where a unit is and what you can do" primary={!c("sales.create")} />);
@@ -66,7 +69,7 @@ export async function DealerHome({ grants }: { grants: Grants }) {
         <p className="mt-1.5 text-muted-foreground">{h.firm}: what would you like to do?</p>
       </div>
       <div className="mb-8 grid gap-3 sm:grid-cols-2">{tiles}</div>
-      {enq?.list.length ? (
+      {enq?.list.length && c("crm.edit") && !c("crm.view_all") ? (
         <section className="mb-8 rounded-2xl border bg-card p-4" aria-label="Follow-ups today">
           <h2 className="mb-3 text-lg font-semibold">Call today</h2>
           <ul className="flex flex-col divide-y">

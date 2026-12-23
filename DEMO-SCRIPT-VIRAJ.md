@@ -1,4 +1,4 @@
-# Viraj Agro Products: 25-minute demo
+# Viraj Agro Products: 30-minute demo
 
 Follows their own worked example: RT-101 and RT-102 (Rotavator 5 ft).
 
@@ -166,11 +166,33 @@ Follows their own worked example: RT-101 and RT-102 (Rotavator 5 ft).
 - As **Ganesh Jadhav (Branch manager)**: on a done visit, **Change to Customer pays** (with a reason) before a bill, then **Make service bill**: a normal GST invoice for the Customer pays parts plus an optional service charge (SAC 998719, 18%: a sample). Stock isn't taken twice, and it shows in the CA registers. He never sees claims or part costs.
 - As **Sneha (Accounts)**: **Warranty** shows **Claims open** and **Claimed this year**. Open the claim: maker, unit, problem, parts with cost, **Claim PDF**. **Mark sent to the maker**, then **Settled** with the credit from the maker and its credit note number.
 
-## 20. Coming soon (1 min)
+## 20. A walk-in enquiry, taken to Won and sold (3 min). Salesperson: Rahul More (Main Branch), then Owner
+- As **Rahul**, open **Enquiries**. On a phone you get one stage at a time, with big tabs and counts (New enquiry, Contacted, Negotiation, Won, Lost). On a laptop you get the 5 columns; drag a card to move it.
+- Rahul sees only his own enquiries and the unassigned ones of Main Branch. Unassigned ones show **Take this enquiry**.
+- Tap **Add enquiry**: name **Sunil Kadam**, mobile **9822123456**, village **Morgaon**, tap **Rotavator 7 ft**, where they heard about us **Walk-in**. Save. It goes to **New enquiry**, assigned to Rahul.
+- Add the same mobile again: it's refused, with a link to Sunil's enquiry. Try **9876500002** (Sanjay Patil, already a customer): the card shows **Existing customer**.
+- On Sunil's enquiry, tap **Call** (it rings his phone), then **Answered**, a note, and **In 3 days**. The history shows who did what, and when.
+- **Move to… > Negotiation**, then **Move to… > Won** and **Make the sale**. Save and deliver opens with Sunil as the customer: scan or type a Rotavator 7 ft serial and save. The enquiry now shows its bill.
+- **Move to… > Lost** (on another card) asks why, with big buttons: Price too high, Bought elsewhere, Not interested now, No answer, Loan or finance not approved, or Other (with a note).
+- A sale to someone with an open enquiry asks **Mark the enquiry for <name> as Won?** (yes or no).
+- On **Home**, Rahul has **Follow-ups today**, with a green call button on each one, and **New from Meta ads**.
+- As **Anil (Owner)**: Home shows **Enquiries this month**. The **Firm dashboard** card shows new, won and lost, and won % by source, so he sees what the Meta ads bring in. **Settings > Enquiries**: rename, recolour, reorder or add stages (Won and Lost always stay last).
+
+## 21. A Meta lead arriving (2 min). Owner: Anil Pawar
+- The demo site isn't connected to Meta, so use the file Meta lets you download.
+- **Enquiries > Import from Meta**, then **download a sample Meta file** (the link on that page) and choose it.
+- The preview shows 2 **New**, 1 **Check number** (the mobile has a digit missing) and 1 **Already on the board** (Pandurang Shelke, same mobile). Import.
+- The new cards are in **New enquiry**, with the **Meta ad** chip, the form name and the village. The rotavator form is set up for Main Branch, with "Your village?" going to Village and "Which machine?" going to Interested in.
+- Import the same file again: nothing new is added.
+- **Settings > Enquiries > Meta ad leads**: status (**Not connected** on the demo), leads this week, **Waiting**, **Catch up now**, and the **Forms**. Set **Cultivator enquiry** to **Branch 2**, map **Tractor HP?** to Notes, and switch on **turn by turn**.
+- **Lead sources (connector tools)**: **Make a key** for Pabbly, Make or Zapier. The key is shown once; switch it off any time.
+- When Meta is connected (docs/META-LEADS-SETUP.md), each lead arrives by itself within seconds, and a daily catch-up adds any that were missed.
+
+## 22. Coming soon (1 min)
 - The sidebar's **Coming soon** list has 1 page:
   - Firm accounts & ledgers
 - Each shows what it will do and what it works with.
-- Planning, Quotations, Orders & Billing, Rate Card and CRM are switched off (**Settings > Modules**).
+- Planning, Quotations, Orders & Billing and Rate Card are switched off (**Settings > Modules**). Enquiries is on.
 
 ---
 
@@ -198,6 +220,13 @@ Follows their own worked example: RT-101 and RT-102 (Rotavator 5 ft).
 - Which firm owns the crane, and whether crane hire needs a GST bill.
 - The owner decides each month how much advance to take back.
 
+**Enquiries and Meta ads: questions for the owner**
+- Who is the admin of Viraj's Facebook Page and Meta business account (needed for the setup)?
+- Do they run the ads themselves, or through an agency?
+- Which lead forms go to which firm?
+- Should Meta leads be handed out turn by turn to salespeople, or does the Branch manager assign them?
+- Are the Lost reasons right (Price too high, Bought elsewhere, Not interested now, No answer, Loan or finance not approved, Other)?
+
 ---
 
 **Later (trimmed from this round, nothing lost)**
@@ -206,3 +235,4 @@ Follows their own worked example: RT-101 and RT-102 (Rotavator 5 ft).
 - Phase 4: picking interfirm bills by hand for a payment (payments go against the oldest bills first), and bank statement matching.
 - Phase 5: separate statement screens, age-bucket columns on the overdue list, and an overdue dashboard card.
 - Phase 6: replacement parts from the maker going into stock; Approved and Rejected claim statuses; claim Excel; payment rows and booking amount on the service bill screen (take payment on the bill afterwards); choosing which products show as part tiles (now: every spare part and oil in stock).
+- Enquiries: a WhatsApp message to the salesperson when a Meta lead arrives; sending Won and Lost back to Meta to improve ad targeting; Google Ads leads.
