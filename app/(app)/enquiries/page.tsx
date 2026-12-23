@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Download, Plus } from "lucide-react";
+import { Download, FileUp, Plus } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/common/page-header";
@@ -38,6 +38,13 @@ async function Body({ searchParams }: { searchParams: Sp }) {
               <Button asChild size="lg" className="h-12 text-base">
                 <Link href="/enquiries/new">
                   <Plus aria-hidden /> Add enquiry
+                </Link>
+              </Button>
+            ) : null}
+            {board.canImport ? (
+              <Button asChild variant="outline" size="lg" className="h-12 text-base">
+                <Link href="/enquiries/import">
+                  <FileUp aria-hidden /> Import from Meta
                 </Link>
               </Button>
             ) : null}

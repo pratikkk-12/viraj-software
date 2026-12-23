@@ -784,6 +784,9 @@ export const leadSourceKeys = pgTable("lead_source_keys", {
   hint: text("hint").notNull(),
   isActive: boolean("is_active").notNull().default(true),
   lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  /** Calls in the current minute (the limit on calls per minute). */
+  windowStart: timestamp("window_start", { withTimezone: true }),
+  windowCount: integer("window_count").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

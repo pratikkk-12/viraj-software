@@ -77,6 +77,10 @@ const NEEDS: Record<string, Need[]> = {
   createEnquiryAction: p("crm.edit"), updateEnquiryAction: p("crm.edit"), moveEnquiryAction: p("crm.edit"), assignEnquiryAction: p("crm.assign"), takeEnquiryAction: p("crm.edit"),
   logCallAction: p("crm.edit"), setFollowUpAction: p("crm.edit"), addEnquiryNoteAction: p("crm.edit"), markEnquiryWonForSaleAction: p("crm.edit"),
   makeSaleFromEnquiryAction: [{ all: ["crm.edit", "sales.create"] }],
+  // Meta ad leads
+  previewMetaImportAction: p("crm.import", "crm.meta_settings"), importMetaFileAction: p("crm.import", "crm.meta_settings"),
+  saveMetaFormAction: p("crm.meta_settings"), retryMetaLeadAction: p("crm.meta_settings"), catchUpMetaAction: p("crm.meta_settings"),
+  makeLeadKeyAction: p("crm.meta_settings"), setLeadKeyActiveAction: p("crm.meta_settings"),
   saveAndDeliverAction: p("sales.create"),
   // Split payments and bank accounts
   receivePaymentAction: p("payments.receive"), saveBankAccountAction: p("bank_accounts.manage"), setBankAccountActiveAction: p("bank_accounts.manage"),
@@ -183,6 +187,10 @@ const ROUTE_EXEMPT: Record<string, string> = {
   "auth/[...all]:GET": "Better Auth itself (sign-in, sessions)",
   "auth/[...all]:POST": "Better Auth itself (sign-in, sessions)",
   "cron/clean-up:GET": "Vercel Cron only, by secret (tested in retention.db.test.ts)",
+  "cron/meta-leads:GET": "Vercel Cron only, by secret (same check as cron/clean-up)",
+  "meta/webhook:GET": "Meta's check, no sign-in: answers only with the verify token (tests/meta-leads.db.test.ts)",
+  "meta/webhook:POST": "Meta's webhook, no sign-in: the signature is its protection (tests/meta-leads.db.test.ts)",
+  "leads/inbound:POST": "Connector tools, no sign-in: the lead key is its protection (tests/meta-leads.db.test.ts)",
   "files/upload:POST": "same permission table as registerUpload (UPLOAD_PERMS), checked above; needs file storage",
 };
 

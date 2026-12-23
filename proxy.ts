@@ -20,6 +20,8 @@ export function proxy(request: NextRequest) {
 
   // Vercel Cron: no cookies; the route itself refuses anyone without the cron secret.
   if (pathname.startsWith("/api/cron/")) return NextResponse.next();
+  // Meta's webhook and connector tools: no cookies; the signature or the lead key is their protection.
+  if (pathname === "/api/meta/webhook" || pathname === "/api/leads/inbound") return NextResponse.next();
 
   if (authEnabled()) {
     const passedGate = verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value, Date.now());

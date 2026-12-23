@@ -66,6 +66,11 @@ export async function virajEnquiries(db: DB | Tx, x: VirajContext) {
   const stage = (n: string) => stages.find((st) => st.name === n)!;
   const machines = [x.products.RT5, x.products.RT6, x.products.RT7, x.products.CV9];
   const loadStart = new Date();
+  // The two demo lead forms: the rotavator one goes to Main Branch (questions mapped), the cultivator one isn't set up yet.
+  await db.insert(s.metaForms).values([
+    { formId: META_FORMS[0].id, name: META_FORMS[0].name, firmId: x.firms.MB.id, questions: ["Which machine?", "Your village?"], mapping: { which_machine: "interested", your_village: "village" }, lastLeadAt: ist(addDays(x.today, -1), 18) },
+    { formId: META_FORMS[1].id, name: META_FORMS[1].name, questions: ["Tractor HP?"], mapping: {}, lastLeadAt: ist(addDays(x.today, -2), 18) },
+  ]);
   // Won ones: real demo sales to farmers (one per customer), most recent first.
   const wonSales = await db
     .select({ id: s.sales.id, firmId: s.sales.firmId, customerId: s.sales.customerId, day: s.sales.invoiceDate, name: s.customers.companyName, mobile: s.customers.mobile, village: s.customers.village, taluka: s.customers.taluka, district: s.customers.district })
@@ -112,6 +117,7 @@ export async function virajEnquiries(db: DB | Tx, x: VirajContext) {
       demoLoad: true,
     });
     n++;
+    if (fromMeta) await db.insert(s.metaLeads).values({ leadgenId: `${9_000_000_000_000_000 + i}`, via: "webhook", formId: form.id, status: "DONE", leadId: e.id, receivedAt: at, processedAt: at });
     const later = (d: number, hh = 12) => ist(addDays(createdDay, Math.min(d, ageDays)), hh);
     const stamp = async (when: Date) => {
       await db.update(s.leadEvents).set({ createdAt: when }).where(and(eq(s.leadEvents.leadId, e.id), gt(s.leadEvents.createdAt, loadStart)));

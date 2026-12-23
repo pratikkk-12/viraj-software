@@ -90,7 +90,7 @@ export interface EnquiryInput {
   nextFollowUp?: string | null;
   notes?: string | null;
   /** Meta ad leads only. */
-  meta?: { leadId: string; formId?: string | null; formName?: string | null; campaign?: string | null; ad?: string | null; createdAt?: Date | null; needsFirm?: boolean } | null;
+  meta?: { leadId?: string | null; formId?: string | null; formName?: string | null; campaign?: string | null; ad?: string | null; createdAt?: Date | null; needsFirm?: boolean } | null;
   /** A Meta lead may keep a number that doesn't look like a mobile ("Check number"). */
   allowBadMobile?: boolean;
   by?: By;
